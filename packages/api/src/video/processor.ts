@@ -1,5 +1,6 @@
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import type { SiteAuthTokenDecryptedDto } from "@norish/shared/contracts/dto/site-auth-tokens";
+
 import { isVideoParsingEnabled } from "@norish/shared-server/config/server-config-loader";
 import { videoLogger as log } from "@norish/shared-server/logger";
 
@@ -7,6 +8,7 @@ import { VideoProcessorFactory } from "./processor-factory";
 import { FacebookProcessor } from "./processors/facebook";
 import { GenericVideoProcessor } from "./processors/generic";
 import { InstagramProcessor } from "./processors/instagram";
+import { TikTokProcessor } from "./processors/tiktok";
 import { YouTubeProcessor } from "./processors/youtube";
 
 /**
@@ -20,6 +22,7 @@ function getFactory(): VideoProcessorFactory {
     factoryInstance.registerProcessor("youtube", new YouTubeProcessor());
     factoryInstance.registerProcessor("instagram", new InstagramProcessor());
     factoryInstance.registerProcessor("facebook", new FacebookProcessor());
+    factoryInstance.registerProcessor("tiktok", new TikTokProcessor());
     factoryInstance.registerProcessor("generic", new GenericVideoProcessor());
   }
 

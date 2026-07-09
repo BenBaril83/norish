@@ -1,6 +1,6 @@
-import { z } from "zod";
-
 import type { VideoPlatform } from "./types";
+
+import { z } from "zod";
 
 const urlSchema = z.url();
 
@@ -44,6 +44,19 @@ export function isYouTubeUrl(url: string): boolean {
 }
 
 /**
+ * Check if URL is from TikTok.
+ */
+export function isTikTokUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+
+    return hostname.includes("tiktok.com");
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Detect the video platform from a URL.
  * @throws ZodError if the URL is invalid
  */
@@ -53,6 +66,7 @@ export function detectPlatform(url: string): VideoPlatform {
   if (isInstagramUrl(url)) return "instagram";
   if (isFacebookUrl(url)) return "facebook";
   if (isYouTubeUrl(url)) return "youtube";
+  if (isTikTokUrl(url)) return "tiktok";
 
   return "generic";
 }
