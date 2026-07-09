@@ -41,4 +41,4 @@ export interface VideoProcessor {
 /**
  * Supported video platforms.
  */
-export type VideoPlatform = "instagram" | "facebook" | "youtube" | "generic";
+export type VideoPlatform = "instagram" | "facebook" | "youtube" | "tiktok" | "generic";
