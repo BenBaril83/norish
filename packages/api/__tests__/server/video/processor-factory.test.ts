@@ -69,12 +69,22 @@ describe("VideoProcessorFactory", () => {
       expect(result).toBe(processor);
     });
 
+    it("returns registered processor for TikTok URLs", () => {
+      const processor = new MockProcessor();
+
+      factory.registerProcessor("tiktok", processor);
+
+      const result = factory.getProcessor("https://www.tiktok.com/@user/video/123");
+
+      expect(result).toBe(processor);
+    });
+
     it("returns generic processor for unknown platforms", () => {
       const genericProcessor = new MockProcessor();
 
       factory.registerProcessor("generic", genericProcessor);
 
-      const result = factory.getProcessor("https://www.tiktok.com/@user/video/123");
+      const result = factory.getProcessor("https://vimeo.com/123456");
 
       expect(result).toBe(genericProcessor);
     });
@@ -87,7 +97,7 @@ describe("VideoProcessorFactory", () => {
 
     it("throws error when no generic fallback registered", () => {
       expect(() => {
-        factory.getProcessor("https://www.tiktok.com/@user/video/123");
+        factory.getProcessor("https://vimeo.com/123456");
       }).toThrow("No processor registered for platform: generic");
     });
   });

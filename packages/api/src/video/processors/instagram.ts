@@ -168,12 +168,9 @@ export class InstagramProcessor extends BaseVideoProcessor {
     try {
       log.info({ url }, "Processing Instagram video post");
 
-      await this.validateLength(url, tokens);
-
-      // Download video file
-      videoPath = await this.downloadAndConvertVideo(url, tokens);
-
-      // Try extraction from description first
+      // Try extraction from description first - before touching the video at all,
+      // so a description-only recipe never pays for a download/transcode/transcribe
+      // and never gets blocked by the video length limit.
       const descriptionText = metadata.description?.trim() || "";
 
       if (descriptionText.length > 200) {
@@ -191,16 +188,23 @@ export class InstagramProcessor extends BaseVideoProcessor {
         );
 
         if (result.success) {
-          log.info({ url }, "Successfully extracted recipe from description");
-          const savedVideo = videoPath
-            ? await this.saveVideo(videoPath, recipeId, metadata.duration)
-            : null;
+          log.info({ url }, "Successfully extracted recipe from description, skipping video download");
 
-          return this.addVideoToRecipe(result.data, savedVideo);
+          return result.data;
         }
 
         log.info({ url }, "Description extraction failed, falling back to transcription");
+      } else {
+        log.info(
+          { url, contentLength: descriptionText.length },
+          "Description too short to attempt extraction, falling back to transcription"
+        );
       }
+
+      await this.validateLength(url, tokens);
+
+      // Download video file
+      videoPath = await this.downloadAndConvertVideo(url, tokens);
 
       // Fall back to audio transcription
       try {

@@ -5,6 +5,7 @@ import {
   detectPlatform,
   isFacebookUrl,
   isInstagramUrl,
+  isTikTokUrl,
   isYouTubeUrl,
 } from "@norish/api/video/url-utils";
 
@@ -68,6 +69,23 @@ describe("URL detection utilities", () => {
     });
   });
 
+  describe("isTikTokUrl", () => {
+    it("returns true for tiktok.com URLs", () => {
+      expect(isTikTokUrl("https://www.tiktok.com/@user/video/123")).toBe(true);
+      expect(isTikTokUrl("https://tiktok.com/@user/video/123")).toBe(true);
+    });
+
+    it("returns false for non-TikTok URLs", () => {
+      expect(isTikTokUrl("https://www.youtube.com/watch?v=ABC123")).toBe(false);
+      expect(isTikTokUrl("https://instagram.com/p/ABC123/")).toBe(false);
+    });
+
+    it("returns false for invalid URLs", () => {
+      expect(isTikTokUrl("not-a-url")).toBe(false);
+      expect(isTikTokUrl("")).toBe(false);
+    });
+  });
+
   describe("detectPlatform", () => {
     it("detects Instagram URLs", () => {
       expect(detectPlatform("https://www.instagram.com/p/ABC123/")).toBe("instagram");
@@ -83,8 +101,11 @@ describe("URL detection utilities", () => {
       expect(detectPlatform("https://youtu.be/ABC123")).toBe("youtube");
     });
 
+    it("detects TikTok URLs", () => {
+      expect(detectPlatform("https://www.tiktok.com/@user/video/123")).toBe("tiktok");
+    });
+
     it("returns generic for unknown platforms", () => {
-      expect(detectPlatform("https://www.tiktok.com/@user/video/123")).toBe("generic");
       expect(detectPlatform("https://vimeo.com/123456")).toBe("generic");
     });
 
