@@ -71,13 +71,10 @@ export function validateExtractionOutput(output: RecipeExtractionOutput | null):
     usSteps: output.recipeInstructions?.us?.length ?? 0,
   };
 
-  if (
-    !output.name ||
-    !output.recipeIngredient?.metric?.length ||
-    !output.recipeIngredient?.us?.length ||
-    !output.recipeInstructions?.metric?.length ||
-    !output.recipeInstructions?.us?.length
-  ) {
+  const hasIngredients = details.metricIngredients > 0 || details.usIngredients > 0;
+  const hasSteps = details.metricSteps > 0 || details.usSteps > 0;
+
+  if (!output.name || !hasIngredients || !hasSteps) {
     return {
       valid: false,
       error: "Recipe extraction failed - missing required fields",

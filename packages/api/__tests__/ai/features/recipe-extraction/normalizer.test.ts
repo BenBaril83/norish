@@ -47,48 +47,58 @@ describe("validateExtractionOutput", () => {
       expect(result.details?.hasName).toBe(false);
     });
 
-    it("returns invalid when metric ingredients are missing", () => {
+    it("returns invalid when both ingredient systems are empty", () => {
       const output = createPartialOutput({
-        recipeIngredient: { metric: [], us: ["1 cup flour"] },
+        recipeIngredient: { metric: [], us: [] },
       });
       const result = validateExtractionOutput(output);
 
       expect(result.valid).toBe(false);
       expect(result.details?.metricIngredients).toBe(0);
-      expect(result.details?.usIngredients).toBe(1);
-    });
-
-    it("returns invalid when US ingredients are missing", () => {
-      const output = createPartialOutput({
-        recipeIngredient: { metric: ["100g flour"], us: [] },
-      });
-      const result = validateExtractionOutput(output);
-
-      expect(result.valid).toBe(false);
-      expect(result.details?.metricIngredients).toBe(1);
       expect(result.details?.usIngredients).toBe(0);
     });
 
-    it("returns invalid when metric steps are missing", () => {
+    it("returns invalid when both step systems are empty", () => {
       const output = createPartialOutput({
-        recipeInstructions: { metric: [], us: ["Mix well"] },
+        recipeInstructions: { metric: [], us: [] },
       });
       const result = validateExtractionOutput(output);
 
       expect(result.valid).toBe(false);
       expect(result.details?.metricSteps).toBe(0);
-      expect(result.details?.usSteps).toBe(1);
+      expect(result.details?.usSteps).toBe(0);
     });
+  });
 
-    it("returns invalid when US steps are missing", () => {
+  describe("when output has only one measurement system", () => {
+    it("returns valid when only metric ingredients/steps are present", () => {
       const output = createPartialOutput({
+        recipeIngredient: { metric: ["100g flour"], us: [] },
         recipeInstructions: { metric: ["Mix well"], us: [] },
       });
       const result = validateExtractionOutput(output);
 
-      expect(result.valid).toBe(false);
-      expect(result.details?.metricSteps).toBe(1);
-      expect(result.details?.usSteps).toBe(0);
+      expect(result.valid).toBe(true);
+    });
+
+    it("returns valid when only US ingredients/steps are present", () => {
+      const output = createPartialOutput({
+        recipeIngredient: { metric: [], us: ["1 cup flour"] },
+        recipeInstructions: { metric: [], us: ["Mix well"] },
+      });
+      const result = validateExtractionOutput(output);
+
+      expect(result.valid).toBe(true);
+    });
+
+    it("returns valid when ingredients are metric-only but steps are US-only", () => {
+      const output = createPartialOutput({
+        recipeIngredient: { metric: ["100g flour"], us: [] },
+        recipeInstructions: { metric: [], us: ["Mix well"] },
+      });
+      const result = validateExtractionOutput(output);
+
+      expect(result.valid).toBe(true);
     });
   });
 
