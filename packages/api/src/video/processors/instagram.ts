@@ -200,6 +200,11 @@ export class InstagramProcessor extends BaseVideoProcessor {
         }
 
         log.info({ url }, "Description extraction failed, falling back to transcription");
+      } else {
+        log.info(
+          { url, contentLength: descriptionText.length },
+          "Description too short to attempt extraction, falling back to transcription"
+        );
       }
 
       // Fall back to audio transcription
