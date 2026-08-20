@@ -127,6 +127,15 @@
         "title": "Vis favoritter",
         "description": "Vis favoritt/hjerte-ikoner på oppskriftkort og detaljsider"
       },
+      "todaySection": {
+        "title": "I dag-seksjon",
+        "description": "Velg hvordan I dag-seksjonen på dashbordet vises på denne enheten",
+        "options": {
+          "always": "Alltid synlig",
+          "planned": "Kun planlagte måltider",
+          "hidden": "Skjult"
+        }
+      },
       "applyError": "Kunne ikke bruke preferanse"
     },
     "shareLinks": {
@@ -301,7 +310,8 @@
       },
       "emptyFiltered": "Ingen {status}-elementer funnet",
       "emptyDefault": "Ingen synkroniseringsposter funnet",
-      "errorDetails": "Feildetaljer"
+      "errorDetails": "Feildetaljer",
+      "pagination": "Page {current} of {total}"
     }
   },
   "admin": {
@@ -511,14 +521,22 @@
         "title": "Prompt-tekster",
         "subtitle": "Tilpass AI-instruksjoner for oppskriftbehandling"
       },
-      "bulkCategorization": {
-        "title": "Massekategorisering",
-        "subtitle": "Kategoriser ukategoriserte oppskrifter med AI",
-        "description": "Sett alle ukategoriserte oppskrifter i kø for AI-basert kategoriregistrering. Kategorier inkluderer Frokost, Lunsj, Middag og Snacks.",
-        "button": "Kategoriser alle oppskrifter",
-        "queued": "{count, plural, =0 {Ingen oppskrifter å kategorisere} one {# oppskrift i kø} other {# oppskrifter i kø}}",
-        "success": "Kategorisering startet",
-        "error": "Kunne ikke starte kategorisering"
+      "cuisines": {
+        "title": "Kjøkken",
+        "subtitle": "Ordlisten oppskrifter og KI velger fra"
+      },
+      "bulkEnrichment": {
+        "title": "Masseberikelse",
+        "subtitle": "Kjør aktivert berikelse på alle oppskrifter",
+        "description": "Sett hver berikelsestype med automatisk bryter slått på i kø for alle oppskrifter på denne serveren. Oppskrifter beholder dataene de allerede har, bare hull fylles.",
+        "button": "Berik alle oppskrifter",
+        "confirmTitle": "Kjøre berikelse på alle oppskrifter?",
+        "confirmMessage": "Dette setter AI-arbeid i kø for hver oppskrift på denne serveren. Hver berikelsestype med automatisk bryter slått på kjøres der data mangler.",
+        "costWarning": "Dette kan være en kostbar operasjon: Med mange oppskrifter kan det ta lang tid og hos en betalt AI-leverandør bruke betydelig kreditt.",
+        "confirmButton": "Kjør på alle oppskrifter",
+        "queued": "{queued, plural, =0 {Ingen kjøringer i kø} one {# kjøring i kø} other {# kjøringer i kø}} for {recipes, plural, one {# oppskrift} other {# oppskrifter}}",
+        "aiDisabled": "AI er deaktivert på denne serveren. Aktiver AI først.",
+        "error": "Kunne ikke starte masseberikelse"
       }
     },
     "aiConfig": {
@@ -551,25 +569,44 @@
       "temperatureHint": "Lavere = mer fokusert, Høyere = mer kreativ",
       "maxTokens": "Maks. tokens",
       "requestTimeout": "Tidsavbrudd for forespørsel (ms)",
-      "autoTagAllergies": "Registrer allergentags automatisk",
-      "autoTagAllergiesDescription": "Legg automatisk til allergenrelaterte tags ved import av oppskrifter",
       "alwaysUseAI": "Bruk alltid AI-import",
       "alwaysUseAIDescription": "Hopp over strukturerte analysatorer og trekk ut oppskrifter med AI alene",
-      "autoTaggingMode": "Auto-tagmodus",
-      "autoTaggingModeDescription": "Tildel automatisk tags/nøkkelord til importerte oppskrifter med AI",
-      "autoTaggingModes": {
-        "disabled": "Deaktivert",
+      "connectionSuccess": "Tilkobling vellykket",
+      "testConnection": "Test tilkobling",
+      "vision": "visjon",
+      "automaticEnrichment": "Automatisk oppskriftsberikelse",
+      "automaticEnrichmentDescription": "Velg hvilken AI-berikelse som kjøres automatisk for nye oppskrifter. Medlemmer kan fortsatt kjøre hver enkelt manuelt når AI er på.",
+      "automaticEnrichmentKinds": {
+        "autoTagging": "Automatiske tagger",
+        "autoTaggingDescription": "Legg til AI-foreslåtte tagger på nye oppskrifter uten å fjerne eksisterende tagger",
+        "allergyDetection": "Allergideteksjon",
+        "allergyDetectionDescription": "Legg automatisk til allergenrelaterte tags ved import av oppskrifter",
+        "autoCategorization": "Automatisk kategorisering",
+        "autoCategorizationDescription": "Sett måltidskategorier på nye oppskrifter som mangler dem",
+        "nutritionEstimation": "Estimering av næringsinnhold",
+        "nutritionEstimationDescription": "Estimer kalorier, fett, karbohydrater og protein for nye oppskrifter uten oppgitte verdier",
+        "recipeProvenance": "Oppskriftens opphav",
+        "recipeProvenanceDescription": "Utled land, region, kjøkken og et kort notat for nye oppskrifter, bare det som mangler fylles ut, det du selv har angitt beholdes",
+        "ingredientLinking": "Ingredienskobling",
+        "ingredientLinkingDescription": "Kobler hvert trinn til ingredienslinjene det bruker, for trinn uten koblinger"
+      },
+      "tagStrategy": "Taggstrategi",
+      "tagStrategyDescription": "Hvilke tagger automatisk tagging kan bruke, enten den kjører automatisk eller manuelt",
+      "tagStrategies": {
         "predefined": "Bare forhåndsdefinerte tags",
         "predefinedDb": "Forhåndsdefinerte + eksisterende tags",
         "freeform": "AI kan opprette nye tags"
       },
-      "connectionSuccess": "Tilkobling vellykket",
-      "testConnection": "Test tilkobling",
-      "vision": "visjon"
+      "cuisineStrategy": "Kjøkkenstrategi",
+      "cuisineStrategyDescription": "Om opphavsutledning kan legge til kjøkken i ordlisten din eller bare velge fra den",
+      "cuisineStrategies": {
+        "existing": "Bare eksisterende kjøkken",
+        "extend": "KI kan opprette nye kjøkken"
+      }
     },
     "videoConfig": {
       "enableVideo": "Aktiver videoanalyse",
-      "enableVideoDescription": "Trekk ut oppskrifter fra TikTok, Instagram, YouTube Shorts eller Facebook",
+      "enableVideoDescription": "Trekk ut oppskrifter fra TikTok, Instagram, YouTube Shorts, Facebook, Pinterest med mer",
       "configureWarning": "Konfigurer en transskripsjonsleverandør nedenfor for å aktivere videobehandling.",
       "aiDisabledWarning": "Aktiver AI-konfigurasjon før du slår på videobehandling.",
       "maxLength": "Maks. videolengde (sekunder)",
@@ -577,7 +614,10 @@
       "maxFileSize": "Maks. videofilstørrelse",
       "maxFileSizeDescription": "Maksimal størrelse for nedlastede videofiler",
       "ytDlpVersion": "yt-dlp-versjon",
-      "ytDlpVersionDescription": "Versjon av yt-dlp som brukes ved videoopplasting",
+      "ytDlpVersionDescription": "Versjon av yt-dlp denne serveren kjører. Kan ikke endres her.",
+      "ytDlpVersionMissing": "Fant ingen yt-dlp-binærfil",
+      "ytDlpVersionUnknown": "Kunne ikke sjekke",
+      "ytDlpVersionLoading": "Sjekker …",
       "ytDlpProxy": "yt-dlp Proxy",
       "ytDlpProxyDescription": "HTTP/SOCKS5-proxy for yt-dlp",
       "transcription": "Transkripsjon",
@@ -608,6 +648,9 @@
       "recipeExtraction": "Prompt for oppskriftuttrekking",
       "recipeExtractionDescription": "Denne prompten brukes ved uttrekking av oppskriftdata fra nettsider eller videotransskripsjoner.",
       "recipeExtractionPlaceholder": "Skriv inn prompt for oppskriftuttrekking...",
+      "imageExtraction": "Prompt for bildeuttrekk",
+      "imageExtractionDescription": "Denne prompten brukes når oppskriftsdata hentes ut fra opplastede bilder, for eksempel bilder av en kokebok eller et oppskriftskort.",
+      "imageExtractionPlaceholder": "Skriv inn prompt for bildeuttrekk...",
       "unitConversion": "Prompt for enhetskonvertering",
       "unitConversionDescription": "Denne prompten brukes ved konvertering av oppskriftmål mellom metriske og amerikanske systemer. Tilgjengelige variabler: sourceSystem, targetSystem, units",
       "unitConversionPlaceholder": "Skriv inn prompt for enhetskonvertering...",
@@ -616,7 +659,19 @@
       "nutritionEstimationPlaceholder": "Skriv inn prompt for næringsestimering...",
       "autoTagging": "Prompt for auto-tagging",
       "autoTaggingDescription": "Denne prompten brukes til å generere tags for importerte oppskrifter. Definer taggregler og liste over forhåndsdefinerte tags.",
-      "autoTaggingPlaceholder": "Skriv inn prompt for auto-tagging..."
+      "autoTaggingPlaceholder": "Skriv inn prompt for auto-tagging...",
+      "autoCategorization": "Prompt for auto-kategorisering",
+      "autoCategorizationDescription": "Denne prompten brukes til å sortere oppskrifter i måltidskategorier (frokost, lunsj, middag, snacks).",
+      "autoCategorizationPlaceholder": "Skriv inn prompt for auto-kategorisering...",
+      "allergyDetection": "Prompt for allergideteksjon",
+      "allergyDetectionDescription": "Denne prompten brukes til å oppdage husstandens konfigurerte allergener i ingrediensene i en oppskrift.",
+      "allergyDetectionPlaceholder": "Skriv inn prompt for allergideteksjon...",
+      "recipeProvenance": "Ledetekst for oppskriftens opphav",
+      "recipeProvenanceDescription": "Denne ledeteksten finner ut hvor en oppskrift kommer fra. Notatet skrives på oppskriftens eget språk. Tilgjengelige variabler: recipeName, description, ingredients",
+      "recipeProvenancePlaceholder": "Skriv inn ledeteksten for oppskriftens opphav ...",
+      "ingredientLinking": "Prompt for ingredienskobling",
+      "ingredientLinkingDescription": "Brukes når hvert trinn kobles til ingredienslinjene det bruker",
+      "ingredientLinkingPlaceholder": "Prompt for å koble ingredienser til trinn..."
     },
     "unsavedChanges": "Ulagrede endringer",
     "jsonEditor": {
@@ -624,6 +679,125 @@
       "invalidJson": "Ugyldig JSON-format",
       "failedToSave": "Kunne ikke lagre",
       "failedToRestore": "Kunne ikke gjenopprette standardinnstillinger"
+    },
+    "jobQueue": {
+      "title": "Job Queues",
+      "description": "Monitor background jobs across all queues: status, current step, duration, and failures.",
+      "empty": "No jobs found",
+      "filters": {
+        "queue": "Queue",
+        "allQueues": "All queues"
+      },
+      "status": {
+        "waiting": "Waiting",
+        "active": "Active",
+        "delayed": "Delayed",
+        "completed": "Completed",
+        "failed": "Failed",
+        "paused": "Paused",
+        "prioritized": "Prioritized",
+        "unknown": "Unknown",
+        "hanging": "Hanging"
+      },
+      "stepStatus": {
+        "done": "Done",
+        "failed": "Failed",
+        "running": "Running",
+        "skipped": "Skipped",
+        "pending": "Pending"
+      },
+      "steps": {
+        "dedupe-check": "Check existing",
+        "fetch-allergies": "Fetch allergies",
+        "parsing": "Parse recipe",
+        "saving": "Save recipe",
+        "post-processing": "Post processing",
+        "preparing-images": "Prepare images",
+        "ai-extraction": "AI extraction",
+        "parsing-text": "Parse pasted text",
+        "creating-recipes": "Create recipes",
+        "ai-request": "AI request",
+        "syncing-event": "Sync calendar event",
+        "deleting-event": "Delete calendar event",
+        "running": "Run task"
+      },
+      "queues": {
+        "recipe-import": "Recipe import",
+        "image-recipe-import": "Image import",
+        "paste-recipe-import": "Paste import",
+        "nutrition-estimation": "Nutrition estimation",
+        "auto-tagging": "Auto-tagging",
+        "auto-categorization": "Auto-categorization",
+        "allergy-detection": "Allergy detection",
+        "recipe-provenance": "Oppskriftens opprinnelse",
+        "ingredient-linking": "Ingredienskobling",
+        "caldav-sync": "CalDAV sync",
+        "scheduled-tasks": "Scheduled tasks"
+      },
+      "summary": {
+        "failed": "{count} failed"
+      },
+      "table": {
+        "job": "Job",
+        "status": "Status",
+        "step": "Step",
+        "duration": "Duration",
+        "created": "Created",
+        "runsAt": "Runs {time}"
+      },
+      "detail": {
+        "title": "Job Details",
+        "notFound": "Job not found. It may have been cleaned up.",
+        "sections": {
+          "error": "Error",
+          "pipelineSteps": "Pipeline Steps",
+          "input": "Input",
+          "logs": "Logs",
+          "errors": "Errors"
+        },
+        "fields": {
+          "queue": "Queue",
+          "jobId": "Job ID",
+          "description": "Description",
+          "recipe": "Recipe",
+          "created": "Created",
+          "started": "Started",
+          "finished": "Finished",
+          "duration": "Duration",
+          "attempts": "Attempts",
+          "runsAt": "Runs at",
+          "nextRun": "Next run"
+        },
+        "attempt": "Attempt {number}",
+        "stackTrace": "Stack trace"
+      },
+      "actions": {
+        "retry": "Retry",
+        "remove": "Remove"
+      },
+      "removeModal": {
+        "message": "Permanently remove this job?",
+        "confirm": "Remove job"
+      },
+      "retention": {
+        "title": "Job Retention",
+        "keepCompleted": "Keep completed jobs",
+        "keepFailed": "Keep failed jobs",
+        "maxAgeDays": "Max age (days)",
+        "description": "How many finished jobs to keep per queue for monitoring. Changes require a server restart."
+      },
+      "pagination": "Page {current} of {total}"
+    },
+    "cuisineVocabulary": {
+      "description": "Kjøkken er en kuratert ordliste du eier. Navn vises nøyaktig slik de står her, på alle språk.",
+      "namePlaceholder": "Navn på kjøkken",
+      "addLabel": "Legg til et kjøkken",
+      "renameLabel": "Gi {name} nytt navn",
+      "deleteLabel": "Slett {name}",
+      "deleteConfirm": "Slette \"{name}\"? Oppskrifter som bruker det, mister det.",
+      "empty": "Ingen kjøkken ennå.",
+      "duplicate": "Et kjøkken med det navnet finnes allerede.",
+      "saveFailed": "Kunne ikke lagre det kjøkkenet."
     }
   }
 }

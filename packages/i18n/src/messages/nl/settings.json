@@ -127,6 +127,15 @@
       "favorites": {
         "title": "Favorieten tonen",
         "description": "Favoriet-/hartpictogrammen op receptkaarten en detailpagina's weergeven"
+      },
+      "todaySection": {
+        "title": "Vandaag-sectie",
+        "description": "Kies hoe de Vandaag-sectie op het dashboard op dit apparaat wordt weergegeven",
+        "options": {
+          "always": "Altijd zichtbaar",
+          "planned": "Alleen geplande maaltijden",
+          "hidden": "Verborgen"
+        }
       }
     },
     "shareLinks": {
@@ -301,7 +310,8 @@
       },
       "emptyFiltered": "Geen {status} items gevonden",
       "emptyDefault": "Geen synchronisatiegegevens gevonden",
-      "errorDetails": "Foutdetails"
+      "errorDetails": "Foutdetails",
+      "pagination": "Page {current} of {total}"
     }
   },
   "admin": {
@@ -511,14 +521,22 @@
         "title": "Prompts",
         "subtitle": "Pas AI-instructies aan voor receptverwerking"
       },
-      "bulkCategorization": {
-        "title": "Bulkcategorisatie",
-        "subtitle": "Categoriseer niet-gecategoriseerde recepten met AI",
-        "description": "Zet alle niet-gecategoriseerde recepten in de wachtrij voor AI-gebaseerde categoriedetectie. Categorieën zijn Ontbijt, Lunch, Diner en Snack.",
-        "button": "Alle recepten categoriseren",
-        "queued": "{count, plural, =0 {Geen recepten om te categoriseren} one {# recept in wachtrij} other {# recepten in wachtrij}}",
-        "success": "Categorisatie gestart",
-        "error": "Categorisatie starten mislukt"
+      "cuisines": {
+        "title": "Keukens",
+        "subtitle": "De woordenlijst waaruit recepten en AI kiezen"
+      },
+      "bulkEnrichment": {
+        "title": "Bulkverrijking",
+        "subtitle": "Voer ingeschakelde verrijking uit op elk recept",
+        "description": "Zet voor alle recepten op deze server elke verrijkingssoort in de wachtrij waarvan de automatische schakelaar aanstaat. Recepten behouden wat ze al hebben, alleen ontbrekende gegevens worden aangevuld.",
+        "button": "Alle recepten verrijken",
+        "confirmTitle": "Verrijking op alle recepten uitvoeren?",
+        "confirmMessage": "Dit zet AI-werk in de wachtrij voor elk recept op deze server. Elke verrijkingssoort waarvan de automatische schakelaar aanstaat draait waar gegevens ontbreken.",
+        "costWarning": "Dit kan een kostbare bewerking zijn: met veel recepten kan het lang duren en bij een betaalde AI-provider veel tegoed verbruiken.",
+        "confirmButton": "Op alle recepten uitvoeren",
+        "queued": "{queued, plural, =0 {Geen runs in wachtrij} one {# run in wachtrij} other {# runs in wachtrij}} voor {recipes, plural, one {# recept} other {# recepten}}",
+        "aiDisabled": "AI is uitgeschakeld op deze server. Schakel eerst AI in.",
+        "error": "Bulkverrijking starten mislukt"
       }
     },
     "aiConfig": {
@@ -551,25 +569,44 @@
       "temperatureHint": "Lager = gefocuster, Hoger = creatiever",
       "maxTokens": "Max Tokens",
       "requestTimeout": "Time-out van aanvraag (ms)",
-      "autoTagAllergies": "Allergietags automatisch detecteren",
-      "autoTagAllergiesDescription": "Voeg automatisch allergiegerelateerde tags toe bij het importeren van recepten",
       "alwaysUseAI": "Altijd AI gebruiken voor import",
       "alwaysUseAIDescription": "Sla gestructureerde parsers over en extraheer recepten alleen met AI",
-      "autoTaggingMode": "Auto-tagging Modus",
-      "autoTaggingModeDescription": "Wijs automatisch tags/trefwoorden toe aan geïmporteerde recepten met AI",
-      "autoTaggingModes": {
-        "disabled": "Uitgeschakeld",
+      "connectionSuccess": "Verbinding succesvol",
+      "testConnection": "Test verbinding",
+      "vision": "vision",
+      "automaticEnrichment": "Automatische receptverrijking",
+      "automaticEnrichmentDescription": "Kies welke AI-verrijking automatisch draait voor nieuwe recepten. Leden kunnen elke verrijking handmatig blijven starten zolang AI aanstaat.",
+      "automaticEnrichmentKinds": {
+        "autoTagging": "Automatisch taggen",
+        "autoTaggingDescription": "Voeg door AI voorgestelde tags toe aan nieuwe recepten zonder bestaande tags te verwijderen",
+        "allergyDetection": "Allergiedetectie",
+        "allergyDetectionDescription": "Voeg automatisch allergiegerelateerde tags toe bij het importeren van recepten",
+        "autoCategorization": "Automatisch categoriseren",
+        "autoCategorizationDescription": "Stel maaltijdcategorieën in op nieuwe recepten die er nog geen hebben",
+        "nutritionEstimation": "Voedingswaarde schatten",
+        "nutritionEstimationDescription": "Schat calorieën, vet, koolhydraten en eiwitten voor nieuwe recepten zonder opgegeven waarden",
+        "recipeProvenance": "Receptherkomst",
+        "recipeProvenanceDescription": "Bepaal land, streek, keukens en een korte toelichting voor nieuwe recepten, alleen wat nog ontbreekt wordt ingevuld, wat je zelf invulde blijft staan",
+        "ingredientLinking": "Ingrediëntkoppeling",
+        "ingredientLinkingDescription": "Koppel elke stap aan de ingrediëntregels die hij gebruikt, voor stappen zonder koppelingen"
+      },
+      "tagStrategy": "Tagstrategie",
+      "tagStrategyDescription": "Welke tags automatisch taggen mag gebruiken, of het nu automatisch of handmatig draait",
+      "tagStrategies": {
         "predefined": "Alleen voorgedefinieerde tags",
         "predefinedDb": "Voorgedefinieerd + bestaande tags",
         "freeform": "AI kan nieuwe tags maken"
       },
-      "connectionSuccess": "Verbinding succesvol",
-      "testConnection": "Test verbinding",
-      "vision": "vision"
+      "cuisineStrategy": "Keukenstrategie",
+      "cuisineStrategyDescription": "Of herkomstbepaling keukens aan je woordenlijst mag toevoegen of er alleen uit mag kiezen",
+      "cuisineStrategies": {
+        "existing": "Alleen bestaande keukens",
+        "extend": "AI kan nieuwe keukens toevoegen"
+      }
     },
     "videoConfig": {
       "enableVideo": "Video parsing inschakelen",
-      "enableVideoDescription": "Extraheer recepten van TikTok, Instagram, YouTube Shorts of Facebook",
+      "enableVideoDescription": "Extraheer recepten van TikTok, Instagram, YouTube Shorts, Facebook, Pinterest en meer",
       "configureWarning": "Configureer hieronder een transcriptieprovider om videobewerking in te schakelen.",
       "aiDisabledWarning": "Schakel eerst de AI-configuratie in voordat je videobewerking activeert.",
       "maxLength": "Max videolengte (seconden)",
@@ -577,7 +614,10 @@
       "maxFileSize": "Max videobestandsgrootte",
       "maxFileSizeDescription": "Maximale grootte voor gedownloade videobestanden",
       "ytDlpVersion": "yt-dlp Versie",
-      "ytDlpVersionDescription": "Versie van yt-dlp voor video-downloads",
+      "ytDlpVersionDescription": "Versie van yt-dlp die deze server draait. Hier niet te wijzigen.",
+      "ytDlpVersionMissing": "Geen yt-dlp-binary gevonden",
+      "ytDlpVersionUnknown": "Kon niet worden gecontroleerd",
+      "ytDlpVersionLoading": "Bezig met ophalen …",
       "ytDlpProxy": "yt-dlp Proxy",
       "ytDlpProxyDescription": "HTTP/SOCKS5-proxy voor yt-dlp",
       "transcription": "Transcriptie",
@@ -608,6 +648,9 @@
       "recipeExtraction": "Receptextractie Prompt",
       "recipeExtractionDescription": "Deze prompt wordt gebruikt bij het extraheren van receptgegevens van webpagina's of videotranscripties.",
       "recipeExtractionPlaceholder": "Voer de receptextractie prompt in...",
+      "imageExtraction": "Prompt voor beeldextractie",
+      "imageExtractionDescription": "Deze prompt wordt gebruikt bij het extraheren van receptgegevens uit geüploade afbeeldingen, zoals foto's van een kookboek of een receptkaart.",
+      "imageExtractionPlaceholder": "Voer de prompt voor beeldextractie in...",
       "unitConversion": "Eenheidsconversie Prompt",
       "unitConversionDescription": "Deze prompt wordt gebruikt bij het converteren van receptmaten tussen metrische en US-systemen. Beschikbare variabelen: sourceSystem, targetSystem, units",
       "unitConversionPlaceholder": "Voer de eenheidsconversie prompt in...",
@@ -616,7 +659,19 @@
       "nutritionEstimationPlaceholder": "Voer de voedingswaarde prompt in...",
       "autoTagging": "Auto-tagging Prompt",
       "autoTaggingDescription": "Deze prompt wordt gebruikt om tags te genereren voor geïmporteerde recepten. Definieer taggingregels en een lijst met voorgedefinieerde tags.",
-      "autoTaggingPlaceholder": "Voer de auto-tagging prompt in..."
+      "autoTaggingPlaceholder": "Voer de auto-tagging prompt in...",
+      "autoCategorization": "Prompt voor automatische categorisering",
+      "autoCategorizationDescription": "Deze prompt wordt gebruikt om recepten in maaltijdcategorieën in te delen (ontbijt, lunch, diner, tussendoortje).",
+      "autoCategorizationPlaceholder": "Voer de prompt voor automatische categorisering in...",
+      "allergyDetection": "Prompt voor allergiedetectie",
+      "allergyDetectionDescription": "Deze prompt wordt gebruikt om de geconfigureerde allergenen van het huishouden in de ingrediënten van een recept te detecteren.",
+      "allergyDetectionPlaceholder": "Voer de prompt voor allergiedetectie in...",
+      "recipeProvenance": "Prompt voor receptherkomst",
+      "recipeProvenanceDescription": "Deze prompt bepaalt waar een recept vandaan komt. De toelichting die eruit komt staat in de taal van het recept zelf. Beschikbare variabelen: recipeName, description, ingredients",
+      "recipeProvenancePlaceholder": "Voer de prompt voor receptherkomst in...",
+      "ingredientLinking": "Prompt voor ingrediëntkoppeling",
+      "ingredientLinkingDescription": "Gebruikt bij het koppelen van elke stap aan de ingrediëntregels die hij gebruikt",
+      "ingredientLinkingPlaceholder": "Prompt voor het koppelen van ingrediënten aan stappen..."
     },
     "unsavedChanges": "Niet-opgeslagen wijzigingen",
     "jsonEditor": {
@@ -624,6 +679,125 @@
       "invalidJson": "Ongeldig JSON-formaat",
       "failedToSave": "Opslaan mislukt",
       "failedToRestore": "Resetten herstellen mislukt"
+    },
+    "jobQueue": {
+      "title": "Job Queues",
+      "description": "Monitor background jobs across all queues: status, current step, duration, and failures.",
+      "empty": "No jobs found",
+      "filters": {
+        "queue": "Queue",
+        "allQueues": "All queues"
+      },
+      "status": {
+        "waiting": "Waiting",
+        "active": "Active",
+        "delayed": "Delayed",
+        "completed": "Completed",
+        "failed": "Failed",
+        "paused": "Paused",
+        "prioritized": "Prioritized",
+        "unknown": "Unknown",
+        "hanging": "Hanging"
+      },
+      "stepStatus": {
+        "done": "Done",
+        "failed": "Failed",
+        "running": "Running",
+        "skipped": "Skipped",
+        "pending": "Pending"
+      },
+      "steps": {
+        "dedupe-check": "Check existing",
+        "fetch-allergies": "Fetch allergies",
+        "parsing": "Parse recipe",
+        "saving": "Save recipe",
+        "post-processing": "Post processing",
+        "preparing-images": "Prepare images",
+        "ai-extraction": "AI extraction",
+        "parsing-text": "Parse pasted text",
+        "creating-recipes": "Create recipes",
+        "ai-request": "AI request",
+        "syncing-event": "Sync calendar event",
+        "deleting-event": "Delete calendar event",
+        "running": "Run task"
+      },
+      "queues": {
+        "recipe-import": "Recipe import",
+        "image-recipe-import": "Image import",
+        "paste-recipe-import": "Paste import",
+        "nutrition-estimation": "Nutrition estimation",
+        "auto-tagging": "Auto-tagging",
+        "auto-categorization": "Auto-categorization",
+        "allergy-detection": "Allergy detection",
+        "recipe-provenance": "Herkomst van recept",
+        "ingredient-linking": "Ingrediëntkoppeling",
+        "caldav-sync": "CalDAV sync",
+        "scheduled-tasks": "Scheduled tasks"
+      },
+      "summary": {
+        "failed": "{count} failed"
+      },
+      "table": {
+        "job": "Job",
+        "status": "Status",
+        "step": "Step",
+        "duration": "Duration",
+        "created": "Created",
+        "runsAt": "Runs {time}"
+      },
+      "detail": {
+        "title": "Job Details",
+        "notFound": "Job not found. It may have been cleaned up.",
+        "sections": {
+          "error": "Error",
+          "pipelineSteps": "Pipeline Steps",
+          "input": "Input",
+          "logs": "Logs",
+          "errors": "Errors"
+        },
+        "fields": {
+          "queue": "Queue",
+          "jobId": "Job ID",
+          "description": "Description",
+          "recipe": "Recipe",
+          "created": "Created",
+          "started": "Started",
+          "finished": "Finished",
+          "duration": "Duration",
+          "attempts": "Attempts",
+          "runsAt": "Runs at",
+          "nextRun": "Next run"
+        },
+        "attempt": "Attempt {number}",
+        "stackTrace": "Stack trace"
+      },
+      "actions": {
+        "retry": "Retry",
+        "remove": "Remove"
+      },
+      "removeModal": {
+        "message": "Permanently remove this job?",
+        "confirm": "Remove job"
+      },
+      "retention": {
+        "title": "Job Retention",
+        "keepCompleted": "Keep completed jobs",
+        "keepFailed": "Keep failed jobs",
+        "maxAgeDays": "Max age (days)",
+        "description": "How many finished jobs to keep per queue for monitoring. Changes require a server restart."
+      },
+      "pagination": "Page {current} of {total}"
+    },
+    "cuisineVocabulary": {
+      "description": "Keukens zijn een gecureerde woordenlijst die jij beheert. Namen worden in elke taal getoond zoals ze hier staan.",
+      "namePlaceholder": "Naam van keuken",
+      "addLabel": "Keuken toevoegen",
+      "renameLabel": "{name} hernoemen",
+      "deleteLabel": "{name} verwijderen",
+      "deleteConfirm": "\"{name}\" verwijderen? Recepten die deze gebruiken raken hem kwijt.",
+      "empty": "Nog geen keukens.",
+      "duplicate": "Er bestaat al een keuken met die naam.",
+      "saveFailed": "Kon die keuken niet opslaan."
     }
   }
 }

@@ -127,6 +127,15 @@
         "title": "Mostra preferiti",
         "description": "Visualizza le icone preferiti/cuore sulle schede ricette e nelle pagine di dettaglio"
       },
+      "todaySection": {
+        "title": "Sezione Oggi",
+        "description": "Scegli come viene mostrata la sezione Oggi nella dashboard su questo dispositivo",
+        "options": {
+          "always": "Sempre visibile",
+          "planned": "Solo pasti pianificati",
+          "hidden": "Nascosta"
+        }
+      },
       "applyError": "Applicazione della preferenza non riuscita"
     },
     "shareLinks": {
@@ -301,7 +310,8 @@
       },
       "emptyFiltered": "Nessun elemento {status} trovato",
       "emptyDefault": "Nessun record di sincronizzazione trovato",
-      "errorDetails": "Dettagli errore"
+      "errorDetails": "Dettagli errore",
+      "pagination": "Page {current} of {total}"
     }
   },
   "admin": {
@@ -511,14 +521,22 @@
         "title": "Prompt",
         "subtitle": "Personalizza le istruzioni IA per l'elaborazione delle ricette"
       },
-      "bulkCategorization": {
-        "title": "Categorizzazione in blocco",
-        "subtitle": "Categorizza le ricette non categorizzate usando l'IA",
-        "description": "Metti in coda tutte le ricette non categorizzate per il rilevamento automatico delle categorie tramite IA. Le categorie includono Colazione, Pranzo, Cena e Spuntino.",
-        "button": "Categorizza tutte le ricette",
-        "queued": "{count, plural, =0 {Nessuna ricetta da categorizzare} one {# ricetta in coda} other {# ricette in coda}}",
-        "success": "Categorizzazione avviata",
-        "error": "Avvio della categorizzazione non riuscito"
+      "cuisines": {
+        "title": "Cucine",
+        "subtitle": "Il vocabolario da cui scelgono le ricette e l'IA"
+      },
+      "bulkEnrichment": {
+        "title": "Arricchimento in blocco",
+        "subtitle": "Esegui l'arricchimento abilitato su tutte le ricette",
+        "description": "Metti in coda, per tutte le ricette di questo server, ogni tipo di arricchimento il cui interruttore automatico è abilitato. Le ricette conservano i dati che hanno già, vengono riempite solo le lacune.",
+        "button": "Arricchisci tutte le ricette",
+        "confirmTitle": "Eseguire l'arricchimento su tutte le ricette?",
+        "confirmMessage": "Questo mette in coda lavoro di IA per ogni ricetta di questo server. Ogni tipo di arricchimento il cui interruttore automatico è abilitato viene eseguito dove mancano dati.",
+        "costWarning": "Può essere un'operazione costosa: con molte ricette può richiedere molto tempo e, con un provider di IA a pagamento, consumare una quantità significativa di crediti.",
+        "confirmButton": "Esegui su tutte le ricette",
+        "queued": "{queued, plural, =0 {Nessuna esecuzione in coda} one {# esecuzione in coda} other {# esecuzioni in coda}} per {recipes, plural, one {# ricetta} other {# ricette}}",
+        "aiDisabled": "L'IA è disabilitata su questo server. Abilita prima l'IA.",
+        "error": "Avvio dell'arricchimento in blocco non riuscito"
       }
     },
     "aiConfig": {
@@ -551,25 +569,44 @@
       "temperatureHint": "Più bassa = più focalizzata, Più alta = più creativa",
       "maxTokens": "Token massimi",
       "requestTimeout": "Timeout richiesta (ms)",
-      "autoTagAllergies": "Rileva automaticamente tag allergie",
-      "autoTagAllergiesDescription": "Aggiungi automaticamente tag relativi alle allergie durante l'importazione delle ricette",
       "alwaysUseAI": "Usa sempre importazione IA",
       "alwaysUseAIDescription": "Salta i parser strutturati ed estrai le ricette usando solo l'IA",
-      "autoTaggingMode": "Modalità tag automatici",
-      "autoTaggingModeDescription": "Assegna automaticamente tag/parole chiave alle ricette importate usando l'IA",
-      "autoTaggingModes": {
-        "disabled": "Disabilitato",
+      "connectionSuccess": "Connessione riuscita",
+      "testConnection": "Testa connessione",
+      "vision": "visione",
+      "automaticEnrichment": "Arricchimento automatico delle ricette",
+      "automaticEnrichmentDescription": "Scegli quale arricchimento AI viene eseguito automaticamente per le nuove ricette. I membri possono comunque eseguirne ciascuno manualmente quando l'AI è attiva.",
+      "automaticEnrichmentKinds": {
+        "autoTagging": "Tag automatici",
+        "autoTaggingDescription": "Aggiunge tag suggeriti dall'AI alle nuove ricette senza rimuovere quelli esistenti",
+        "allergyDetection": "Rilevamento allergie",
+        "allergyDetectionDescription": "Aggiungi automaticamente tag relativi alle allergie durante l'importazione delle ricette",
+        "autoCategorization": "Categorizzazione automatica",
+        "autoCategorizationDescription": "Assegna categorie di pasto alle nuove ricette che non ne hanno",
+        "nutritionEstimation": "Stima nutrizionale",
+        "nutritionEstimationDescription": "Stima calorie, grassi, carboidrati e proteine per le nuove ricette senza valori indicati",
+        "recipeProvenance": "Provenienza della ricetta",
+        "recipeProvenanceDescription": "Dedurre paese, regione, cucine e una breve nota per le nuove ricette, viene compilato solo ciò che manca, ciò che hai indicato resta invariato",
+        "ingredientLinking": "Collegamento degli ingredienti",
+        "ingredientLinkingDescription": "Collega ogni passaggio alle righe di ingredienti che usa, per i passaggi senza collegamenti"
+      },
+      "tagStrategy": "Strategia dei tag",
+      "tagStrategyDescription": "Quali tag può usare il tagging automatico, sia che venga eseguito automaticamente o manualmente",
+      "tagStrategies": {
         "predefined": "Solo tag predefiniti",
         "predefinedDb": "Tag predefiniti + esistenti",
         "freeform": "L'IA può creare nuovi tag"
       },
-      "connectionSuccess": "Connessione riuscita",
-      "testConnection": "Testa connessione",
-      "vision": "visione"
+      "cuisineStrategy": "Strategia delle cucine",
+      "cuisineStrategyDescription": "Se la deduzione della provenienza può aggiungere cucine al tuo vocabolario o solo sceglierne",
+      "cuisineStrategies": {
+        "existing": "Solo cucine esistenti",
+        "extend": "L'IA può creare nuove cucine"
+      }
     },
     "videoConfig": {
       "enableVideo": "Abilita analisi video",
-      "enableVideoDescription": "Estrai ricette da TikTok, Instagram, YouTube Shorts o Facebook",
+      "enableVideoDescription": "Estrai ricette da TikTok, Instagram, YouTube Shorts, Facebook, Pinterest e altro",
       "configureWarning": "Configura un provider di trascrizione qui sotto per abilitare l'elaborazione video.",
       "aiDisabledWarning": "Abilita la configurazione IA prima di attivare l'elaborazione video.",
       "maxLength": "Durata massima video (secondi)",
@@ -577,7 +614,10 @@
       "maxFileSize": "Dimensione massima file video",
       "maxFileSizeDescription": "Dimensione massima per i file video scaricati",
       "ytDlpVersion": "Versione yt-dlp",
-      "ytDlpVersionDescription": "Versione di yt-dlp da usare per il download dei video",
+      "ytDlpVersionDescription": "Versione di yt-dlp in esecuzione su questo server. Non modificabile qui.",
+      "ytDlpVersionMissing": "Nessun binario yt-dlp trovato",
+      "ytDlpVersionUnknown": "Impossibile verificare",
+      "ytDlpVersionLoading": "Verifica in corso …",
       "ytDlpProxy": "Proxy yt-dlp",
       "ytDlpProxyDescription": "Proxy HTTP/SOCKS5 per yt-dlp",
       "transcription": "Trascrizione",
@@ -608,6 +648,9 @@
       "recipeExtraction": "Prompt estrazione ricette",
       "recipeExtractionDescription": "Questo prompt viene utilizzato durante l'estrazione dei dati delle ricette da pagine web o trascrizioni video.",
       "recipeExtractionPlaceholder": "Inserisci il prompt di estrazione ricette...",
+      "imageExtraction": "Prompt estrazione da immagini",
+      "imageExtractionDescription": "Questo prompt viene usato per estrarre i dati delle ricette da immagini caricate, come foto di un libro di cucina o di una scheda ricetta.",
+      "imageExtractionPlaceholder": "Inserisci il prompt per l'estrazione da immagini...",
       "unitConversion": "Prompt conversione unità",
       "unitConversionDescription": "Questo prompt viene utilizzato durante la conversione delle misure delle ricette tra sistemi metrico e US. Variabili disponibili: sourceSystem, targetSystem, units",
       "unitConversionPlaceholder": "Inserisci il prompt di conversione unità...",
@@ -616,7 +659,19 @@
       "nutritionEstimationPlaceholder": "Inserisci il prompt di stima valori nutrizionali...",
       "autoTagging": "Prompt tag automatici",
       "autoTaggingDescription": "Questo prompt viene utilizzato per generare tag per le ricette importate. Definisci le regole di tagging e la lista dei tag predefiniti.",
-      "autoTaggingPlaceholder": "Inserisci il prompt per i tag automatici..."
+      "autoTaggingPlaceholder": "Inserisci il prompt per i tag automatici...",
+      "autoCategorization": "Prompt categorizzazione automatica",
+      "autoCategorizationDescription": "Questo prompt viene usato per ordinare le ricette nelle categorie dei pasti (colazione, pranzo, cena, spuntino).",
+      "autoCategorizationPlaceholder": "Inserisci il prompt per la categorizzazione automatica...",
+      "allergyDetection": "Prompt rilevamento allergeni",
+      "allergyDetectionDescription": "Questo prompt viene usato per rilevare gli allergeni configurati della famiglia negli ingredienti di una ricetta.",
+      "allergyDetectionPlaceholder": "Inserisci il prompt per il rilevamento degli allergeni...",
+      "recipeProvenance": "Prompt per la provenienza della ricetta",
+      "recipeProvenanceDescription": "Questo prompt deduce da dove proviene una ricetta. La nota prodotta è scritta nella lingua della ricetta stessa. Variabili disponibili: recipeName, description, ingredients",
+      "recipeProvenancePlaceholder": "Inserisci il prompt per la provenienza della ricetta...",
+      "ingredientLinking": "Prompt di collegamento degli ingredienti",
+      "ingredientLinkingDescription": "Usato per collegare ogni passaggio alle righe di ingredienti che utilizza",
+      "ingredientLinkingPlaceholder": "Prompt per collegare gli ingredienti ai passaggi..."
     },
     "unsavedChanges": "Modifiche non salvate",
     "jsonEditor": {
@@ -624,6 +679,125 @@
       "invalidJson": "Formato JSON non valido",
       "failedToSave": "Salvataggio non riuscito",
       "failedToRestore": "Ripristino dei valori predefiniti non riuscito"
+    },
+    "jobQueue": {
+      "title": "Job Queues",
+      "description": "Monitor background jobs across all queues: status, current step, duration, and failures.",
+      "empty": "No jobs found",
+      "filters": {
+        "queue": "Queue",
+        "allQueues": "All queues"
+      },
+      "status": {
+        "waiting": "Waiting",
+        "active": "Active",
+        "delayed": "Delayed",
+        "completed": "Completed",
+        "failed": "Failed",
+        "paused": "Paused",
+        "prioritized": "Prioritized",
+        "unknown": "Unknown",
+        "hanging": "Hanging"
+      },
+      "stepStatus": {
+        "done": "Done",
+        "failed": "Failed",
+        "running": "Running",
+        "skipped": "Skipped",
+        "pending": "Pending"
+      },
+      "steps": {
+        "dedupe-check": "Check existing",
+        "fetch-allergies": "Fetch allergies",
+        "parsing": "Parse recipe",
+        "saving": "Save recipe",
+        "post-processing": "Post processing",
+        "preparing-images": "Prepare images",
+        "ai-extraction": "AI extraction",
+        "parsing-text": "Parse pasted text",
+        "creating-recipes": "Create recipes",
+        "ai-request": "AI request",
+        "syncing-event": "Sync calendar event",
+        "deleting-event": "Delete calendar event",
+        "running": "Run task"
+      },
+      "queues": {
+        "recipe-import": "Recipe import",
+        "image-recipe-import": "Image import",
+        "paste-recipe-import": "Paste import",
+        "nutrition-estimation": "Nutrition estimation",
+        "auto-tagging": "Auto-tagging",
+        "auto-categorization": "Auto-categorization",
+        "allergy-detection": "Allergy detection",
+        "recipe-provenance": "Provenienza della ricetta",
+        "ingredient-linking": "Collegamento degli ingredienti",
+        "caldav-sync": "CalDAV sync",
+        "scheduled-tasks": "Scheduled tasks"
+      },
+      "summary": {
+        "failed": "{count} failed"
+      },
+      "table": {
+        "job": "Job",
+        "status": "Status",
+        "step": "Step",
+        "duration": "Duration",
+        "created": "Created",
+        "runsAt": "Runs {time}"
+      },
+      "detail": {
+        "title": "Job Details",
+        "notFound": "Job not found. It may have been cleaned up.",
+        "sections": {
+          "error": "Error",
+          "pipelineSteps": "Pipeline Steps",
+          "input": "Input",
+          "logs": "Logs",
+          "errors": "Errors"
+        },
+        "fields": {
+          "queue": "Queue",
+          "jobId": "Job ID",
+          "description": "Description",
+          "recipe": "Recipe",
+          "created": "Created",
+          "started": "Started",
+          "finished": "Finished",
+          "duration": "Duration",
+          "attempts": "Attempts",
+          "runsAt": "Runs at",
+          "nextRun": "Next run"
+        },
+        "attempt": "Attempt {number}",
+        "stackTrace": "Stack trace"
+      },
+      "actions": {
+        "retry": "Retry",
+        "remove": "Remove"
+      },
+      "removeModal": {
+        "message": "Permanently remove this job?",
+        "confirm": "Remove job"
+      },
+      "retention": {
+        "title": "Job Retention",
+        "keepCompleted": "Keep completed jobs",
+        "keepFailed": "Keep failed jobs",
+        "maxAgeDays": "Max age (days)",
+        "description": "How many finished jobs to keep per queue for monitoring. Changes require a server restart."
+      },
+      "pagination": "Page {current} of {total}"
+    },
+    "cuisineVocabulary": {
+      "description": "Le cucine sono un vocabolario curato che gestisci tu. I nomi vengono mostrati esattamente come scritti qui, in ogni lingua.",
+      "namePlaceholder": "Nome della cucina",
+      "addLabel": "Aggiungi una cucina",
+      "renameLabel": "Rinomina {name}",
+      "deleteLabel": "Elimina {name}",
+      "deleteConfirm": "Eliminare \"{name}\"? Le ricette che la usano la perderanno.",
+      "empty": "Ancora nessuna cucina.",
+      "duplicate": "Esiste già una cucina con quel nome.",
+      "saveFailed": "Impossibile salvare quella cucina."
     }
   }
 }

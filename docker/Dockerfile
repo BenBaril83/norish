@@ -98,7 +98,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
   --mount=type=cache,target=/root/.local/share/uv/python \
   UV_PYTHON_DOWNLOADS=0 uv sync --project /app/apps/parser-api --locked --python 3.14
 
-ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" \
+# NODE_ENV matches what CI exports around the same `pnpm run build` (and turbo
+# passes it through to every package build), so the image build can never
+# silently diverge from the build the gates tested. `next build` forces
+# production internally either way; this pins the rest of the task graph.
+ENV NODE_ENV=production \
+  DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" \
   SKIP_ENV_VALIDATION=1
 
 RUN pnpm run build && \
@@ -159,7 +164,10 @@ RUN find /app/packages -type d -name '__tests__' -exec rm -rf {} + 2>/dev/null; 
 ##############################
 FROM base AS ytdlp
 
-ARG YT_DLP_VERSION=2026.03.17
+# Keep in step with DEFAULT_YT_DLP_VERSION in packages/config/src/zod/server-config.ts:
+# this is the binary the image actually ships, and that constant is the version
+# the server reports for it.
+ARG YT_DLP_VERSION=2026.07.04
 ARG TARGETARCH
 
 RUN apk add --no-cache curl

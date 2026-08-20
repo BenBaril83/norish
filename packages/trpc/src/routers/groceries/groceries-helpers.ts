@@ -117,7 +117,8 @@ export async function createGroceriesData(
       storeId: string | null;
     };
   }> = [];
-  const groceriesToUpdate: Array<{ id: string; amount: number | null }> = [];
+  const groceriesToUpdate: Array<{ id: string; amount: number | null; storeId?: string | null }> =
+    [];
   const returnIds: string[] = [];
 
   for (const grocery of input) {
@@ -135,13 +136,23 @@ export async function createGroceriesData(
       const newAmount = grocery.amount ?? 1;
       const mergedAmount = existingAmount + newAmount;
 
-      groceriesToUpdate.push({ id: existing.id, amount: mergedAmount });
+      const mergedStoreId = grocery.storeId ?? existing.storeId;
+
+      groceriesToUpdate.push({
+        id: existing.id,
+        amount: mergedAmount,
+        storeId: mergedStoreId,
+      });
       returnIds.push(existing.id);
-      existingByKey.set(lookupKey!, { ...existing, amount: mergedAmount });
+      existingByKey.set(lookupKey!, {
+        ...existing,
+        amount: mergedAmount,
+        storeId: mergedStoreId,
+      });
       continue;
     }
 
-    const id = crypto.randomUUID();
+    const id = grocery.id ?? crypto.randomUUID();
     let storeId: string | null = grocery.storeId ?? null;
 
     if (!storeId && grocery.name) {
@@ -272,9 +283,12 @@ export async function toggleGroceriesData(
         updatedCount: updated.length,
       },
       updated.length === 0
-        ? "Ignoring stale grocery toggle mutation"
-        : "Grocery toggle partially applied due to stale versions"
+        ? "Stale grocery toggle; requesting client refresh"
+        : "Grocery toggle partially applied due to stale versions; requesting client refresh"
     );
+    groceryEmitter.emitToHousehold(ctx.householdKey, "stale", {
+      reason: "Groceries were updated elsewhere",
+    });
   }
 
   log.debug({ userId: ctx.user.id, count: updated.length, isDone }, "Groceries toggled");
@@ -311,8 +325,11 @@ export async function deleteGroceriesData(
   if (result.staleIds.length > 0) {
     log.info(
       { userId: ctx.user.id, staleGroceryIds: result.staleIds },
-      "Ignoring stale grocery delete mutations"
+      "Stale grocery delete mutations; requesting client refresh"
     );
+    groceryEmitter.emitToHousehold(ctx.householdKey, "stale", {
+      reason: "Groceries were updated elsewhere",
+    });
   }
 
   if (result.deletedIds.length > 0) {
@@ -361,8 +378,11 @@ export async function assignGroceryToStoreData(
   if (!updated) {
     log.info(
       { userId: ctx.user.id, groceryId, storeId, version },
-      "Ignoring stale grocery assign-to-store mutation"
+      "Stale grocery assign-to-store; requesting client refresh"
     );
+    groceryEmitter.emitToHousehold(ctx.householdKey, "stale", {
+      reason: "Grocery was updated elsewhere",
+    });
 
     return null;
   }

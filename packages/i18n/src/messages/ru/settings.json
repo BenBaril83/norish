@@ -127,6 +127,15 @@
         "title": "Показать избранное",
         "description": "Отображать значки избранного/сердечка на карточках рецептов и страницах с подробностями"
       },
+      "todaySection": {
+        "title": "Раздел «Сегодня»",
+        "description": "Выберите, как раздел «Сегодня» на главной странице отображается на этом устройстве",
+        "options": {
+          "always": "Всегда виден",
+          "planned": "Только запланированные приёмы пищи",
+          "hidden": "Скрыт"
+        }
+      },
       "applyError": "Не удалось применить настройку"
     },
     "shareLinks": {
@@ -301,7 +310,8 @@
       },
       "emptyFiltered": "Элементы со статусом «{status}» не найдены",
       "emptyDefault": "Записи синхронизации не найдены",
-      "errorDetails": "Подробности ошибки"
+      "errorDetails": "Подробности ошибки",
+      "pagination": "Page {current} of {total}"
     }
   },
   "admin": {
@@ -463,7 +473,7 @@
       "contentIndicators": {
         "title": "Индикаторы контента",
         "subtitle": "Ключевые слова, определяющие страницы рецептов",
-        "description": "Schema-индикаторы обнаруживают структурированные данные рецепта (JSON-LD, microdata). Индикаторы контента — это ключевые слова, которые предполагают, что страница содержит рецепт.",
+        "description": "Schema-индикаторы обнаруживают структурированные данные рецепта (JSON-LD, microdata). Индикаторы контента, это ключевые слова, которые предполагают, что страница содержит рецепт.",
         "timersEnabled": {
           "title": "Включить таймеры рецептов",
           "description": "Определять и показывать интерактивные таймеры в рецептах"
@@ -511,14 +521,22 @@
         "title": "Промпты",
         "subtitle": "Настройка инструкций ИИ для обработки рецептов"
       },
-      "bulkCategorization": {
-        "title": "Массовая категоризация",
-        "subtitle": "Категоризировать рецепты без категории с помощью ИИ",
-        "description": "Поставить в очередь все рецепты без категории для определения категории с помощью ИИ. Категории включают Завтрак, Обед, Ужин и Перекус.",
-        "button": "Категоризировать все рецепты",
-        "queued": "{count, plural, =0 {Нет рецептов для категоризации} one {В очередь добавлен # рецепт} few {В очередь добавлено # рецепта} many {В очередь добавлено # рецептов} other {В очередь добавлено # рецепта}}",
-        "success": "Категоризация запущена",
-        "error": "Не удалось запустить категоризацию"
+      "cuisines": {
+        "title": "Кухни",
+        "subtitle": "Словарь, из которого выбирают рецепты и ИИ"
+      },
+      "bulkEnrichment": {
+        "title": "Массовое обогащение",
+        "subtitle": "Запустить включённое обогащение для всех рецептов",
+        "description": "Поставить в очередь для всех рецептов на этом сервере каждый вид обогащения, у которого включён автоматический переключатель. Рецепты сохраняют уже имеющиеся данные, заполняются только пробелы.",
+        "button": "Обогатить все рецепты",
+        "confirmTitle": "Запустить обогащение для всех рецептов?",
+        "confirmMessage": "Это поставит в очередь работу ИИ для каждого рецепта на этом сервере. Каждый вид обогащения с включённым автоматическим переключателем выполняется там, где не хватает данных.",
+        "costWarning": "Это может быть дорогая операция: при большом количестве рецептов она может занять много времени, а у платного провайдера ИИ, израсходовать значительное количество кредитов.",
+        "confirmButton": "Запустить для всех рецептов",
+        "queued": "{queued, plural, =0 {Нет запусков в очереди} one {# запуск в очереди} few {# запуска в очереди} many {# запусков в очереди} other {# запуска в очереди}} для {recipes, plural, one {# рецепта} few {# рецептов} many {# рецептов} other {# рецепта}}",
+        "aiDisabled": "ИИ отключён на этом сервере. Сначала включите ИИ.",
+        "error": "Не удалось запустить массовое обогащение"
       }
     },
     "aiConfig": {
@@ -551,25 +569,44 @@
       "temperatureHint": "Ниже = более точные ответы, выше = более творческие",
       "maxTokens": "Макс. токенов",
       "requestTimeout": "Время ожидания запроса (мс)",
-      "autoTagAllergies": "Автоматически добавлять теги аллергии",
-      "autoTagAllergiesDescription": "Автоматически добавлять теги, связанные с аллергией, при импорте рецептов",
       "alwaysUseAI": "Всегда использовать импорт с ИИ",
       "alwaysUseAIDescription": "Пропускать структурированные парсеры и извлекать рецепт только с помощью ИИ",
-      "autoTaggingMode": "Режим автотегирования",
-      "autoTaggingModeDescription": "Автоматически назначать теги/ключевые слова импортированным рецептам с помощью ИИ",
-      "autoTaggingModes": {
-        "disabled": "Отключено",
+      "connectionSuccess": "Подключение успешно",
+      "testConnection": "Проверить подключение",
+      "vision": "vision",
+      "automaticEnrichment": "Автоматическое обогащение рецептов",
+      "automaticEnrichmentDescription": "Выберите, какое обогащение ИИ выполняется автоматически для новых рецептов. Участники по-прежнему могут запускать каждое вручную, пока ИИ включён.",
+      "automaticEnrichmentKinds": {
+        "autoTagging": "Автоматические теги",
+        "autoTaggingDescription": "Добавляет предложенные ИИ теги к новым рецептам, не удаляя существующие",
+        "allergyDetection": "Определение аллергенов",
+        "allergyDetectionDescription": "Автоматически добавлять теги, связанные с аллергией, при импорте рецептов",
+        "autoCategorization": "Автоматическая категоризация",
+        "autoCategorizationDescription": "Задаёт категории приёма пищи для новых рецептов, у которых их нет",
+        "nutritionEstimation": "Оценка пищевой ценности",
+        "nutritionEstimationDescription": "Оценивает калории, жиры, углеводы и белки для новых рецептов без указанных значений",
+        "recipeProvenance": "Происхождение рецепта",
+        "recipeProvenanceDescription": "Определять страну, регион, кухни и короткую заметку для новых рецептов, заполняются только недостающие поля, указанное вами сохраняется",
+        "ingredientLinking": "Связывание ингредиентов",
+        "ingredientLinkingDescription": "Связывает каждый шаг с используемыми строками ингредиентов, только для шагов без связей"
+      },
+      "tagStrategy": "Стратегия тегов",
+      "tagStrategyDescription": "Какие теги может использовать автоматическое тегирование, как автоматически, так и вручную",
+      "tagStrategies": {
         "predefined": "Только предустановленные теги",
         "predefinedDb": "Предустановленные + существующие теги",
         "freeform": "ИИ может создавать новые теги"
       },
-      "connectionSuccess": "Подключение успешно",
-      "testConnection": "Проверить подключение",
-      "vision": "vision"
+      "cuisineStrategy": "Стратегия кухонь",
+      "cuisineStrategyDescription": "Может ли определение происхождения добавлять кухни в ваш словарь или только выбирать из него",
+      "cuisineStrategies": {
+        "existing": "Только существующие кухни",
+        "extend": "ИИ может добавлять новые кухни"
+      }
     },
     "videoConfig": {
       "enableVideo": "Включить парсинг видео",
-      "enableVideoDescription": "Извлекать рецепты из TikTok, Instagram, YouTube Shorts или Facebook",
+      "enableVideoDescription": "Извлекать рецепты из TikTok, Instagram, YouTube Shorts, Facebook, Pinterest и других",
       "configureWarning": "Настройте провайдера транскрибации ниже, чтобы включить обработку видео.",
       "aiDisabledWarning": "Перед включением обработки видео включите настройки ИИ.",
       "maxLength": "Макс. длина видео (секунды)",
@@ -577,7 +614,10 @@
       "maxFileSize": "Макс. размер видеофайла",
       "maxFileSizeDescription": "Максимальный размер загружаемых видеофайлов",
       "ytDlpVersion": "Версия yt-dlp",
-      "ytDlpVersionDescription": "Версия yt-dlp для загрузки видео",
+      "ytDlpVersionDescription": "Версия yt-dlp, работающая на этом сервере. Здесь не изменяется.",
+      "ytDlpVersionMissing": "Двоичный файл yt-dlp не найден",
+      "ytDlpVersionUnknown": "Не удалось проверить",
+      "ytDlpVersionLoading": "Проверка …",
       "ytDlpProxy": "yt-dlp Proxy",
       "ytDlpProxyDescription": "HTTP/SOCKS5-прокси для yt-dlp",
       "transcription": "Транскрибация",
@@ -608,6 +648,9 @@
       "recipeExtraction": "Промпт извлечения рецепта",
       "recipeExtractionDescription": "Этот промпт используется при извлечении данных рецепта с веб-страниц или из транскриптов видео.",
       "recipeExtractionPlaceholder": "Введите промпт извлечения рецепта...",
+      "imageExtraction": "Промпт извлечения из изображений",
+      "imageExtractionDescription": "Этот промпт используется при извлечении данных рецепта из загруженных изображений, например фотографий кулинарной книги или карточки рецепта.",
+      "imageExtractionPlaceholder": "Введите промпт извлечения из изображений...",
       "unitConversion": "Промпт конвертации единиц",
       "unitConversionDescription": "Этот промпт используется при конвертации мер между метрической и US системами. Доступные переменные: sourceSystem, targetSystem, units",
       "unitConversionPlaceholder": "Введите промпт конвертации единиц...",
@@ -616,7 +659,19 @@
       "nutritionEstimationPlaceholder": "Введите промпт оценки пищевой ценности...",
       "autoTagging": "Промпт автотегирования",
       "autoTaggingDescription": "Этот промпт используется для генерации тегов для импортируемых рецептов. Задайте правила тегирования и список предустановленных тегов.",
-      "autoTaggingPlaceholder": "Введите промпт автотегирования..."
+      "autoTaggingPlaceholder": "Введите промпт автотегирования...",
+      "autoCategorization": "Промпт автокатегоризации",
+      "autoCategorizationDescription": "Этот промпт используется для распределения рецептов по категориям приёмов пищи (завтрак, обед, ужин, перекус).",
+      "autoCategorizationPlaceholder": "Введите промпт автокатегоризации...",
+      "allergyDetection": "Промпт обнаружения аллергенов",
+      "allergyDetectionDescription": "Этот промпт используется для обнаружения настроенных аллергенов домохозяйства в ингредиентах рецепта.",
+      "allergyDetectionPlaceholder": "Введите промпт обнаружения аллергенов...",
+      "recipeProvenance": "Промпт происхождения рецепта",
+      "recipeProvenanceDescription": "Этот промпт определяет происхождение рецепта. Полученная заметка пишется на языке самого рецепта. Доступные переменные: recipeName, description, ingredients",
+      "recipeProvenancePlaceholder": "Введите промпт происхождения рецепта...",
+      "ingredientLinking": "Промпт связывания ингредиентов",
+      "ingredientLinkingDescription": "Используется при связывании каждого шага со строками ингредиентов",
+      "ingredientLinkingPlaceholder": "Промпт для связывания ингредиентов с шагами..."
     },
     "unsavedChanges": "Несохранённые изменения",
     "jsonEditor": {
@@ -624,6 +679,125 @@
       "invalidJson": "Некорректный формат JSON",
       "failedToSave": "Не удалось сохранить",
       "failedToRestore": "Не удалось восстановить значения по умолчанию"
+    },
+    "jobQueue": {
+      "title": "Job Queues",
+      "description": "Monitor background jobs across all queues: status, current step, duration, and failures.",
+      "empty": "No jobs found",
+      "filters": {
+        "queue": "Queue",
+        "allQueues": "All queues"
+      },
+      "status": {
+        "waiting": "Waiting",
+        "active": "Active",
+        "delayed": "Delayed",
+        "completed": "Completed",
+        "failed": "Failed",
+        "paused": "Paused",
+        "prioritized": "Prioritized",
+        "unknown": "Unknown",
+        "hanging": "Hanging"
+      },
+      "stepStatus": {
+        "done": "Done",
+        "failed": "Failed",
+        "running": "Running",
+        "skipped": "Skipped",
+        "pending": "Pending"
+      },
+      "steps": {
+        "dedupe-check": "Check existing",
+        "fetch-allergies": "Fetch allergies",
+        "parsing": "Parse recipe",
+        "saving": "Save recipe",
+        "post-processing": "Post processing",
+        "preparing-images": "Prepare images",
+        "ai-extraction": "AI extraction",
+        "parsing-text": "Parse pasted text",
+        "creating-recipes": "Create recipes",
+        "ai-request": "AI request",
+        "syncing-event": "Sync calendar event",
+        "deleting-event": "Delete calendar event",
+        "running": "Run task"
+      },
+      "queues": {
+        "recipe-import": "Recipe import",
+        "image-recipe-import": "Image import",
+        "paste-recipe-import": "Paste import",
+        "nutrition-estimation": "Nutrition estimation",
+        "auto-tagging": "Auto-tagging",
+        "auto-categorization": "Auto-categorization",
+        "allergy-detection": "Allergy detection",
+        "recipe-provenance": "Происхождение рецепта",
+        "ingredient-linking": "Связывание ингредиентов",
+        "caldav-sync": "CalDAV sync",
+        "scheduled-tasks": "Scheduled tasks"
+      },
+      "summary": {
+        "failed": "{count} failed"
+      },
+      "table": {
+        "job": "Job",
+        "status": "Status",
+        "step": "Step",
+        "duration": "Duration",
+        "created": "Created",
+        "runsAt": "Runs {time}"
+      },
+      "detail": {
+        "title": "Job Details",
+        "notFound": "Job not found. It may have been cleaned up.",
+        "sections": {
+          "error": "Error",
+          "pipelineSteps": "Pipeline Steps",
+          "input": "Input",
+          "logs": "Logs",
+          "errors": "Errors"
+        },
+        "fields": {
+          "queue": "Queue",
+          "jobId": "Job ID",
+          "description": "Description",
+          "recipe": "Recipe",
+          "created": "Created",
+          "started": "Started",
+          "finished": "Finished",
+          "duration": "Duration",
+          "attempts": "Attempts",
+          "runsAt": "Runs at",
+          "nextRun": "Next run"
+        },
+        "attempt": "Attempt {number}",
+        "stackTrace": "Stack trace"
+      },
+      "actions": {
+        "retry": "Retry",
+        "remove": "Remove"
+      },
+      "removeModal": {
+        "message": "Permanently remove this job?",
+        "confirm": "Remove job"
+      },
+      "retention": {
+        "title": "Job Retention",
+        "keepCompleted": "Keep completed jobs",
+        "keepFailed": "Keep failed jobs",
+        "maxAgeDays": "Max age (days)",
+        "description": "How many finished jobs to keep per queue for monitoring. Changes require a server restart."
+      },
+      "pagination": "Page {current} of {total}"
+    },
+    "cuisineVocabulary": {
+      "description": "Кухни, это выверенный словарь, которым владеете вы. Названия показываются ровно так, как записаны здесь, на всех языках.",
+      "namePlaceholder": "Название кухни",
+      "addLabel": "Добавить кухню",
+      "renameLabel": "Переименовать {name}",
+      "deleteLabel": "Удалить {name}",
+      "deleteConfirm": "Удалить «{name}»? Рецепты, использующие её, её потеряют.",
+      "empty": "Кухонь пока нет.",
+      "duplicate": "Кухня с таким названием уже существует.",
+      "saveFailed": "Не удалось сохранить эту кухню."
     }
   }
 }
