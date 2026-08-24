@@ -177,14 +177,41 @@ export class InstagramProcessor extends BaseVideoProcessor {
     try {
       log.info({ url }, "Processing Instagram video post");
 
-      await this.validateLength(url, tokens);
+      const descriptionText = metadata.description?.trim() || "";
+
+      try {
+        await this.validateLength(url, tokens);
+      } catch (lengthError) {
+        // The video is too long to download, but the recipe may still be
+        // fully readable from the caption - try that before giving up, since
+        // the video was never going to be downloaded either way.
+        if (descriptionText.length > 200) {
+          log.info({ url }, "Video exceeds length limit, trying description before failing");
+
+          try {
+            const recipe = await extractRecipeFromVideo(descriptionText, metadata, recipeId, url);
+
+            log.info(
+              { url },
+              "Successfully extracted recipe from description despite video length limit"
+            );
+
+            return this.addVideoToRecipe(recipe, null);
+          } catch (descriptionExtractionError) {
+            log.info(
+              { url, err: descriptionExtractionError },
+              "Description extraction failed; video too long to fall back on"
+            );
+          }
+        }
+
+        throw lengthError;
+      }
 
       // Download video file
       videoPath = await this.downloadAndConvertVideo(url, tokens);
 
       // Try extraction from description first
-      const descriptionText = metadata.description?.trim() || "";
-
       if (descriptionText.length > 200) {
         log.info(
           { url, contentLength: descriptionText.length },

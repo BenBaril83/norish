@@ -141,6 +141,37 @@ describe("a post yt-dlp reports a video stream for", () => {
   });
 });
 
+describe("a video that exceeds the configured length limit", () => {
+  it("extracts from the caption instead of failing, and keeps no video", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 553, description: LONG_CAPTION })
+    );
+    boundary.validateVideoLength.mockRejectedValue(
+      new MediaUnavailableError("Video exceeds maximum length of 2:00 (actual: 9:13)")
+    );
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    const result = await process();
+
+    expect(result.name).toBe("Pasta");
+    expect(result.videos).toBeUndefined();
+    expect(boundary.downloadVideo).not.toHaveBeenCalled();
+  });
+
+  it("still fails when the caption alone cannot produce a recipe", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 553, description: LONG_CAPTION })
+    );
+    boundary.validateVideoLength.mockRejectedValue(
+      new MediaUnavailableError("Video exceeds maximum length of 2:00 (actual: 9:13)")
+    );
+    boundary.extractRecipeFromVideo.mockRejectedValue(new Error("AI provider returned an error"));
+
+    await expect(process()).rejects.toThrow("Video exceeds maximum length");
+    expect(boundary.downloadVideo).not.toHaveBeenCalled();
+  });
+});
+
 describe("a post yt-dlp reports no video stream for", () => {
   it("imports from its caption without touching the video path", async () => {
     boundary.getVideoMetadata.mockResolvedValue(
