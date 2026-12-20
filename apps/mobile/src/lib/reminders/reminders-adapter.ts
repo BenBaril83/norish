@@ -1,4 +1,3 @@
-
 import type { SyncReminder } from "./reconcile";
 
 export type ReminderList = { id: string; title: string };

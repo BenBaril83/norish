@@ -1,6 +1,5 @@
-import { describe, expect, it } from "vitest";
-
 import { groceryToReminderText } from "@/lib/reminders/grocery-text";
+import { describe, expect, it } from "vitest";
 
 describe("groceryToReminderText", () => {
   it("keeps a bare item bare", () => {
