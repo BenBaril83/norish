@@ -140,7 +140,62 @@ const MESSAGE_LOADERS: Record<LocaleCatalogCode, Partial<Record<MessageSection, 
     navbar: () => import("./messages/bg/navbar.json"),
     auth: () => import("./messages/bg/auth.json"),
   },
+  fi: {
+    common: () => import("./messages/fi/common.json"),
+    recipes: () => import("./messages/fi/recipes.json"),
+    groceries: () => import("./messages/fi/groceries.json"),
+    calendar: () => import("./messages/fi/calendar.json"),
+    settings: () => import("./messages/fi/settings.json"),
+    navbar: () => import("./messages/fi/navbar.json"),
+    auth: () => import("./messages/fi/auth.json"),
+  },
+  uk: {
+    common: () => import("./messages/uk/common.json"),
+    recipes: () => import("./messages/uk/recipes.json"),
+    groceries: () => import("./messages/uk/groceries.json"),
+    calendar: () => import("./messages/uk/calendar.json"),
+    settings: () => import("./messages/uk/settings.json"),
+    navbar: () => import("./messages/uk/navbar.json"),
+    auth: () => import("./messages/uk/auth.json"),
+  },
+  sv: {
+    common: () => import("./messages/sv/common.json"),
+    recipes: () => import("./messages/sv/recipes.json"),
+    groceries: () => import("./messages/sv/groceries.json"),
+    calendar: () => import("./messages/sv/calendar.json"),
+    settings: () => import("./messages/sv/settings.json"),
+    navbar: () => import("./messages/sv/navbar.json"),
+    auth: () => import("./messages/sv/auth.json"),
+  },
+  ar: {
+    common: () => import("./messages/ar/common.json"),
+    recipes: () => import("./messages/ar/recipes.json"),
+    groceries: () => import("./messages/ar/groceries.json"),
+    calendar: () => import("./messages/ar/calendar.json"),
+    settings: () => import("./messages/ar/settings.json"),
+    navbar: () => import("./messages/ar/navbar.json"),
+    auth: () => import("./messages/ar/auth.json"),
+  },
+  cs: {
+    common: () => import("./messages/cs/common.json"),
+    recipes: () => import("./messages/cs/recipes.json"),
+    groceries: () => import("./messages/cs/groceries.json"),
+    calendar: () => import("./messages/cs/calendar.json"),
+    settings: () => import("./messages/cs/settings.json"),
+    navbar: () => import("./messages/cs/navbar.json"),
+    auth: () => import("./messages/cs/auth.json"),
+  },
 };
+
+/** One section of a locale's catalogue, or null where the catalogue has none. */
+export async function loadMessageSection(
+  locale: LocaleCatalogCode,
+  section: MessageSection
+): Promise<Record<string, unknown> | null> {
+  const load = MESSAGE_LOADERS[locale]?.[section];
+
+  return load ? (await load()).default : null;
+}
 
 export async function loadLocaleMessages(locale: string): Promise<Record<string, unknown>> {
   const messages: Record<string, unknown> = {};

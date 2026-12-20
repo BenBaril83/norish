@@ -1,4 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
+import { request } from "@playwright/test";
+
+import type { SessionCookies } from "./auth";
 
 /**
  * Perform `act` and do not return until the tRPC mutation it fires has come
@@ -31,5 +34,73 @@ export async function submitMutation(
 
   if (!response.ok()) {
     throw new Error(`${procedure} failed with HTTP ${response.status()}`);
+  }
+}
+
+/**
+ * One tRPC procedure over HTTP as the reader the cookies sign in: a query
+ * when `input` is left out, a mutation otherwise. Answers the procedure's
+ * result and fails on a non-OK status, naming the procedure.
+ */
+export async function callTrpc<T>(
+  baseURL: string,
+  cookies: SessionCookies,
+  procedure: string,
+  ...input: [] | [unknown]
+): Promise<T> {
+  return await overHttp(baseURL, cookies, procedure, (api, path) =>
+    input.length ? api.post(path, { data: { json: input[0] } }) : api.get(path)
+  );
+}
+
+/** One tRPC query that takes input, over HTTP as the reader the cookies sign in. */
+export async function queryTrpc<T>(
+  baseURL: string,
+  cookies: SessionCookies,
+  procedure: string,
+  input: unknown
+): Promise<T> {
+  return await overHttp(baseURL, cookies, procedure, (api, path) =>
+    api.get(path, { params: { input: JSON.stringify({ json: input }) } })
+  );
+}
+
+/** The `cookie` request header that sends these cookies. */
+export function cookieHeader(cookies: ReadonlyArray<{ name: string; value: string }>): string {
+  return cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+}
+
+/** A procedure answered with a non-OK status; `status` says which. */
+export class TrpcHttpError extends Error {
+  constructor(
+    procedure: string,
+    readonly status: number
+  ) {
+    super(`${procedure} failed: ${status}`);
+  }
+}
+
+async function overHttp<T>(
+  baseURL: string,
+  cookies: SessionCookies,
+  procedure: string,
+  send: (api: APIRequestContext, path: string) => Promise<APIResponse>
+): Promise<T> {
+  const api = await request.newContext({
+    baseURL,
+    extraHTTPHeaders: {
+      origin: new URL(baseURL).origin,
+      cookie: cookieHeader(cookies),
+    },
+  });
+
+  try {
+    const response = await send(api, `${baseURL}/api/trpc/${procedure}`);
+
+    if (!response.ok()) throw new TrpcHttpError(procedure, response.status());
+
+    return ((await response.json()) as { result: { data: { json: T } } }).result.data.json;
+  } finally {
+    await api.dispose();
   }
 }

@@ -13,6 +13,11 @@ export const LOCALE_CATALOG = {
   it: { name: "Italiano" },
   "pt-BR": { name: "Português (Brasil)" },
   bg: { name: "Български" },
+  fi: { name: "Suomi" },
+  uk: { name: "Українська" },
+  sv: { name: "Svenska" },
+  ar: { name: "العربية" },
+  cs: { name: "Čeština" },
 } as const;
 
 export type LocaleCatalogCode = keyof typeof LOCALE_CATALOG;

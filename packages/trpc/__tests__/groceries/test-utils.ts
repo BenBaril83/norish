@@ -48,17 +48,24 @@ export function createMockHousehold(
  */
 export function createMockAuthedContext(
   user: User = createMockUser(),
+  // null: the user's own household of one, which every account has at least.
   household: HouseholdWithUsersNamesDto | null = createMockHousehold()
 ) {
-  const householdUserIds = household?.users.map((u) => u.id) ?? [];
-  const allUserIds = [user.id, ...householdUserIds].filter((id, i, arr) => arr.indexOf(id) === i);
+  household ??= createMockHousehold({
+    id: `household-of-${user.id}`,
+    adminUserId: user.id,
+    users: [{ id: user.id, name: user.name ?? "" }],
+  });
+
+  const allUserIds = [user.id, ...household.users.map((u) => u.id)].filter(
+    (id, i, arr) => arr.indexOf(id) === i
+  );
 
   return {
     user,
     household,
-    householdKey: household?.id ?? user.id,
+    householdId: household.id,
     userIds: allUserIds,
-    householdUserIds: householdUserIds.length > 0 ? householdUserIds : null,
     isServerAdmin: user.isServerAdmin ?? false,
   };
 }
@@ -67,9 +74,13 @@ export function createMockAuthedContext(
  * Create a mock grocery item for testing (matches GroceryDto which omits userId)
  */
 export function createMockGrocery(overrides: Partial<GroceryDto> = {}): GroceryDto {
+  const name = overrides.name === undefined ? "Test Grocery" : overrides.name;
+
   return {
     id: `grocery-${crypto.randomUUID()}`,
     name: "Test Grocery",
+    // The Ingredient the name resolved to, as the resolver mock names it.
+    ingredientId: name ? `ingredient:${name.trim().toLowerCase()}` : null,
     amount: 1,
     unit: "piece",
     isDone: false,
@@ -123,3 +134,9 @@ export function createMockEmitter() {
     emitToUser: vi.fn(),
   };
 }
+
+/**
+ * Mutations that return before their DB work runs: yield a macrotask so the fire-and-forget
+ * promise chain settles.
+ */
+export const flushAsync = () => new Promise((resolve) => setTimeout(resolve, 0));

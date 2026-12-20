@@ -1,12 +1,13 @@
 import { defineConfig } from "eslint/config";
 
-import { baseConfig } from "../../tooling/eslint/base.ts";
-import { reactConfig } from "../../tooling/eslint/react.ts";
+import { baseConfig } from "@norish/eslint-config/base";
+import { compiledReactConfig, reactConfig } from "@norish/eslint-config/react";
 
 export default defineConfig(
   {
     ignores: ["dist/**"],
   },
   baseConfig,
-  reactConfig
+  reactConfig,
+  compiledReactConfig
 );

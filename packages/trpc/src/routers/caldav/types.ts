@@ -1,28 +1,14 @@
 import { z } from "zod";
 
 import type { SaveCaldavConfigInputDto } from "@norish/shared/contracts";
+import { isCertificate } from "@norish/shared-server/caldav/trusted-certificate";
 import {
-  CaldavConfigSavedEventSchema,
-  CaldavInitialSyncCompleteEventSchema,
-  CaldavItemStatusUpdatedEventSchema,
-  CaldavSyncCompletedEventSchema,
-  CaldavSyncFailedEventSchema,
-  CaldavSyncStartedEventSchema,
   DeleteCaldavConfigInputSchema as SharedDeleteCaldavConfigInputSchema,
   SaveCaldavConfigInputSchema as SharedSaveCaldavConfigInputSchema,
 } from "@norish/shared/contracts/zod";
 
 export type CaldavItemType = "recipe" | "note";
 export type CaldavSyncStatus = "pending" | "synced" | "failed" | "removed";
-
-export type CaldavSubscriptionEvents = {
-  configSaved: z.infer<typeof CaldavConfigSavedEventSchema>;
-  syncStarted: z.infer<typeof CaldavSyncStartedEventSchema>;
-  syncCompleted: z.infer<typeof CaldavSyncCompletedEventSchema>;
-  syncFailed: z.infer<typeof CaldavSyncFailedEventSchema>;
-  itemStatusUpdated: z.infer<typeof CaldavItemStatusUpdatedEventSchema>;
-  initialSyncComplete: z.infer<typeof CaldavInitialSyncCompleteEventSchema>;
-};
 
 type SaveCaldavConfigInputValue = Omit<SaveCaldavConfigInputDto, "password"> & {
   password?: string;
@@ -38,17 +24,27 @@ type DeleteCaldavConfigOutputValue = {
   deleteEvents: boolean;
 };
 
+/** A PEM certificate the user chose to trust for their server. */
+const TrustedCertificateSchema = z
+  .string()
+  .max(16_384)
+  .refine(isCertificate, "Not a certificate")
+  .nullable()
+  .optional();
+
 export const SaveCaldavConfigInputSchema: z.ZodType<
   SaveCaldavConfigInputValue,
   SaveCaldavConfigInputValue
 > = SharedSaveCaldavConfigInputSchema.extend({
   password: z.string().optional(),
+  trustedCertificate: TrustedCertificateSchema,
 });
 
 export const TestCaldavConnectionInputSchema = z.object({
   serverUrl: z.url(),
   username: z.string().min(1),
   password: z.string().min(1),
+  trustedCertificate: TrustedCertificateSchema,
 });
 
 export const DeleteCaldavConfigInputSchema: z.ZodType<
@@ -66,6 +62,7 @@ export const FetchCalendarsInputSchema = z.object({
   serverUrl: z.url(),
   username: z.string().min(1),
   password: z.string().min(1),
+  trustedCertificate: TrustedCertificateSchema,
 });
 
 export type SaveCaldavConfigInput = z.infer<typeof SaveCaldavConfigInputSchema>;

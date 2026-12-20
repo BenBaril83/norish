@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -10,9 +11,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { StoredNutrients } from "./ingredient-nutrition";
 import { users } from "./auth";
-import { recipeCategoryEnum } from "./recipe-categories";
-import { versionColumn } from "./shared";
+import { households } from "./households";
+import { householdIdFilledByTrigger, versionColumn } from "./shared";
 
 export const measurementSystemEnum = pgEnum("measurement_system", ["metric", "us"]);
 
@@ -20,12 +22,13 @@ export const recipes = pgTable(
   "recipes",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    userId: text("user_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
+    /** The Owner; deleting the account erases the recipe (ADR-0041). */
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    householdId: householdIdFilledByTrigger(() => households.id),
     name: text("name").notNull(),
     description: text("description"),
-    image: text("image"),
     url: text("url"),
     servings: integer("servings").notNull().default(1),
     prepMinutes: integer("prep_minutes"),
@@ -33,10 +36,18 @@ export const recipes = pgTable(
     totalMinutes: integer("total_minutes"),
     notes: text("notes"),
     systemUsed: measurementSystemEnum("system_used").notNull().default("metric"),
+    // The system the recipe was written in, recorded when a conversion first
+    // writes a copy in the other one; null for a recipe never converted, whose
+    // only system is `systemUsed`. A conversion with AI may write over the
+    // converted copy, never over this one.
+    originalSystem: measurementSystemEnum("original_system"),
     calories: integer("calories"),
     fat: numeric("fat", { precision: 6, scale: 2 }),
     carbs: numeric("carbs", { precision: 6, scale: 2 }),
     protein: numeric("protein", { precision: 6, scale: 2 }),
+    // The other nutrients the recipe states per serving, by the keys of
+    // `@norish/shared/contracts/nutrients`; only those it states.
+    nutritionExtras: jsonb("nutrition_extras").$type<StoredNutrients>(),
     // Recipe Provenance. The country is an ISO-3166-1 alpha-2 code — kept
     // authoritative for flags and pickers — beside its written name, which is
     // recipe content: inference writes it in the language of the recipe
@@ -48,13 +59,18 @@ export const recipes = pgTable(
     originCountryName: text("origin_country_name"),
     originRegion: text("origin_region"),
     provenanceNote: text("provenance_note"),
+    // The Dish Colour (ADR-0023): one colour extracted from the recipe's
+    // primary image when that image is stored, as a `#rrggbb` hex string.
+    // Derived, never supplied — it does not travel in a Recipe Archive, and
+    // a recipe with no image simply has none.
+    dishColor: text("dish_color"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-    categories: recipeCategoryEnum("categories").array().notNull().default([]),
     ...versionColumn,
   },
   (t) => [
     index("idx_recipes_user_id").on(t.userId),
+    index("idx_recipes_household_id").on(t.householdId),
     index("idx_recipes_name").on(t.name),
     unique("uq_recipes_url_user").on(t.url, t.userId),
     index("idx_recipes_created_at_desc").on(t.createdAt.desc()),

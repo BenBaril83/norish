@@ -13,6 +13,7 @@
       "description": "Gestionar tu cuenta"
     },
     "logout": "Cerrar sesión",
+    "signOutOffline": "No tienes conexión. Cierra sesión cuando vuelvas a estar en línea.",
     "signOutConfirm": {
       "title": "¿Descartar los cambios sin sincronizar?",
       "description": "{count, plural, one {# cambio hecho sin conexión aún no ha llegado al servidor.} other {# cambios hechos sin conexión aún no han llegado al servidor.}} Al cerrar sesión, este trabajo pendiente se descartará permanentemente y los datos sin conexión de tu cuenta se eliminarán de este dispositivo."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "v{version} disponible"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Todos los ajustes",
+    "offlineLabel": "{name}, sin conexión"
   },
   "theme": {
     "title": "Tema",
@@ -33,22 +38,28 @@
     "calendar": "Calendario",
     "groceries": "Ingredientes"
   },
-  "mobile": {
-    "searchPlaceholder": "Buscar recetas...",
-    "toggleSearch": "Abrir buscador",
-    "goBack": "Volver"
-  },
   "archiveImporter": {
     "uploading": "Subiendo…",
     "uploadFile": "Subir un archivo",
     "dragDrop": "o arrastra y suelta",
-    "formats": "Formatos: .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": "Formatos: .norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Subir un archivo de recetas",
     "uploadingFile": "Subiendo archivo…",
     "processing": "Procesando: {details}",
     "complete": "Completado: {details}",
     "imported": "Se han importado {count}",
-    "skipped": "Se han omitido {count}",
-    "errors": "Se han producido {count} errores",
-    "ofTotal": "{current} de {total}"
+    "errors": "{count, plural, one {# error} other {# errores}}",
+    "ofTotal": "{current} de {total}",
+    "progressLabel": "Progreso de la importación",
+    "showNotes": "Mostrar {count, plural, one {# nota de importación} other {# notas de importación}}",
+    "hideNotes": "Ocultar {count, plural, one {# nota de importación} other {# notas de importación}}",
+    "toasts": {
+      "startTitle": "Importación de recetas iniciada",
+      "startDescription": "{count, plural, one {Importando # receta…} other {Importando # recetas…}}",
+      "tooLargeTitle": "Archivo demasiado grande",
+      "tooLargeDescription": "Este archivo contiene demasiados ficheros o es demasiado grande para importarlo.",
+      "completeTitle": "Importación de recetas completada",
+      "completeDescription": "{imported, plural, one {# receta importada} other {# recetas importadas}}{notes, plural, =0 {} one {, # con una nota} other {, # con notas}}{errors, plural, =0 {} one {, # error} other {, # errores}}"
+    }
   }
 }

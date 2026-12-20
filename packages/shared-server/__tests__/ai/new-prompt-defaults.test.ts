@@ -24,10 +24,12 @@ function shipped(name: string): string {
 }
 
 describe("the shipped auto-categorization prompt", () => {
-  it("names the four categories and asks only for fitting ones", () => {
+  it("points at the appended household list and asks only for fitting ones", () => {
     const prompt = shipped("auto-categorization");
 
-    expect(prompt).toContain("Breakfast, Lunch, Dinner, Snack");
+    // The list itself is appended by the feature; the prompt names no Category.
+    expect(prompt).toContain("HOUSEHOLD CATEGORIES list");
+    expect(prompt).not.toMatch(/Breakfast/);
     expect(prompt).toMatch(/only the categories that fit/i);
   });
 });
@@ -43,8 +45,37 @@ describe("the shipped allergy-detection prompt", () => {
   });
 });
 
+describe("the shipped ingredient-resolution prompt", () => {
+  it("asks whether a name is one food, several or none, and for doubt to be said", () => {
+    const prompt = shipped("ingredient-resolution");
+    const oneLine = prompt.replace(/\s+/g, " ");
+
+    expect(oneLine).toContain("A name identifies several foods");
+    expect(oneLine).toContain("is not a food");
+    expect(oneLine).toContain(
+      "Give two or three other names a shop might sell the same food under; Norish finds the food by them."
+    );
+    expect(oneLine).toMatch(/"sure" to false/);
+    expect(oneLine).toContain("based on Open Food Facts' ingredient names");
+    // The name and the parent it is filed under are appended by the resolver.
+    expect(prompt).not.toMatch(/\{\{/);
+  });
+});
+
+describe("the shipped ingredient-match prompt", () => {
+  it("asks which listed food the name is exactly, and for none when in doubt", () => {
+    const prompt = shipped("ingredient-match");
+    const oneLine = prompt.replace(/\s+/g, " ");
+
+    expect(oneLine).toContain("exactly the item the name asks for");
+    expect(oneLine).toContain("When in doubt, match none");
+    // The name and the found foods are appended by the resolver.
+    expect(prompt).not.toMatch(/\{\{/);
+  });
+});
+
 describe("loadDefaultPrompts", () => {
-  it("ships a default for all nine administrator-editable prompts", () => {
+  it("ships a default for all seventeen administrator-editable prompts", () => {
     const defaults = loadDefaultPrompts();
 
     expect(Object.keys(defaults).sort()).toEqual(
@@ -53,7 +84,15 @@ describe("loadDefaultPrompts", () => {
         "autoCategorization",
         "autoTagging",
         "imageExtraction",
+        "imageGenerationBrief",
+        "imageGenerationStyle",
+        "ingredientIconStyle",
+        "ingredientPlainName",
+        "ingredientSpellingCheck",
+        "ingredientNutrition",
         "ingredientLinking",
+        "ingredientMatch",
+        "ingredientResolution",
         "nutritionEstimation",
         "recipeExtraction",
         "recipeProvenance",

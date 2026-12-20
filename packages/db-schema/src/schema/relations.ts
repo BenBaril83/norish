@@ -1,20 +1,22 @@
 import { relations } from "drizzle-orm";
 
 import { accounts, apiKeys, sessions, users } from "./auth";
+import { cookbookRecipes, cookbooks } from "./cookbooks";
 import { cuisines } from "./cuisines";
 import { groceries } from "./groceries";
 import { householdUsers } from "./household-users";
 import { households } from "./households";
-import { ingredients } from "./ingredients";
+import { ingredientAliases, ingredients } from "./ingredients";
+import { plannedItems } from "./planned-items";
 import { recipeCuisines } from "./recipe-cuisines";
 import { recipeImages } from "./recipe-images";
-import { recipeIngredients } from "./recipe-ingredients";
+import { recipeIngredientFoods, recipeIngredients } from "./recipe-ingredients";
 import { recipeRatings } from "./recipe-ratings";
-import { recipeShares } from "./recipe-shares";
 import { recipeTags } from "./recipe-tags";
 import { recipeVideos } from "./recipe-videos";
 import { recipes } from "./recipes";
 import { serverConfig } from "./server-config";
+import { shareLinks } from "./share-links";
 import { stepImages } from "./step-images";
 import { stepIngredients } from "./step-ingredients";
 import { steps } from "./steps";
@@ -30,14 +32,35 @@ export const recipesRelations = relations(recipes, ({ many }) => ({
   ratings: many(recipeRatings),
   images: many(recipeImages),
   videos: many(recipeVideos),
-  shares: many(recipeShares),
+  shares: many(shareLinks),
+  cookbookMemberships: many(cookbookRecipes),
+}));
+
+export const cookbooksRelations = relations(cookbooks, ({ one, many }) => ({
+  owner: one(users, {
+    fields: [cookbooks.userId],
+    references: [users.id],
+  }),
+  members: many(cookbookRecipes),
+  shares: many(shareLinks),
+}));
+
+export const cookbookRecipesRelations = relations(cookbookRecipes, ({ one }) => ({
+  cookbook: one(cookbooks, {
+    fields: [cookbookRecipes.cookbookId],
+    references: [cookbooks.id],
+  }),
+  recipe: one(recipes, {
+    fields: [cookbookRecipes.recipeId],
+    references: [recipes.id],
+  }),
 }));
 
 export const userRelations = relations(users, ({ many }) => ({
   sessions: many(sessions),
   accounts: many(accounts),
   apiKeys: many(apiKeys),
-  recipeShares: many(recipeShares),
+  shareLinks: many(shareLinks),
 }));
 
 export const sessionRelations = relations(sessions, ({ one }) => ({
@@ -63,7 +86,6 @@ export const apiKeyRelations = relations(apiKeys, ({ one }) => ({
 
 export const tagsRelations = relations(tags, ({ many }) => ({
   recipeTags: many(recipeTags),
-  userAllergies: many(userAllergies),
 }));
 
 export const cuisinesRelations = relations(cuisines, ({ many }) => ({
@@ -71,7 +93,14 @@ export const cuisinesRelations = relations(cuisines, ({ many }) => ({
 }));
 
 export const ingredientsRelations = relations(ingredients, ({ many }) => ({
-  recipeIngredients: many(recipeIngredients),
+  aliases: many(ingredientAliases),
+}));
+
+export const ingredientAliasesRelations = relations(ingredientAliases, ({ one }) => ({
+  ingredient: one(ingredients, {
+    fields: [ingredientAliases.ingredientId],
+    references: [ingredients.id],
+  }),
 }));
 
 export const recipeCuisinesRelations = relations(recipeCuisines, ({ one }) => ({
@@ -96,14 +125,22 @@ export const recipeTagsRelations = relations(recipeTags, ({ one }) => ({
   }),
 }));
 
-export const recipeIngredientsRelations = relations(recipeIngredients, ({ one }) => ({
+export const recipeIngredientsRelations = relations(recipeIngredients, ({ one, many }) => ({
   recipe: one(recipes, {
     fields: [recipeIngredients.recipeId],
     references: [recipes.id],
   }),
-  ingredient: one(ingredients, {
-    fields: [recipeIngredients.ingredientId],
-    references: [ingredients.id],
+  foods: many(recipeIngredientFoods),
+}));
+
+export const recipeIngredientFoodsRelations = relations(recipeIngredientFoods, ({ one }) => ({
+  line: one(recipeIngredients, {
+    fields: [recipeIngredientFoods.recipeIngredientId],
+    references: [recipeIngredients.id],
+  }),
+  alias: one(ingredientAliases, {
+    fields: [recipeIngredientFoods.ingredientAliasId],
+    references: [ingredientAliases.id],
   }),
 }));
 
@@ -219,14 +256,22 @@ export const recipeRatingsRelations = relations(recipeRatings, ({ one }) => ({
   }),
 }));
 
-export const recipeSharesRelations = relations(recipeShares, ({ one }) => ({
+export const shareLinksRelations = relations(shareLinks, ({ one }) => ({
   user: one(users, {
-    fields: [recipeShares.userId],
+    fields: [shareLinks.userId],
     references: [users.id],
   }),
   recipe: one(recipes, {
-    fields: [recipeShares.recipeId],
+    fields: [shareLinks.recipeId],
     references: [recipes.id],
+  }),
+  cookbook: one(cookbooks, {
+    fields: [shareLinks.cookbookId],
+    references: [cookbooks.id],
+  }),
+  plannedItem: one(plannedItems, {
+    fields: [shareLinks.plannedItemId],
+    references: [plannedItems.id],
   }),
 }));
 
@@ -234,9 +279,5 @@ export const userAllergiesRelations = relations(userAllergies, ({ one }) => ({
   user: one(users, {
     fields: [userAllergies.userId],
     references: [users.id],
-  }),
-  tag: one(tags, {
-    fields: [userAllergies.tagId],
-    references: [tags.id],
   }),
 }));

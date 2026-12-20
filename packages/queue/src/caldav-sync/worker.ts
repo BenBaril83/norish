@@ -1,32 +1,48 @@
 import type { Job } from "bullmq";
 
 import type { CaldavSyncJobData } from "@norish/queue/contracts/job-types";
-import type { CaldavSubscriptionEvents } from "@norish/shared-server/realtime/caldav";
 import type { Slot } from "@norish/shared/contracts";
 import type { CaldavSyncStatusInsertDto } from "@norish/shared/contracts/dto/caldav-sync-status";
+import type { CaldavSyncEventData } from "@norish/shared/contracts/realtime/caldav";
 import {
   createCaldavSyncStatus,
+  deleteCaldavSyncStatusByItemId,
   getCaldavSyncStatusByItemId,
   updateCaldavSyncStatus,
 } from "@norish/db/repositories/caldav-sync-status";
+import { findPlannedItemPlace } from "@norish/db/repositories/planned-items";
+import { accountCanUseRecipe } from "@norish/db/repositories/recipes";
 import { requireQueueApiHandler } from "@norish/queue/api-handlers";
 import { createLogger } from "@norish/shared-server/logger";
-import { caldavEmitter } from "@norish/shared-server/realtime/caldav";
+import { caldav } from "@norish/shared-server/realtime/caldav";
 
-import { defineLazyWorker, QUEUE_NAMES } from "../config";
+import { AccountGoneError } from "../account-jobs";
+import { createWorker, isFinalFailure } from "../create-worker";
 import { reportStep } from "../job-steps";
+import { QUEUE_NAMES } from "../queue-names";
 
 const log = createLogger("worker:caldav-sync");
 
-type CaldavItemStatusUpdatedPayload = CaldavSubscriptionEvents["itemStatusUpdated"] & {
-  version: number;
-};
+type CaldavItemStatusUpdatedPayload = CaldavSyncEventData["itemStatusUpdated"];
+
+async function takeOffCalendar(
+  job: Job<CaldavSyncJobData>,
+  userId: string,
+  itemId: string,
+  place: "current" | "elsewhere" | null
+): Promise<void> {
+  const deletePlannedItem = requireQueueApiHandler("deletePlannedItem");
+
+  await reportStep(job, "deleting-event");
+  await deletePlannedItem(userId, itemId);
+  // An entry left behind in another household keeps no status on the leaver's calendar.
+  if (place === "elsewhere") await deleteCaldavSyncStatusByItemId(userId, itemId);
+}
 
 /**
  * Process a single CalDAV sync job.
  */
 async function processCaldavSyncJob(job: Job<CaldavSyncJobData>): Promise<void> {
-  const deletePlannedItem = requireQueueApiHandler("deletePlannedItem");
   const syncPlannedItem = requireQueueApiHandler("syncPlannedItem");
   const { userId, itemId, itemType, plannedItemId, eventTitle, operation } = job.data;
 
@@ -48,18 +64,31 @@ async function processCaldavSyncJob(job: Job<CaldavSyncJobData>): Promise<void> 
       version: existingStatus.version,
     } as CaldavItemStatusUpdatedPayload;
 
-    caldavEmitter.emitToUser(userId, "itemStatusUpdated", payload);
+    void caldav.publish("syncEvent", { type: "itemStatusUpdated", data: payload }, { userId });
   }
 
+  // Read now, not when queued: the account may have left the entry's household since.
+  const place = await findPlannedItemPlace(itemId, userId);
+
+  if (place !== "current") {
+    await takeOffCalendar(job, userId, itemId, place);
+
+    return;
+  }
+  // Only a leave removes an entry that still exists: the account is back in its household.
   if (operation === "delete") {
-    await reportStep(job, "deleting-event");
-    await deletePlannedItem(userId, itemId);
+    log.info({ userId, itemId }, "CalDAV removal skipped: the entry is the account's plan again");
 
     return;
   }
 
   // operation === "sync" handles both create and update
-  const { date, slot, recipeId } = job.data;
+  const { date, slot } = job.data;
+  // Linked only to a recipe the account may use now; any other syncs as its title.
+  const recipeId =
+    job.data.recipeId && (await accountCanUseRecipe(userId, job.data.recipeId))
+      ? job.data.recipeId
+      : undefined;
 
   // Check if sync status record exists
   const isNewRecord = !existingStatus;
@@ -68,27 +97,46 @@ async function processCaldavSyncJob(job: Job<CaldavSyncJobData>): Promise<void> 
   await reportStep(job, "syncing-event");
   const { uid } = await syncPlannedItem(userId, itemId, eventTitle, date, slot as Slot, recipeId);
 
-  const persistedStatus = isNewRecord
-    ? await createCaldavSyncStatus({
-        userId,
-        itemId,
-        itemType,
-        plannedItemId,
-        eventTitle,
-        syncStatus: "synced",
-        caldavEventUid: uid,
-        retryCount: job.attemptsMade,
-        errorMessage: null,
-        lastSyncAt: new Date(),
-      })
-    : await updateCaldavSyncStatus(existingStatus.id, {
-        eventTitle,
-        syncStatus: "synced",
-        caldavEventUid: uid,
-        retryCount: job.attemptsMade,
-        errorMessage: null,
-        lastSyncAt: new Date(),
-      });
+  const persistedStatus = await (
+    isNewRecord
+      ? createCaldavSyncStatus({
+          userId,
+          itemId,
+          itemType,
+          plannedItemId,
+          eventTitle,
+          syncStatus: "synced",
+          caldavEventUid: uid,
+          retryCount: job.attemptsMade,
+          errorMessage: null,
+          lastSyncAt: new Date(),
+        })
+      : updateCaldavSyncStatus(existingStatus.id, {
+          // An entry whose recipe was erased is a note now.
+          itemType,
+          eventTitle,
+          syncStatus: "synced",
+          caldavEventUid: uid,
+          retryCount: job.attemptsMade,
+          errorMessage: null,
+          lastSyncAt: new Date(),
+        })
+  ).catch(async (error: unknown) => {
+    // No status to chase the event just written (the account went meanwhile), so take it off now.
+    await takeOffCalendar(job, userId, itemId, null).catch((cleanup: unknown) =>
+      log.warn({ err: cleanup, userId, itemId }, "Could not take off an event with no status")
+    );
+    throw error;
+  });
+
+  // A leave or deletion during the write found no status to chase, so this job takes it off.
+  const placeAfter = await findPlannedItemPlace(itemId, userId);
+
+  if (placeAfter !== "current") {
+    await takeOffCalendar(job, userId, itemId, placeAfter);
+
+    return;
+  }
 
   // Emit success events
   const successPayload = {
@@ -100,15 +148,23 @@ async function processCaldavSyncJob(job: Job<CaldavSyncJobData>): Promise<void> 
     version: persistedStatus.version,
   } as CaldavItemStatusUpdatedPayload;
 
-  caldavEmitter.emitToUser(userId, "itemStatusUpdated", successPayload);
+  void caldav.publish("syncEvent", { type: "itemStatusUpdated", data: successPayload }, { userId });
 
-  caldavEmitter.emitToUser(userId, "syncCompleted", {
-    itemId,
-    caldavEventUid: uid,
-  });
+  void caldav.publish(
+    "syncEvent",
+    {
+      type: "syncCompleted",
+      data: {
+        itemId,
+        caldavEventUid: uid,
+      },
+    },
+    { userId }
+  );
 }
 
-async function handleJobFailed(
+/** Records a failed attempt on the item's status; exported for tests. */
+export async function handleCaldavJobFailed(
   job: Job<CaldavSyncJobData> | undefined,
   error: Error
 ): Promise<void> {
@@ -117,23 +173,12 @@ async function handleJobFailed(
   if (!job) return;
 
   const { userId, itemId, itemType, plannedItemId, eventTitle } = job.data;
-  const maxAttempts = job.opts.attempts ?? 10;
-  const isFinalFailure = job.attemptsMade >= maxAttempts;
+  const isFinal = isFinalFailure(job, error);
+
+  // A deleted account keeps no status; its calendar went with its CalDAV settings.
+  if (error instanceof AccountGoneError) return;
 
   const errorMessage = truncateErrorMessage(error.message);
-
-  log.error(
-    {
-      jobId: job.id,
-      userId,
-      itemId,
-      attempt: job.attemptsMade,
-      maxAttempts,
-      isFinalFailure,
-      error: error.message,
-    },
-    "CalDAV sync job failed"
-  );
 
   // Update database with failure status
   const existingStatus = await getCaldavSyncStatusByItemId(userId, itemId);
@@ -145,15 +190,16 @@ async function handleJobFailed(
         itemType,
         plannedItemId,
         eventTitle,
-        syncStatus: isFinalFailure ? "failed" : "pending",
+        syncStatus: isFinal ? "failed" : "pending",
         caldavEventUid: null,
         retryCount: job.attemptsMade,
         errorMessage,
         lastSyncAt: new Date(),
       } satisfies CaldavSyncStatusInsertDto)
     : await updateCaldavSyncStatus(existingStatus.id, {
+        itemType,
         eventTitle,
-        syncStatus: isFinalFailure ? "failed" : "pending",
+        syncStatus: isFinal ? "failed" : "pending",
         retryCount: job.attemptsMade,
         errorMessage,
         lastSyncAt: new Date(),
@@ -163,37 +209,30 @@ async function handleJobFailed(
   const failurePayload = {
     itemId,
     itemType,
-    syncStatus: isFinalFailure ? "failed" : "pending",
+    syncStatus: isFinal ? "failed" : "pending",
     errorMessage,
     caldavEventUid: null,
     version: persistedStatus.version,
   } as CaldavItemStatusUpdatedPayload;
 
-  caldavEmitter.emitToUser(userId, "itemStatusUpdated", failurePayload);
+  void caldav.publish("syncEvent", { type: "itemStatusUpdated", data: failurePayload }, { userId });
 
-  if (isFinalFailure) {
-    caldavEmitter.emitToUser(userId, "syncFailed", {
-      itemId,
-      errorMessage,
-      retryCount: job.attemptsMade,
-    });
+  if (isFinal) {
+    void caldav.publish(
+      "syncEvent",
+      {
+        type: "syncFailed",
+        data: {
+          itemId,
+          errorMessage,
+          retryCount: job.attemptsMade,
+        },
+      },
+      { userId }
+    );
   }
 }
 
-/**
- * Start the CalDAV sync worker (lazy - starts on demand).
- * Call during server startup.
- */
-const caldavSyncWorker = defineLazyWorker(
-  QUEUE_NAMES.CALDAV_SYNC,
-  processCaldavSyncJob,
-  handleJobFailed
-);
-
-export const startCaldavSyncWorker = caldavSyncWorker.start;
-
-/**
- * Stop the CalDAV sync worker.
- * Call during server shutdown.
- */
-export const stopCaldavSyncWorker = caldavSyncWorker.stop;
+export function startCaldavSyncWorker(): void {
+  createWorker(QUEUE_NAMES.CALDAV_SYNC, processCaldavSyncJob, { onFailed: handleCaldavJobFailed });
+}

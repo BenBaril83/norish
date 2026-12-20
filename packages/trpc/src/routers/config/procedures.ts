@@ -2,91 +2,74 @@ import { TRPCError } from "@trpc/server";
 
 import { getAvailableProviders, isPasswordAuthEnabled } from "@norish/auth/providers";
 import { buildInternalParserApiUrl, SERVER_CONFIG } from "@norish/config/env-config-server";
+import configPackage from "@norish/config/package.json" with { type: "json" };
 import { getDatabaseHealth } from "@norish/db/drizzle";
-import { listCuisines } from "@norish/db/repositories/cuisines";
-import { listAllTagNames, listTagNamesForUsers } from "@norish/db/repositories/tags";
-import { getAppVersions, trpcLogger as log } from "@norish/shared-server";
+import { listCategoryNamesForHousehold } from "@norish/db/repositories/categories";
+import { listEntryNames } from "@norish/db/repositories/list-entries";
 import {
+  getIngredientWords,
   getLocaleConfig,
-  getRecipePermissionPolicy,
   getRecurrenceConfig,
   getTimerKeywords,
   getUnits,
   isRegistrationEnabled,
   isTimersEnabled,
 } from "@norish/shared-server/config/server-config-loader";
+import { embeddedParserState } from "@norish/shared-server/embedded-parser";
+import { trpcLogger as log } from "@norish/shared-server/logger";
+import { getValkeyHealth } from "@norish/shared-server/valkey/client";
+import { BUILT_IN_ALIASES } from "@norish/shared/lib/category-matcher";
 
 import { authedProcedure } from "../../middleware";
 import { publicProcedure, router } from "../../trpc";
-import { healthyResponseSchema, parserHealthSchema } from "./config-openapi-types";
+import {
+  liveResponseSchema,
+  parserHealthSchema,
+  readyResponseSchema,
+} from "./config-openapi-types";
 
-export async function getServiceHealth() {
-  const parserHealthUrl = buildInternalParserApiUrl("/health");
-  const [databaseHealth, parserHealth, appVersions] = await Promise.all([
-    getDatabaseHealth(),
-    (async () => {
-      try {
-        const response = await fetch(parserHealthUrl, {
-          signal: AbortSignal.timeout(SERVER_CONFIG.PARSER_API_TIMEOUT_MS),
-        });
+/** Ready only reports the parser, so it waits on it no longer than on Valkey's ping. */
+const READY_PARSER_TIMEOUT_MS = 2_000;
 
-        if (!response.ok) {
-          return {
-            status: "error" as const,
-            statusCode: response.status,
-          };
-        }
+/**
+ * The internal parser's own health check, which Norish runs as its child process. It runs only
+ * between a URL import and its idle stop, so one not running is `idle` or `starting`, not down.
+ */
+async function getParserHealth(timeoutMs = SERVER_CONFIG.PARSER_API_TIMEOUT_MS) {
+  const state = embeddedParserState();
 
-        const parsedHealth = parserHealthSchema.parse(await response.json());
+  if (state === "idle" || state === "starting") return { status: state };
 
-        if (parsedHealth.status !== "ok") {
-          return {
-            status: parsedHealth.status ?? "unknown",
-            recipeScrapersVersion: parsedHealth.recipeScrapersVersion,
-          };
-        }
+  try {
+    const response = await fetch(buildInternalParserApiUrl("/health"), {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
 
-        return {
-          status: "ok" as const,
-          recipeScrapersVersion: parsedHealth.recipeScrapersVersion,
-        };
-      } catch {
-        return {
-          status: "unreachable" as const,
-        };
-      }
-    })(),
-    getAppVersions(),
-  ]);
+    if (!response.ok) {
+      return {
+        status: "error" as const,
+        statusCode: response.status,
+      };
+    }
 
-  if (databaseHealth.status !== "ok") {
+    const parsedHealth = parserHealthSchema.parse(await response.json());
+
+    if (parsedHealth.status !== "ok") {
+      return {
+        status: parsedHealth.status ?? "unknown",
+        recipeScrapersVersion: parsedHealth.recipeScrapersVersion,
+      };
+    }
+
     return {
-      status: "degraded" as const,
-      db: databaseHealth,
-      parser: parserHealth,
-    };
-  }
-
-  if (parserHealth.status !== "ok") {
-    return {
-      status: "degraded" as const,
-      db: databaseHealth,
-      parser: parserHealth,
-    };
-  }
-
-  return {
-    status: "ok" as const,
-    db: databaseHealth,
-    versions: {
-      ...appVersions,
-      scraper: parserHealth.recipeScrapersVersion,
-    },
-    parser: {
       status: "ok" as const,
-      recipeScrapersVersion: parserHealth.recipeScrapersVersion,
-    },
-  };
+      recipeScrapersVersion: parsedHealth.recipeScrapersVersion,
+    };
+  } catch {
+    return {
+      status: "unreachable" as const,
+    };
+  }
 }
 
 /**
@@ -109,35 +92,21 @@ const localeConfig = publicProcedure.query(async () => {
   };
 });
 
-/**
- * Get all unique tag names visible to the authenticated user. Scoped to the
- * user's household unless the recipe view policy (or server admin role)
- * grants access to all recipes.
- */
+/** The household's Tags, whatever the Permission Policy (ADR-0043). */
 const tags = authedProcedure.query(async ({ ctx }) => {
   log.debug({ userId: ctx.user.id }, "Getting tags");
 
-  const policy = await getRecipePermissionPolicy();
-  const tagNames =
-    policy.view === "everyone" || ctx.isServerAdmin
-      ? await listAllTagNames()
-      : await listTagNamesForUsers(ctx.userIds);
-
-  return { tags: tagNames };
+  return { tags: await listEntryNames("tag", ctx.householdId) };
 });
 
-/**
- * Get the deployment's Cuisine vocabulary.
- *
- * Unscoped on purpose: unlike Tags, which grow out of whichever recipes a user
- * can see, the vocabulary is one administrator-owned list. An editor picks from
- * exactly the same list AI does, which is what makes manual entries match
- * inferred ones.
- */
-const cuisines = authedProcedure.query(async ({ ctx }) => {
-  log.debug({ userId: ctx.user.id }, "Getting the Cuisine vocabulary");
+/** The built-in Categories, then the household's own, whatever the Permission Policy (ADR-0040). */
+const categories = authedProcedure.query(async ({ ctx }) => {
+  log.debug({ userId: ctx.user.id }, "Getting categories");
 
-  return { cuisines: await listCuisines() };
+  return {
+    categories: await listCategoryNamesForHousehold(ctx.householdId),
+    builtInAliases: BUILT_IN_ALIASES,
+  };
 });
 
 /**
@@ -151,6 +120,12 @@ const units = authedProcedure.query(async ({ ctx }) => {
 
   return unitsMap;
 });
+
+/**
+ * The ingredient words names are read by, which the browser matches text
+ * nothing has resolved yet on, as the resolver does (ADR-0037).
+ */
+const ingredientWords = authedProcedure.query(async () => await getIngredientWords());
 
 /**
  * Get recurrence configuration for natural language parsing
@@ -207,9 +182,82 @@ const authProviders = publicProcedure.query(async () => {
     isPasswordAuthEnabled(),
   ]);
 
-  return { providers, registrationEnabled, passwordAuthEnabled };
+  return { providers, registrationEnabled, passwordAuthEnabled, demoMode: SERVER_CONFIG.DEMO_MODE };
 });
 
+/**
+ * Whether to restart Norish: only what a restart can fix. Norish runs the
+ * parser itself, so a running parser that hangs fails it; Postgres and Valkey do not, since
+ * restarting Norish fixes neither.
+ */
+export const healthLive = publicProcedure
+  .meta({
+    openapi: {
+      method: "GET",
+      path: "/health/live",
+      protect: false,
+      tags: ["Health"],
+      summary: "Check whether Norish is alive",
+      description:
+        "Answers 200 while the server responds and its internal parser, when running, answers its own health check. The parser starts on the first URL import and stops when idle, reported as `idle`. Checks neither the database nor Valkey. Point restart probes (Docker HEALTHCHECK, Kubernetes liveness) here.",
+      successDescription: "The server and its parser are alive.",
+      errorResponses: { 503: "The parser service is unhealthy or unreachable" },
+    },
+  })
+  .output(liveResponseSchema)
+  .query(async () => {
+    const parser = await getParserHealth();
+
+    if (parser.status !== "ok" && parser.status !== "idle" && parser.status !== "starting") {
+      throw new TRPCError({
+        code: "SERVICE_UNAVAILABLE",
+        message: `Parser service is ${parser.status}`,
+      });
+    }
+
+    return { status: "ok" as const, parser };
+  });
+
+async function checkReady() {
+  const [db, valkey, parser] = await Promise.all([
+    getDatabaseHealth(),
+    getValkeyHealth(),
+    getParserHealth(READY_PARSER_TIMEOUT_MS),
+  ]);
+
+  if (db.status !== "ok" || valkey.status !== "ok") {
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message: db.status !== "ok" ? `Database is ${db.status}` : `Valkey is ${valkey.status}`,
+    });
+  }
+
+  // @norish/config carries the release version; the image has no root package.json.
+  return { status: "ok" as const, version: configPackage.version, db, valkey, parser };
+}
+
+/**
+ * Whether to send Norish traffic: Postgres and Valkey must answer. The parser
+ * is reported but never fails it, since only URL imports need it.
+ */
+export const healthReady = publicProcedure
+  .meta({
+    openapi: {
+      method: "GET",
+      path: "/health/ready",
+      protect: false,
+      tags: ["Health"],
+      summary: "Check whether Norish is ready for traffic",
+      description:
+        "Answers 503 while the database or Valkey is unreachable, and 200 otherwise, reporting the running server version. The parser's state is in the response but does not fail the check. Point readiness probes and load balancers here.",
+      successDescription: "The database and Valkey are healthy.",
+      errorResponses: { 503: "The database or Valkey is unhealthy or unreachable" },
+    },
+  })
+  .output(readyResponseSchema)
+  .query(checkReady);
+
+/** The pre-0.26 endpoint, kept so existing probes keep working; it answers as ready. */
 export const health = publicProcedure
   .meta({
     openapi: {
@@ -217,41 +265,29 @@ export const health = publicProcedure
       path: "/health",
       protect: false,
       tags: ["Health"],
-      summary: "Check API health",
+      summary: "Check whether Norish is ready for traffic (deprecated)",
       description:
-        "Reports API availability and verifies both the database connection and internal parser service are healthy.",
-      successDescription: "The API, database, and parser service are healthy.",
-      errorResponses: {
-        503: "The API is up but the database or parser service is unhealthy or unreachable",
-      },
+        "Deprecated: use /health/live for restart probes and /health/ready for traffic. Answers exactly as /health/ready.",
+      deprecated: true,
+      successDescription: "The database and Valkey are healthy.",
+      errorResponses: { 503: "The database or Valkey is unhealthy or unreachable" },
     },
   })
-  .output(healthyResponseSchema)
-  .query(async () => {
-    const health = await getServiceHealth();
-
-    if (health.status !== "ok") {
-      throw new TRPCError({
-        code: "SERVICE_UNAVAILABLE",
-        message:
-          health.db.status !== "ok"
-            ? `Database is ${health.db.status}`
-            : `Parser service is ${health.parser.status}`,
-      });
-    }
-
-    return health;
-  });
+  .output(readyResponseSchema)
+  .query(checkReady);
 
 export const configProcedures = router({
   localeConfig,
   tags,
-  cuisines,
+  categories,
   units,
+  ingredientWords,
   recurrenceConfig,
   uploadLimits,
   timersEnabled,
   timerKeywords,
   authProviders,
   health,
+  healthLive,
+  healthReady,
 });

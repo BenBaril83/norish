@@ -6,8 +6,8 @@
 
 import type { Queue } from "bullmq";
 
-import type { PermissionLevel } from "@norish/config/zod/server-config";
-import { OperationTimeoutError } from "@norish/shared/lib/error-extensions";
+import type { RecipePermissionPolicy } from "@norish/config/zod/server-config";
+import { policyReach } from "@norish/config/zod/server-config";
 import { normalizeUrl } from "@norish/shared/lib/helpers";
 
 export function sanitizeUrlForJobId(url: string): string {
@@ -17,65 +17,63 @@ export function sanitizeUrlForJobId(url: string): string {
 }
 
 /**
- * Generate a unique job ID based on the view policy.
- * Note: BullMQ doesn't allow colons in job IDs, so we use underscores as delimiters.
- *
- * - "everyone": `import_${sanitizedUrl}` - globally unique
- * - "household": `import_${householdKey}_${sanitizedUrl}` - unique per household
- * - "owner": `import_${userId}_${sanitizedUrl}` - unique per user
+ * The deduplication id of a URL import, scoped by whom its result is viewable to: one import of a
+ * URL in flight at a time. BullMQ allows no colons in it, so the parts are joined with underscores.
  */
-export function generateJobId(
+export function recipeImportDeduplicationId(
   url: string,
-  userId: string,
-  householdKey: string,
-  viewPolicy: PermissionLevel
+  householdId: string,
+  policy: RecipePermissionPolicy
 ): string {
   const sanitized = sanitizeUrlForJobId(url);
+  // An import ends on a recipe the household may use, never one only shared with it.
+  const reach = policyReach(policy, "use", householdId);
 
-  switch (viewPolicy) {
-    case "everyone":
-      return `import_${sanitized}`;
-    case "household":
-      return `import_${householdKey}_${sanitized}`;
-    case "owner":
-      return `import_${userId}_${sanitized}`;
-    default:
-      return `import_${sanitized}`;
-  }
+  return reach ? `import_${householdId}_${sanitized}` : `import_${sanitized}`;
 }
 
 /**
- * Check if a job with the given ID is currently in the queue
- * (waiting, active, or delayed - not completed or failed)
+ * Remove a retained terminal (completed/failed) job occupying the given id.
+ *
+ * BullMQ treats `queue.add` with an occupied job id as a no-op that returns
+ * the existing job, so a job retained for history would silently swallow a
+ * re-enqueue under the same deterministic id. Returns true when a retained
+ * job was removed, false when the id is free or held by an in-flight job.
+ * Throws when the retained job cannot be removed, so callers never report
+ * "queued" for an add BullMQ will ignore.
  */
-export async function isJobInQueue<T>(queue: Queue<T>, jobId: string): Promise<boolean> {
-  const job = await queue.getJob(jobId);
+export async function removeRetainedTerminalJob<T>(
+  queue: Queue<T>,
+  jobId: string
+): Promise<boolean> {
+  const retained = await queue.getJob(jobId);
 
-  if (!job) return false;
+  if (!retained) return false;
 
-  const state = await job.getState();
+  const state = await retained.getState();
 
-  return state === "waiting" || state === "active" || state === "delayed";
-}
-
-export async function withTimeout<T>(
-  operation: () => Promise<T>,
-  timeoutMs: number,
-  operationName: string
-): Promise<T> {
-  let timeoutId: NodeJS.Timeout | null = null;
-
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timeoutId = setTimeout(() => {
-      reject(new OperationTimeoutError(operationName, timeoutMs));
-    }, timeoutMs);
-  });
+  if (state !== "completed" && state !== "failed") return false;
 
   try {
-    return await Promise.race([operation(), timeoutPromise]);
-  } finally {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
+    await retained.remove();
+
+    return true;
+  } catch (err) {
+    throw new Error(`Could not remove retained job ${jobId}`, { cause: err });
   }
+}
+
+/** An error's message, with the cause a wrapper hides: a failed query names the database's complaint. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause instanceof Error ? error.cause.message : null;
+
+  return cause ? `${error.message}: ${cause}` : error.message;
+}
+
+/** Whether a job by this name is waiting or running on the queue. */
+export async function hasQueuedJobNamed(queue: Queue, name: string): Promise<boolean> {
+  const jobs = await queue.getJobs(["active", "waiting", "prioritized", "delayed"], 0, -1);
+
+  return jobs.some((job) => job.name === name);
 }

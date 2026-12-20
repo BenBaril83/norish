@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Panel from "@/components/Panel/Panel";
 import { ActionButton, ActionButtonGroup } from "@/components/shared/action-button";
 import { FieldError, Input, TextField } from "@heroui/react";
@@ -25,20 +25,23 @@ export default function EditTagPanel({
   const t = useTranslations("recipes.tags.panel");
   const tActions = useTranslations("common.actions");
   const [tagName, setTagName] = useState("");
+  const [seededFrom, setSeededFrom] = useState<{ open: boolean; tag: string } | null>(null);
 
   // Initialize form with tag data when opening
-  useEffect(() => {
+  if (seededFrom?.open !== open || seededFrom.tag !== tag) {
+    setSeededFrom({ open, tag });
     if (open) {
       setTagName(tag);
     } else {
       setTagName("");
     }
-  }, [open, tag]);
+  }
 
   // Check if the new name conflicts with an existing tag (case-insensitive)
   // Exclude the current tag being edited from the check
   const isDuplicate = useMemo(() => {
     const trimmed = tagName.trim().toLowerCase();
+
     if (!trimmed) return false;
     if (trimmed === tag.toLowerCase()) return false; // Same as original is OK
 
@@ -56,34 +59,36 @@ export default function EditTagPanel({
     onDelete();
     onOpenChange(false);
   };
+
   return (
     <Panel open={open} title={t("editTitle")} onOpenChange={onOpenChange}>
-      <Panel.Body>
-        <div className="space-y-3">
-          <TextField isInvalid={isDuplicate} value={tagName} onChange={setTagName}>
-            <Input
-              className="h-12 text-base font-medium"
-              variant="secondary"
-              placeholder={t("editPlaceholder")}
-              style={{
-                fontSize: "16px",
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleSubmit();
-                }
-              }}
-            />
-            {isDuplicate && <FieldError>{t("duplicateTag")}</FieldError>}
-          </TextField>
-        </div>
+      <Panel.Body sections>
+        <TextField isInvalid={isDuplicate} value={tagName} onChange={setTagName}>
+          <Input
+            className="h-12 text-base font-medium"
+            variant="secondary"
+            placeholder={t("editPlaceholder")}
+            style={{
+              fontSize: "16px",
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+          />
+          {isDuplicate && <FieldError>{t("duplicateTag")}</FieldError>}
+        </TextField>
       </Panel.Body>
       <Panel.Footer>
-        <ActionButtonGroup>
-          <ActionButton action="delete" onPress={handleDelete}>
-            {tActions("delete")}
-          </ActionButton>
+        <ActionButtonGroup
+          start={
+            <ActionButton action="delete" onPress={handleDelete}>
+              {tActions("delete")}
+            </ActionButton>
+          }
+        >
           <ActionButton action="save" isDisabled={!canSave} onPress={handleSubmit}>
             {tActions("save")}
           </ActionButton>

@@ -1,0 +1,111 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { SettingsCard } from "@/components/settings/settings-card";
+import {
+  ActionButton,
+  ActionButtonGroup,
+  IconActionButton,
+} from "@/components/shared/action-button";
+import { showSafeErrorToast } from "@/lib/ui/safe-error-toast";
+import {
+  ArrowPathIcon,
+  ClipboardDocumentIcon as ClipboardDocumentIconSolid,
+} from "@heroicons/react/16/solid";
+import { ClipboardDocumentIcon as ClipboardDocumentIconOutline } from "@heroicons/react/24/outline";
+import { Button, Input, toast } from "@heroui/react";
+import { useTranslations } from "next-intl";
+
+import {
+  adminViewOf,
+  everySecondUntil,
+  joinCodeStatus,
+  noTick,
+  nowToTheSecond,
+  useHousehold,
+  useHouseholdMutations,
+} from "@norish/shared-react/reader";
+
+export default function JoinCodeCard() {
+  const t = useTranslations("settings.household.joinCode");
+  const tErrors = useTranslations("common.errors");
+  const { household: cached, currentUserId } = useHousehold();
+  const { regenerateJoinCode } = useHouseholdMutations();
+  const household = adminViewOf(cached, currentUserId);
+  const joinCodeExpiresAt = household?.joinCode ? household.joinCodeExpiresAt : null;
+  // The clock the countdown reads, to the second, ticking while a code counts down.
+  const now = useSyncExternalStore(
+    joinCodeExpiresAt ? everySecondUntil(new Date(joinCodeExpiresAt).getTime()) : noTick,
+    nowToTheSecond,
+    nowToTheSecond
+  );
+  if (!household) return null;
+
+  const status = joinCodeStatus(household, now);
+  const handleCopyJoinCode = async () => {
+    if (household.joinCode) {
+      try {
+        await navigator.clipboard.writeText(household.joinCode);
+        toast(t("copySuccess"), {
+          variant: "success",
+        });
+      } catch (error) {
+        showSafeErrorToast({
+          title: t("copyFailed"),
+          description: tErrors("technicalDetails"),
+          color: "danger",
+          error,
+          context: "household-join-code:copy",
+        });
+      }
+    }
+  };
+  const handleRegenerateCode = () => {
+    regenerateJoinCode(household.id);
+  };
+  return (
+    <SettingsCard icon={ClipboardDocumentIconOutline} title={t("title")}>
+      {status.kind === "active" ? (
+        <>
+          <p className="text-muted text-base">{t("shareDescription")}</p>
+          <div className="flex gap-2">
+            <Input
+              variant="secondary"
+              readOnly
+              className="font-mono text-lg tracking-wider"
+              value={household.joinCode || ""}
+            />
+            <IconActionButton
+              action="duplicate"
+              icon={ClipboardDocumentIconSolid}
+              label={t("copyButton")}
+              variant="primary"
+              onPress={handleCopyJoinCode}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-muted text-base">
+              {t("expiresIn")}{" "}
+              <span className="text-warning font-medium">
+                {t("countdown", { minutes: status.minutes, seconds: status.seconds })}
+              </span>
+            </span>
+            <Button size="sm" variant="tertiary" onPress={handleRegenerateCode}>
+              <ArrowPathIcon className="size-4" />
+              {t("regenerateButton")}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-muted text-base">{t("noCodeDescription")}</p>
+          <ActionButtonGroup>
+            <ActionButton action="create" icon={ArrowPathIcon} onPress={handleRegenerateCode}>
+              {t("generateButton")}
+            </ActionButton>
+          </ActionButtonGroup>
+        </>
+      )}
+    </SettingsCard>
+  );
+}

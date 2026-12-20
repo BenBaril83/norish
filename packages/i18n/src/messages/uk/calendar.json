@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "Календар"
+  },
+  "mobile": {
+    "today": "Сьогодні",
+    "scrollToToday": "Перейти до сьогодні",
+    "planRecipe": "Запланувати рецепт"
+  },
+  "today": {
+    "openRecipe": "Відкрити рецепт",
+    "move": "Перемістити…",
+    "removeMessage": "«{name}» буде прибрано з прийому їжі «{slot}» ({day}).",
+    "moveTitle": "Перемістити"
+  },
+  "editNote": {
+    "title": "Редагувати нотатку",
+    "noteLabel": "Нотатка",
+    "notePlaceholder": "Введіть нотатку..."
+  },
+  "weekdays": {
+    "mon": "Пн",
+    "tue": "Вт",
+    "wed": "Ср",
+    "thu": "Чт",
+    "fri": "Пт",
+    "sat": "Сб",
+    "sun": "Нд"
+  },
+  "timeline": {
+    "noItems": "Нічого не заплановано",
+    "goToRecipe": "Перейти до рецепта",
+    "addItem": "Додати",
+    "untitled": "Без назви",
+    "serving": "порція",
+    "servings": "порц.",
+    "noImage": "Немає зображення",
+    "recipe": "Рецепт",
+    "note": "Нотатка"
+  },
+  "editPlannedRecipe": {
+    "title": "Редагувати запланований рецепт",
+    "date": "Дата",
+    "slot": "Прийом їжі"
+  },
+  "panel": {
+    "addToCalendar": "Додати в календар",
+    "addRecipe": "Додати рецепт",
+    "noDaysAvailable": "Немає доступних днів.",
+    "searchPlaceholder": "Шукайте рецепти або додайте нотатки...",
+    "addNote": "Додати нотатку: {input}",
+    "randomRecipe": "Випадковий рецепт",
+    "noRecipesFound": "Рецептів не знайдено.",
+    "failedToLoadRecipes": "Не вдалося завантажити рецепти.",
+    "searchOrAddNote": "Знайдіть рецепт або додайте нотатку",
+    "random": "Випадковий рецепт",
+    "planThisRecipe": "Запланувати цей рецепт",
+    "planOnDay": "Запланувати «{name}» на {day}",
+    "addToDay": "Додати на {day}"
+  },
+  "caldav": {
+    "syncStarted": "Синхронізацію CalDAV розпочато",
+    "syncStartedDescription": "Елементів для синхронізації: {queued}",
+    "syncStartedWithFailures": "Елементів для синхронізації: {queued}. Не вдалося додати до черги: {failed}",
+    "configSaved": "Конфігурацію збережено",
+    "configSavedDescription": "Ваші налаштування CalDAV збережено.",
+    "configDeleted": "Конфігурацію видалено",
+    "configDeletedDescription": "Ваші налаштування CalDAV видалено.",
+    "retryStarted": "Синхронізацію розпочато",
+    "retryStartedDescription": "Повторна спроба для очікуваних і невдалих елементів…"
+  },
+  "widgets": {
+    "nothingPlanned": "Нічого не заплановано",
+    "signIn": "Відкрийте Norish, щоб увійти",
+    "open": "Відкрити Norish",
+    "more": "ще +{count}"
+  },
+  "plans": {
+    "label": "План",
+    "both": "Обидва плани",
+    "all": "Усі плани",
+    "withHousehold": "Ви та {name}"
+  }
+}

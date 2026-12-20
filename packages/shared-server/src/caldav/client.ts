@@ -12,6 +12,7 @@ import type {
 import { createLogger } from "@norish/shared-server/logger";
 
 import { buildIcs } from "./ics-helpers";
+import { fetchTrusting, isUntrustedChain, readServerCertificate } from "./trusted-certificate";
 
 export type { CreateEventInput, CreatedEvent, CalDavClientOptions, ConnectionTestResult };
 
@@ -52,6 +53,7 @@ export class CalDavClient {
       },
       authMethod: "Basic",
       defaultAccountType: "caldav",
+      fetch: opts.trustedCertificate ? fetchTrusting(opts.trustedCertificate) : undefined,
     });
   }
 
@@ -146,9 +148,20 @@ export class CalDavClient {
     } catch (error) {
       log.error({ err: error }, "CalDAV connection test failed");
 
+      const untrustedCertificate = isUntrustedChain(error)
+        ? await readServerCertificate(this.serverUrl)
+        : null;
+
       return {
+        ...(untrustedCertificate && { untrustedCertificate }),
         success: false,
-        message: error instanceof Error ? error.message : "Connection failed",
+        // fetch's own message is only "fetch failed"; the cause says why (#703).
+        message:
+          error instanceof Error
+            ? [error.message, error.cause instanceof Error && error.cause.message]
+                .filter(Boolean)
+                .join(": ")
+            : "Connection failed",
       };
     }
   }
@@ -167,9 +180,32 @@ export class CalDavClient {
     }));
   }
 
+  /**
+   * Create a new event. Guarded by `If-None-Match: *`, so a uid that already
+   * exists on the server is a hard failure rather than a silent overwrite.
+   */
   async createEvent(input: CreateEventInput): Promise<CreatedEvent> {
+    return this.writeEvent(input, { replaceExisting: false });
+  }
+
+  /**
+   * Write an event over the resource its uid already occupies, creating it if
+   * the server no longer has it. Norish owns the events it writes, so a
+   * planned item that moved or was retitled updates in place instead of
+   * leaving its previous event orphaned in the calendar.
+   */
+  async updateEvent(input: CreateEventInput & { uid: string }): Promise<CreatedEvent> {
+    return this.writeEvent(input, { replaceExisting: true });
+  }
+
+  private async writeEvent(
+    input: CreateEventInput,
+    { replaceExisting }: { replaceExisting: boolean }
+  ): Promise<CreatedEvent> {
+    const operation = replaceExisting ? "updateEvent" : "createEvent";
+
     if (input.end <= input.start) {
-      throw new Error("createEvent: end must be after start");
+      throw new Error(`${operation}: end must be after start`);
     }
 
     const uid = input.uid || uuidv4();
@@ -179,14 +215,17 @@ export class CalDavClient {
     const targetCalendar = await this.getTargetCalendar();
 
     log.debug(
-      { calendarUrl: targetCalendar.url, uid, summary: input.summary },
-      "Creating CalDAV event"
+      { calendarUrl: targetCalendar.url, uid, summary: input.summary, replaceExisting },
+      "Writing CalDAV event"
     );
 
     const response = await this.client.createCalendarObject({
       calendar: targetCalendar,
       iCalString: ics,
       filename,
+      // tsdav sends `If-None-Match: *` to keep a create from clobbering an
+      // existing resource. An update is aimed at that resource on purpose.
+      headersToExclude: replaceExisting ? ["If-None-Match"] : undefined,
     });
 
     if (!response.ok) {
@@ -200,16 +239,16 @@ export class CalDavClient {
           configuredCalendarUrl: this.calendarUrl,
           responseText: text,
         },
-        "CalDAV createEvent failed"
+        `CalDAV ${operation} failed`
       );
 
-      throw new Error(`CalDAV createEvent failed ${response.status}: ${text}`);
+      throw new Error(`CalDAV ${operation} failed ${response.status}: ${text}`);
     }
 
     const etag = response.headers.get("etag") || undefined;
     const href = `${targetCalendar.url}${filename}`;
 
-    log.debug({ uid, href, etag }, "CalDAV event created successfully");
+    log.debug({ uid, href, etag, replaceExisting }, "CalDAV event written successfully");
 
     return {
       uid,
@@ -253,12 +292,10 @@ export class CalDavClient {
  * Test CalDAV connection without saving config
  */
 export async function testCalDavConnection(
-  serverUrl: string,
-  username: string,
-  password: string
+  options: CalDavClientOptions
 ): Promise<ConnectionTestResult> {
   try {
-    const client = new CalDavClient({ serverUrl, username, password });
+    const client = new CalDavClient(options);
 
     return client.testConnection();
   } catch (error) {
@@ -267,17 +304,4 @@ export async function testCalDavConnection(
       message: error instanceof Error ? error.message : "Invalid configuration",
     };
   }
-}
-
-/**
- * Fetch available calendars from a CalDAV server
- */
-export async function fetchCalDavCalendars(
-  serverUrl: string,
-  username: string,
-  password: string
-): Promise<CalDavCalendarInfo[]> {
-  const client = new CalDavClient({ serverUrl, username, password });
-
-  return client.fetchCalendars();
 }

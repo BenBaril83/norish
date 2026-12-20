@@ -1,30 +1,48 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import NextLink from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { NAV_LABEL_KEYS, NAV_TABS, NavTabLink, navTabPosition } from "@/components/navbar/nav-tabs";
 import NavbarUserMenu from "@/components/navbar/navbar-user-menu";
+import { SETTINGS_HREF } from "@/components/settings/settings-tab";
 import { useAutoHide } from "@/hooks/auto-hide";
-import { CalendarDaysIcon, ClipboardDocumentListIcon, HomeIcon } from "@heroicons/react/20/solid";
+import { useActionBarStore } from "@/lib/action-bar-store";
+import {
+  CalendarDaysIcon,
+  ClipboardDocumentListIcon,
+  Cog6ToothIcon,
+  HomeIcon,
+} from "@heroicons/react/20/solid";
 import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 
-import { cssGlassBackdrop } from "@norish/web/config/css-tokens";
-import { siteConfig } from "@norish/web/config/site";
+import { cssFloatingDockEndCap, MOBILE_NAV_SHRUNKEN_SCALE } from "@norish/web/config/css-tokens";
 
-// Map hrefs to translation keys (same as navbar.tsx)
-const navLabelKeys: Record<string, "home" | "calendar" | "groceries"> = {
-  "/": "home",
-  "/groceries": "groceries",
-  "/calendar": "calendar",
+const TAB_ICONS: Record<string, typeof HomeIcon> = {
+  "/": HomeIcon,
+  "/groceries": ClipboardDocumentListIcon,
+  "/calendar": CalendarDaysIcon,
+  [SETTINGS_HREF]: Cog6ToothIcon,
 };
+
+// Both floating pieces share one solid treatment on the chrome tokens — the
+// opposite theme's ground — so the bar contrasts with the cards scrolling
+// under it (ADR-0020).
+const barSurfaceClassName =
+  "bg-chrome border-chrome-border rounded-full border shadow-[0_8px_28px_-10px_rgba(0,0,0,0.3)]";
+
+// A pill rather than a circle, the same size as the one sliding behind the active tab.
+const tabClassName = "flex items-center justify-center rounded-full px-5 py-2.5";
+const idleTabClassName = "text-chrome-muted hover:text-chrome-foreground hover:bg-chrome-hover";
 
 export const MobileNav = () => {
   const tNav = useTranslations("navbar.nav");
+  const tMenu = useTranslations("navbar.userMenu");
   const pathname = usePathname();
+  const activeTab = navTabPosition(pathname);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  // An action bar stands in the nav's place while it is up.
+  const actionBarOpen = useActionBarStore((state) => state.actionBarOpen);
 
   const { isVisible, show } = useAutoHide({
     disabled: userMenuOpen,
@@ -63,65 +81,78 @@ export const MobileNav = () => {
         )}
       </AnimatePresence>
 
+      {/* Shrinks in place rather than sliding away. Everything floating above
+          it reads the same scale, so the pair stays aligned at either size. */}
       <motion.div
-        animate={{
-          y: isVisible ? 0 : 100,
-          opacity: isVisible ? 1 : 0,
-        }}
-        className="fixed inset-x-0 z-[60] px-4 md:hidden"
+        animate={{ scale: isVisible ? 1 : MOBILE_NAV_SHRUNKEN_SCALE }}
+        className={`fixed inset-x-0 z-[60] px-4 ${actionBarOpen ? "invisible" : ""} [view-transition-class:app-bar] [view-transition-name:app-mobile-nav] md:hidden`}
         initial={false}
-        style={{ bottom: "max(calc(env(safe-area-inset-bottom) - 0.2rem), 1rem)" }}
-        transition={{ duration: 0.3, ease: "easeInOut" }}
+        style={{
+          bottom: "max(calc(env(safe-area-inset-bottom) - 0.2rem), 1rem)",
+          originY: 1,
+        }}
+        transition={{ duration: 0.25, ease: "easeInOut" }}
       >
-        <div ref={rootRef} className="flex items-center justify-center gap-3">
-          {/* Nav items - full width */}
-          <div
-            className={`flex h-13 flex-1 items-center justify-center rounded-full px-4 ${cssGlassBackdrop}`}
-          >
-            <ul className="flex w-full items-center justify-around text-[11px]">
-              {siteConfig.navItems.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  (item.href !== "/" && pathname?.startsWith(item.href + "/"));
-                const Icon =
-                  item.href === "/"
-                    ? HomeIcon
-                    : item.href.startsWith("/calendar")
-                      ? CalendarDaysIcon
-                      : ClipboardDocumentListIcon;
+        <div className="flex items-center justify-center gap-3">
+          {/* Nav items - icon height, full width */}
+          <div className={`flex h-12 flex-1 items-center px-3 ${barSurfaceClassName}`}>
+            <div className="relative w-full">
+              {/* One pill slides between the tab columns, on a CSS `translate` transition. */}
+              <span
+                aria-hidden
+                className={`pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center transition-[translate,opacity] duration-300 ease-(--vt-ease) motion-reduce:transition-none ${
+                  activeTab < 0 ? "opacity-0" : ""
+                }`}
+                style={{
+                  width: `${100 / NAV_TABS.length}%`,
+                  translate: `${Math.max(activeTab, 0) * 100}% 0`,
+                }}
+              >
+                <span className="bg-accent h-10 w-15 rounded-full" />
+              </span>
+              <ul
+                className="relative grid w-full items-center justify-items-center"
+                style={{ gridTemplateColumns: `repeat(${NAV_TABS.length}, minmax(0, 1fr))` }}
+              >
+                {NAV_TABS.map((href, position) => {
+                  const Icon = TAB_ICONS[href] ?? HomeIcon;
+                  const label =
+                    href === SETTINGS_HREF
+                      ? tMenu("settings.title")
+                      : tNav(NAV_LABEL_KEYS[href] ?? "home");
 
-                return (
-                  <li key={item.href}>
-                    <NextLink
-                      className={`flex flex-col items-center justify-center gap-1 rounded-full px-4 py-2 transition-colors ${
-                        isActive
-                          ? "text-accent font-semibold"
-                          : "text-muted hover:text-foreground hover:bg-surface-secondary/70"
-                      }`}
-                      href={item.href}
-                      onClick={(e) => {
-                        if (item.href === "/" && pathname === "/") {
-                          e.preventDefault();
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }
-                      }}
-                    >
-                      <Icon className="h-5 w-5" />
-                      <span className="leading-none">
-                        {tNav(navLabelKeys[item.href] ?? "home")}
-                      </span>
-                    </NextLink>
-                  </li>
-                );
-              })}
-            </ul>
+                  return (
+                    <li key={href}>
+                      <NavTabLink
+                        aria-label={label}
+                        className={`${tabClassName} transition-colors ${
+                          position === activeTab ? "text-accent-foreground" : idleTabClassName
+                        }`}
+                        href={href}
+                        pathname={pathname}
+                        title={label}
+                        onClick={(e) => {
+                          if (href === "/" && pathname === "/") {
+                            e.preventDefault();
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        }}
+                      >
+                        <Icon className="h-5 w-5" />
+                      </NavTabLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
 
-          {/* User menu */}
+          {/* User menu - its own circle beside the bar, and the disc the
+              calendar's back-to-today button stacks on. */}
           <div
-            className={`flex h-13 w-13 shrink-0 items-center justify-center rounded-full ${cssGlassBackdrop}`}
+            className={`flex shrink-0 items-center justify-center ${cssFloatingDockEndCap} ${barSurfaceClassName}`}
           >
-            <NavbarUserMenu isOpen={userMenuOpen} onOpenChange={setUserMenuOpen} />
+            <NavbarUserMenu isOpen={userMenuOpen} size="sm" onOpenChange={setUserMenuOpen} />
           </div>
         </div>
       </motion.div>

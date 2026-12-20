@@ -1,9 +1,12 @@
 {
   "dashboard": {
-    "title": "Tutte le ricette",
+    "libraryTitle": "La tua libreria",
+    "recipesTitle": "Le tue ricette",
+    "cookbooksTitle": "I tuoi libri di cucina",
     "searchPlaceholder": "Cerca o aggiungi ricetta...",
     "searchRecipesPlaceholder": "Cerca ricette...",
-    "recipeCount": "{count, plural, one {# ricetta} other {# ricette}}",
+    "clearSearch": "Cancella ricerca",
+    "libraryCount": "{count, plural, one {# elemento} other {# elementi}}",
     "addRecipe": "Aggiungi ricetta",
     "importFromUrl": "URL",
     "importFromPaste": "Incolla",
@@ -19,39 +22,65 @@
       "label": "Vista ricette",
       "grid": "Griglia",
       "list": "Lista"
-    }
+    },
+    "libraryType": {
+      "label": "Mostra",
+      "all": "Tutto",
+      "recipes": "Ricette",
+      "cookbooks": "Libri di cucina"
+    },
+    "importingCard": "Importazione…",
+    "favourited": "Nei preferiti"
+  },
+  "back": {
+    "all": "Torna alla libreria",
+    "recipes": "Torna alle ricette",
+    "cookbooks": "Torna ai libri di cucina",
+    "named": "Torna a {name}",
+    "cookbook": "Torna al libro",
+    "generic": "Indietro"
   },
   "empty": {
-    "title": "La tua collezione di ricette ti aspetta",
-    "description": "Incolla l'URL di una ricetta nel campo di ricerca sopra e guarda la magia.",
+    "title": "Ancora nessuna ricetta",
     "noResults": "Nessuna ricetta trovata",
-    "noResultsHint": "Prova a modificare o cancellare i filtri."
+    "noCookbooks": "Nessun libro di cucina"
   },
   "card": {
     "noImage": "Nessuna immagine disponibile",
     "viewGroceries": "Vedi spesa",
     "addToCalendar": "Aggiungi al calendario",
     "deleteRecipe": "Elimina ricetta",
-    "recipeOptions": "Opzioni ricetta"
+    "recipeOptions": "Opzioni ricetta",
+    "pantryCoverage": "{percent} degli ingredienti in casa"
   },
   "detail": {
-    "backToRecipes": "Torna alle ricette",
     "viewOriginal": "Vedi ricetta originale",
     "ingredients": "Ingredienti",
+    "ingredientOptions": "Opzioni ingredienti",
+    "showMore": "Mostra di più",
+    "showLess": "Mostra meno",
     "steps": "Passaggi",
     "notes": "Note",
     "addToGroceries": "Aggiungi alla spesa",
     "ratingPrompt": "Cosa ne pensi di questa ricetta?",
     "notFound": "Ricetta non trovata",
+    "offline": "Questa ricetta richiede una connessione",
     "notFoundMessage": "Questa ricetta non esiste o non hai il permesso di visualizzarla.",
     "prep": "preparazione",
     "total": "totale",
-    "planMeal": "Pianifica pasto",
     "recipeActions": "Azioni ricetta",
     "instructions": "Istruzioni",
     "cook": "Cucina",
     "switchToDecimal": "Mostra decimali",
-    "switchToFraction": "Mostra frazioni"
+    "switchToFraction": "Mostra frazioni",
+    "servingsCount": "{count, plural, one {# porzione} other {# porzioni}}",
+    "source": "Fonte",
+    "addedBy": "Aggiunto da {name}",
+    "decreaseServings": "Meno porzioni",
+    "increaseServings": "Più porzioni",
+    "multiplier": "Moltiplicatore",
+    "rateStars": "Valuta {count} su 5",
+    "stepPhoto": "Foto del passaggio"
   },
   "actions": {
     "plan": "Pianifica",
@@ -59,7 +88,6 @@
     "edit": "Modifica",
     "delete": "Elimina",
     "share": "Condividi",
-    "visitOriginal": "Visita ricetta originale",
     "addToCalendar": "Aggiungi al calendario",
     "autoTag": "Tag automatici",
     "autoTagging": "Generazione tag...",
@@ -76,18 +104,26 @@
     "inferringProvenance": "Deduzione della provenienza…",
     "linkIngredients": "Collega gli ingredienti ai passaggi",
     "linkingIngredients": "Collegamento degli ingredienti…",
-    "enrichmentFailed": "Ultimo tentativo non riuscito"
+    "generateImage": "Genera immagine",
+    "generatingImage": "Generazione immagine…",
+    "cookbooks": "Libri di cucina",
+    "favourite": "Preferito",
+    "unfavourite": "Rimuovi dai preferiti",
+    "ai": "IA",
+    "shareLink": "Condividi link"
   },
   "sharePanel": {
     "title": "Condividi ricetta",
-    "description": "Crea e gestisci link pubblici per {recipeName}.",
+    "cookbookTitle": "Condividi libro di cucina",
+    "plannedRecipeTitle": "Condividi ricetta pianificata",
+    "description": "Crea e gestisci link pubblici per {name}.",
     "expiryLabel": "Scadenza del link",
     "createLink": "Crea link",
-    "latestLink": "Ultimo link",
     "currentLinks": "Link attuali",
     "empty": "Nessun link di condivisione ancora.",
     "createSuccess": "Link di condivisione creato",
     "copySuccess": "Link copiato",
+    "copyFailed": "Link non copiato",
     "copyLink": "Copia",
     "openLink": "Apri",
     "createdAt": "Creato: {value}",
@@ -108,36 +144,56 @@
     },
     "revokeModal": {
       "title": "Revoca link",
-      "message": "Questo link per {recipeName} smetterà di funzionare finché non lo riattiverai.",
+      "message": "Questo link per {name} smetterà di funzionare finché non lo riattiverai.",
       "confirm": "Revoca"
     },
     "reactivateModal": {
       "title": "Riattiva link",
-      "message": "Questo link per {recipeName} tornerà attivo.",
+      "message": "Questo link per {name} tornerà attivo.",
       "confirm": "Riattiva"
     },
     "deleteModal": {
       "title": "Elimina link",
-      "message": "Eliminare questo link di condivisione per {recipeName}? Questa azione non può essere annullata.",
+      "message": "Eliminare questo link di condivisione per {name}? Questa azione non può essere annullata.",
       "confirm": "Elimina link"
-    }
+    },
+    "expiresAfter": "Scade dopo",
+    "expiresOn": "Scade il {date}",
+    "expiredOn": "Scaduto il {date}",
+    "revokedOn": "Revocato il {date}",
+    "lastOpenedOn": "Ultima apertura {date}",
+    "neverExpires": "Non scade mai",
+    "linkCreated": "Creato il {date}",
+    "kinds": {
+      "recipe": "Ricetta",
+      "cookbook": "Libro di cucina",
+      "plannedRecipe": "Ricetta pianificata"
+    },
+    "earlierLinks": "Link precedenti",
+    "copyLinkButton": "Copia link"
   },
   "convert": {
     "ariaLabel": "Converti sistema di misura",
     "toMetric": "Converti in metrico",
-    "toUS": "Converti in US"
+    "toUS": "Converti in US",
+    "toMetricWithAI": "Converti in metrico con IA",
+    "toUSWithAI": "Converti in US con IA",
+    "converting": "Conversione in corso…",
+    "original": "Originale"
   },
   "deleteModal": {
     "title": "Elimina ricetta",
     "confirmMessage": "Sei sicuro di voler eliminare \"{recipeName}\"?",
-    "warning": "Questa azione non può essere annullata."
+    "warning": "Questa azione non può essere annullata.",
+    "confirmCount": "Eliminare {count, plural, one {# ricetta} other {# ricette}}?",
+    "keptCount": "{count, plural, one {# ricetta resta} other {# ricette restano}}, perché non puoi {count, plural, one {eliminarla} other {eliminarle}}.",
+    "alertTitle": "Eliminare {name}?"
   },
   "form": {
     "createTitle": "Crea ricetta",
     "editTitle": "Modifica ricetta",
     "createDescription": "Aggiungi una nuova ricetta alla tua collezione",
     "editDescription": "Aggiorna i dettagli della tua ricetta",
-    "initializingForm": "Inizializzazione modulo...",
     "photo": "Foto",
     "basicInfo": "Informazioni di base",
     "ingredients": "Ingredienti",
@@ -155,9 +211,10 @@
     "notesPlaceholder": "Aggiungi note di preparazione, modifiche o suggerimenti per questa ricetta...",
     "ingredientsHelp": "Digita gli ingredienti come \"2 tazze di farina\" - analizzeremo automaticamente quantità e unità.",
     "instructionsHelp": "Scrivi istruzioni chiare passo dopo passo. Premi Invio per passare al passaggio successivo.",
-    "tagsHelp": "Digita i tag e clicca i suggerimenti per aggiungerli. I tag selezionati sono blu, i nuovi tag hanno un bordo tratteggiato.",
+    "tagsHelp": "Scegli un tag o creane uno nuovo.",
     "tagsAndCategories": "Tag e categorie",
     "categoriesHelp": "Seleziona le categorie di pasto per questa ricetta.",
+    "addCategory": "Aggiungi categoria",
     "category": {
       "breakfast": "Colazione",
       "lunch": "Pranzo",
@@ -175,7 +232,7 @@
     "originRegion": "Regione",
     "originRegionPlaceholder": "es. Sicilia",
     "cuisines": "Cucine",
-    "cuisinesHelp": "Scegli dall'elenco della tua installazione. Per un piatto fusion ne servono più d'una.",
+    "cuisinesHelp": "Scegli dall'elenco o creane una tua. Più di una ha senso per un piatto fusion.",
     "provenanceNote": "Nota",
     "provenanceNotePlaceholder": "Qualche frase su da dove viene questo piatto…",
     "servings": "Porzioni",
@@ -188,19 +245,12 @@
     "createRecipe": "Crea ricetta",
     "saveChanges": "Salva modifiche",
     "uploading": "Caricamento...",
-    "clickToUpload": "Clicca per caricare o trascina e rilascia",
-    "pasteToUpload": "per incollare",
-    "imageFormats": "PNG, JPG, WEBP fino a 5MB",
     "discardChangesConfirm": "Hai modifiche non salvate. Scartarle e lasciare questa pagina?"
   },
   "gallery": {
-    "addImage": "Aggiungi immagine",
     "uploading": "Caricamento...",
     "uploadFailed": "Caricamento non riuscito",
-    "dragToReorder": "Trascina per riordinare",
-    "maxImagesReached": "Massimo {max} immagini consentite",
-    "maxVideosReached": "Massimo {max} video consentiti",
-    "invalidFileType": "Tipo di file non valido"
+    "dragToReorder": "Trascina per riordinare"
   },
   "carousel": {
     "noImageAvailable": "Nessuna immagine disponibile",
@@ -209,8 +259,14 @@
       "mute": "Disattiva audio",
       "unmute": "Attiva audio",
       "fullscreen": "Schermo intero",
-      "exitFullscreen": "Esci da schermo intero"
-    }
+      "exitFullscreen": "Esci da schermo intero",
+      "progress": "Avanzamento del video",
+      "play": "Riproduci",
+      "pause": "Pausa"
+    },
+    "recipeImage": "Immagine della ricetta",
+    "closeViewer": "Chiudi il visualizzatore",
+    "photoOf": "Foto {current} di {total}"
   },
   "validation": {
     "nameRequired": "Il nome della ricetta è obbligatorio",
@@ -224,9 +280,34 @@
     "fat": "Grassi",
     "carbs": "Carboidrati",
     "protein": "Proteine",
+    "fiber": "Fibre",
+    "saturatedFat": "di cui acidi grassi saturi",
+    "sugars": "di cui zuccheri",
+    "sodium": "Sodio",
+    "moreNutrients": "Altri nutrienti",
+    "fewerNutrients": "Meno nutrienti",
+    "starredMayBeHigher": "Non tutti gli ingredienti hanno questo valore, quindi i valori con * potrebbero essere più alti",
+    "referenceIntake": "% dell’assunzione giornaliera di riferimento per un adulto ({calories} kcal)",
     "showingPortions": "Valori mostrati per {count} {count, plural, one {porzione} other {porzioni}}",
-    "noInfo": "Nessuna informazione nutrizionale disponibile",
-    "estimateWithAI": "Stima con IA"
+    "estimated": "Stimato",
+    "leftOut": "{count, plural, one {# riga non conteggiata} other {# righe non conteggiate}}",
+    "leftOutStarred": "{count, plural, one {# riga non conteggiata} other {# righe non conteggiate}}, quindi i valori con * potrebbero essere più alti",
+    "estimatedByAI": "stimato dall'IA",
+    "reasons": {
+      "seasoning": "condimento",
+      "noAmount": "nessuna quantità",
+      "noSize": "nessun peso per questa misura",
+      "noNumbers": "ancora nessun valore nutrizionale",
+      "noSpoonWeight": "ancora nessun peso del cucchiaio",
+      "noPieceWeight": "ancora nessun peso del pezzo"
+    },
+    "workedOutFrom": "Calcolato dagli ingredienti, con {sources}.",
+    "householdNumbers": "i valori della tua famiglia",
+    "decreasePortions": "Meno porzioni",
+    "increasePortions": "Più porzioni",
+    "portions": "{count, plural, one {# porzione} other {# porzioni}}",
+    "percentOfReference": "{percent}% di {amount}",
+    "percentOfDailyReference": "{percent}% del riferimento giornaliero di {amount}"
   },
   "measurementSystem": {
     "label": "Sistema di misura",
@@ -241,7 +322,9 @@
   },
   "stepInput": {
     "stepPlaceholder": "Passaggio {number}: Descrivi il passaggio...",
-    "stepPlaceholderShort": "Passaggio {number}"
+    "stepPlaceholderShort": "Passaggio {number}",
+    "recipeSuggestions": "Suggerimenti di ricette",
+    "ingredientSuggestions": "Suggerimenti di ingredienti"
   },
   "stepIngredients": {
     "rowLabel": "Ingredienti collegati",
@@ -272,14 +355,15 @@
   },
   "toasts": {
     "imported": "Ricetta importata",
-    "converted": "Misure convertite",
-    "convertedDescription": "Ricetta convertita in unità {system}",
-    "failed": "Operazione sulla ricetta non riuscita",
     "failedDescription": "Qualcosa è andato storto durante l'elaborazione della ricetta. Controlla la console del browser per i dettagli tecnici.",
-    "batchImported": "Ricette importate",
-    "batchImportedDescription": "{count} ricette importate dall'archivio",
+    "incomplete": "Questa ricetta potrebbe essere incompleta. Confrontala con la fonte.",
+    "notARecipe": "Questa pagina non sembra una ricetta.",
+    "privateAddress": "Le importazioni da indirizzi di rete privati non sono consentite su questo server.",
     "view": "Visualizza",
-    "open": "Apri"
+    "open": "Apri",
+    "deleteKept": "{count, plural, one {# ricetta è stata modificata} other {# ricette sono state modificate}} da qualcun altro e {count, plural, one {mantenuta} other {mantenute}}.",
+    "deleted": "Ricetta eliminata",
+    "deletedDescription": "Questa ricetta è stata rimossa."
   },
   "tags": {
     "panel": {
@@ -294,9 +378,23 @@
     "servings": "Porzioni",
     "serving": "{count, plural, one {# porzione} other {# porzioni}}",
     "stepCounter": "{current} / {total}",
-    "swipeSteps": "Scorri per navigare tra i passaggi",
-    "swipeIngredients": "Scorri a sinistra per gli ingredienti",
-    "swipeBackToSteps": "Scorri a destra per i passaggi"
+    "readyAt": "Pronto verso le {time}",
+    "timers": "Timer",
+    "nextStep": "Passo successivo",
+    "stepLabel": "Passaggio {number}",
+    "previousStep": "Passaggio precedente",
+    "startTimer": "Avvia un timer di {duration}",
+    "pauseTimer": "Metti in pausa il timer, mancano {time}",
+    "resumeTimer": "Riprendi il timer, mancano {time}",
+    "dismissTimer": "Chiudi il timer",
+    "restartTimer": "Riavvia il timer",
+    "notificationsOff": "Le notifiche di Norish sono disattivate, quindi i timer suonano solo con l’app aperta.",
+    "decreaseTimer": "Togli {time}",
+    "increaseTimer": "Aggiungi {time}",
+    "openTimer": "{timer}, apri {recipe} in modalità cucina",
+    "openTimerAtStep": "{timer}, apri {recipe} in modalità cucina al passaggio {number}",
+    "timersLeft": "Timer, mancano {time}",
+    "spokenTime": "{hours, plural, =0 {} one {# ora } other {# ore }}{minutes, plural, =0 {} one {# minuto } other {# minuti }}{seconds, plural, =0 {} one {# secondo } other {# secondi }}"
   },
   "enrichment": {
     "failed": "Arricchimento non riuscito",
@@ -312,19 +410,214 @@
       "auto-categorization": "Categorizzazione automatica",
       "nutrition-estimation": "Stima nutrizionale",
       "recipe-provenance": "Provenienza della ricetta",
-      "ingredient-linking": "Collegamento degli ingredienti"
+      "ingredient-linking": "Collegamento degli ingredienti",
+      "image-generation": "Generazione immagini"
     }
   },
   "provenance": {
     "title": "Provenienza",
     "region": "Regione",
-    "cuisines": "Cucine",
-    "inferring": "Sto capendo da dove viene questa ricetta…",
-    "noInfo": "Ancora nessuna informazione sulla provenienza",
-    "inferWithAI": "Deduci con l'IA"
+    "cuisines": "Cucine"
   },
   "import": {
     "alreadyExists": "Hai già questa ricetta",
     "openExisting": "Apri"
+  },
+  "glanceBar": {
+    "totalTime": "Tempo totale",
+    "servings": "{count, plural, one {porzione} other {porzioni}}"
+  },
+  "cookingTime": {
+    "title": "Tempo di cucina",
+    "prep": "Preparazione",
+    "cook": "Cottura",
+    "other": "Altro tempo",
+    "total": "Totale"
+  },
+  "cookbooks": {
+    "addCookbook": "Aggiungi libro",
+    "createTitle": "Nuovo libro di cucina",
+    "editTitle": "Modifica libro",
+    "titleLabel": "Titolo",
+    "titlePlaceholder": "es. Cene infrasettimanali",
+    "options": "Opzioni libro",
+    "deleteTitle": "Elimina libro",
+    "deleteConfirm": "Vuoi davvero eliminare \"{title}\"?",
+    "deleteKeepsRecipes": "Le ricette che contiene restano nella tua libreria.",
+    "recipeCount": "{count, plural, one {# ricetta} other {# ricette}}",
+    "empty": "Nessuna ricetta",
+    "singular": "Libro di cucina",
+    "notFound": "Libro di cucina non trovato",
+    "notFoundHint": "Potrebbe essere stato eliminato o non essere visibile per te.",
+    "panelTitle": "Aggiungi a un libro di cucina",
+    "newWithRecipe": "Nuovo libro con questa ricetta",
+    "noneEditable": "Non ci sono ancora libri di cucina che puoi modificare.",
+    "cardTitle": "Nei libri di cucina",
+    "removeFromCookbook": "Rimuovi dal libro",
+    "noMatchingMembers": "Nessuna ricetta di questo libro corrisponde ai tuoi filtri.",
+    "membersLabel": "Ricette in questo libro",
+    "showMore": "Mostra altri",
+    "willBeCreated": "Verrà creato al salvataggio",
+    "manage": "Gestisci",
+    "addRecipes": "Aggiungi ricette",
+    "addRecipesTitle": "Aggiungi ricette a {title}",
+    "searchRecipes": "Cerca ricette",
+    "noRecipesToAdd": "Nessuna ricetta trovata.",
+    "addCount": "{count, plural, one {Aggiungi # ricetta} other {Aggiungi # ricette}}",
+    "everythingAlreadyIn": "Tutte le ricette sono già in questo libro.",
+    "coverLabel": "Copertina",
+    "chooseImage": "Scegli immagine",
+    "changeImage": "Cambia immagine",
+    "removeImage": "Rimuovi immagine",
+    "imageUploadFailed": "Impossibile caricare l'immagine.",
+    "imageNeedsConnection": "Potrai cambiare le immagini quando sarai di nuovo online.",
+    "rename": "Rinomina",
+    "deleteAlertTitle": "Eliminare {title}?",
+    "changeCover": "Cambia copertina",
+    "renameTitle": "Rinomina ricettario",
+    "coverFromLibrary": "Scegli dalla libreria",
+    "coverFromCamera": "Scatta una foto"
+  },
+  "print": {
+    "title": "Stampa ricetta",
+    "includePhoto": "Includi foto",
+    "textSize": "Dimensione del testo",
+    "print": "Stampa / Salva PDF",
+    "continued": "continua",
+    "perServing": "Per porzione"
+  },
+  "selection": {
+    "toolbar": "Ricette selezionate",
+    "count": "{count} selezionate",
+    "clear": "Annulla selezione",
+    "addToCookbook": "Aggiungi al ricettario",
+    "remove": "Rimuovi",
+    "newCookbook": "Nuovo ricettario",
+    "filedInto": "{count, plural, one {# ricetta aggiunta} other {# ricette aggiunte}} a {title}",
+    "filedIntoMany": "{count, plural, one {# ricetta aggiunta} other {# ricette aggiunte}} a {cookbooks} ricettari"
+  },
+  "addRecipe": {
+    "fromLink": "Da un link",
+    "fromLinkHint": "Qualsiasi sito di ricette o video",
+    "fromPhotos": "Da foto",
+    "fromPhotosHint": "Pagine di un ricettario o uno screenshot",
+    "fromText": "Da testo",
+    "fromTextHint": "Incolla una ricetta o JSON-LD",
+    "writeYourself": "Scrivila tu",
+    "writeYourselfHint": "Parti da una ricetta vuota",
+    "fromClipboard": "Dagli appunti",
+    "linkTitle": "Importa da un link",
+    "textTitle": "Importa da testo",
+    "photosTitle": "Importa da foto",
+    "camera": "Fotocamera",
+    "photoLibrary": "Libreria foto",
+    "photoCount": "{count, plural, one {# foto, importata come una ricetta} other {# foto, importate come una ricetta}}",
+    "photoLimits": "Fino a {max} foto, JPEG, PNG o WebP",
+    "removePhoto": "Rimuovi foto {number}"
+  },
+  "shareExtension": {
+    "sending": "Invio a Norish…",
+    "sentTitle": "Importazione in Norish",
+    "sentBody": "Comparirà nella tua libreria tra un momento.",
+    "savedTitle": "Salvato per dopo",
+    "savedBody": "Norish lo importerà quando il tuo server sarà raggiungibile.",
+    "signedOut": "Apri Norish e accedi prima.",
+    "tooOld": "Il tuo server Norish deve prima essere aggiornato.",
+    "noAi": "Importare foto richiede l’IA, che è disattivata sul tuo server.",
+    "failed": "Norish non è riuscito a importarlo.",
+    "close": "Chiudi",
+    "photoCount": "{count, plural, one {# foto} other {# foto}}",
+    "text": "Testo"
+  },
+  "editor": {
+    "newTitle": "Nuova ricetta",
+    "editTitle": "Modifica ricetta",
+    "recipeName": "Nome della ricetta",
+    "ingredient": "Ingrediente",
+    "sectionHeading": "Titolo di sezione",
+    "step": "Passaggio",
+    "steps": "Passaggi",
+    "notesHint": "Inizia una riga con # per un titolo; racchiudi le parole tra **doppi asterischi** per il grassetto.",
+    "ingredientsHint": "Scrivi ingredienti come 2 tazze di farina; quantità e unità vengono lette per te. Inizia una riga con # per una sezione.",
+    "stepsHint": "Premi Invio per il passaggio successivo. Digita @ per collegare un ingrediente, # per una sezione.",
+    "addIngredient": "Aggiungi ingrediente",
+    "removeIngredient": "Rimuovi ingrediente",
+    "addStep": "Aggiungi passaggio",
+    "removeStep": "Rimuovi passaggio",
+    "addPhoto": "Aggiungi foto",
+    "addStepPhoto": "Aggiungi foto del passaggio",
+    "removePhoto": "Rimuovi foto",
+    "mediaCount": "{images}/{maxImages} foto · {videos}/{maxVideos} video",
+    "photosOffline": "Potrai aggiungere foto quando sei online.",
+    "tagsAndCategories": "Tag e categorie",
+    "categories": "Categorie",
+    "tags": "Tag",
+    "tagsHint": "Scegli un tag dall'elenco o creane uno nuovo.",
+    "addTag": "Aggiungi un tag",
+    "removeNamed": "Rimuovi {name}",
+    "servingsAndTime": "Porzioni e tempo",
+    "minutes": "min",
+    "perServing": "per porzione, facoltativo",
+    "kcal": "kcal",
+    "grams": "g",
+    "source": "Fonte",
+    "sourceUrl": "URL della fonte",
+    "measurementSystem": "Sistema di misura",
+    "measurementHint": "Rilevato dai tuoi ingredienti. Cambiarlo modifica solo l’etichetta, non converte; usa Converti dopo il salvataggio.",
+    "discardTitle": "Scartare le modifiche?",
+    "discardMessage": "Hai modifiche non salvate.",
+    "keepEditing": "Continua a modificare",
+    "discard": "Scarta"
+  },
+  "picker": {
+    "create": "Crea \"{name}\"",
+    "createOffline": "Potrai creare \"{name}\" quando sarai online.",
+    "tooLong": "I nomi possono avere al massimo {max} caratteri.",
+    "createFailed": "Impossibile creare \"{name}\". Riprova.",
+    "loadFailed": "Impossibile caricare l'elenco."
+  },
+  "search": {
+    "sortBestMatch": "Migliore corrispondenza",
+    "sortNewest": "Più recenti",
+    "sortOldest": "Meno recenti",
+    "sortAZ": "A–Z",
+    "sortZA": "Z–A",
+    "sortLabel": "Ordina: {sort}",
+    "ratingChip": "{count}+ stelle",
+    "removeFilter": "Rimuovi {filter}",
+    "ingredientFilter": "il filtro ingrediente",
+    "count": "{count, plural, one {# ricetta} other {# ricette}}",
+    "noMatch": "Nessuna ricetta corrisponde a «{text}»",
+    "searchAllFields": "Cerca in tutti i campi",
+    "filtersOn": "Filtri, {count} attivi",
+    "matchTitle": "Nel titolo",
+    "matchTag": "Tag:",
+    "matchIngredient": "Ingrediente:",
+    "matchStep": "Passaggio {number}:",
+    "searchFor": "Cerca “{text}”",
+    "recipes": "Ricette",
+    "narrowTo": "Restringi a",
+    "typeIngredient": "Ingrediente",
+    "typeTag": "Tag",
+    "typeCategory": "Categoria",
+    "recent": "Recenti",
+    "quickFilters": "Filtri rapidi",
+    "underThirty": "Meno di 30 min",
+    "fourAndUp": "4 e più",
+    "editRecent": "Modifica “{text}”",
+    "offline": "La ricerca richiede una connessione"
+  },
+  "savedCopy": {
+    "save": "Salva",
+    "saveCookbook": "Salva libro",
+    "open": "Apri copia",
+    "openRecipe": "Apri ricetta",
+    "openCookbook": "Apri libro",
+    "notSaved": "La ricetta non è stata salvata.",
+    "cookbookNotSaved": "Il libro non è stato salvato.",
+    "plan": "Pianifica",
+    "openPlan": "Apri piano",
+    "notPlanned": "La ricetta non è stata aggiunta al piano.",
+    "sharedBy": "Condiviso da {name}"
   }
 }

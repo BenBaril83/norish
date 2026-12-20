@@ -13,6 +13,7 @@
       "description": "Zarządzaj swoim kontem"
     },
     "logout": "Wyloguj się",
+    "signOutOffline": "Jesteś offline. Wyloguj się, gdy wrócisz do sieci.",
     "signOutConfirm": {
       "title": "Odrzucić niezsynchronizowane zmiany?",
       "description": "{count, plural, one {# zmiana wprowadzona offline nie dotarła jeszcze na serwer.} few {# zmiany wprowadzone offline nie dotarły jeszcze na serwer.} many {# zmian wprowadzonych offline nie dotarło jeszcze na serwer.} other {# zmiany wprowadzone offline nie dotarły jeszcze na serwer.}} Wylogowanie spowoduje trwałe odrzucenie tych oczekujących zmian i usunięcie danych offline konta z tego urządzenia."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "wersja{version} dostępna"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Wszystkie ustawienia",
+    "offlineLabel": "{name}, offline"
   },
   "theme": {
     "title": "Motyw",
@@ -33,22 +38,28 @@
     "calendar": "Kalendarz",
     "groceries": "Zakupy"
   },
-  "mobile": {
-    "searchPlaceholder": "Szukaj przepisów...",
-    "toggleSearch": "Przełącz wyszukiwanie",
-    "goBack": "Wróć"
-  },
   "archiveImporter": {
     "uploading": "Przesyłanie…",
     "uploadFile": "Prześlij plik",
     "dragDrop": "przeciągnij i upuść",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Prześlij plik archiwum przepisów",
     "uploadingFile": "Przesyłanie pliku…",
     "processing": "Przetwarzanie: {details}",
     "complete": "Ukończono: {details}",
     "imported": "{count} zaimportowano",
-    "skipped": "{count} pominięto",
-    "errors": "{count} błędów",
-    "ofTotal": "{current} z {total}"
+    "errors": "{count, plural, one {# błąd} few {# błędy} many {# błędów} other {# błędu}}",
+    "ofTotal": "{current} z {total}",
+    "progressLabel": "Postęp importu",
+    "showNotes": "Pokaż {count, plural, one {# uwagę importu} few {# uwagi importu} many {# uwag importu} other {# uwagi importu}}",
+    "hideNotes": "Ukryj {count, plural, one {# uwagę importu} few {# uwagi importu} many {# uwag importu} other {# uwagi importu}}",
+    "toasts": {
+      "startTitle": "Rozpoczęto import przepisów",
+      "startDescription": "{count, plural, one {Importowanie # przepisu…} few {Importowanie # przepisów…} many {Importowanie # przepisów…} other {Importowanie # przepisu…}}",
+      "tooLargeTitle": "Archiwum jest za duże",
+      "tooLargeDescription": "To archiwum zawiera zbyt wiele plików lub jest zbyt duże, aby je zaimportować.",
+      "completeTitle": "Zakończono import przepisów",
+      "completeDescription": "{imported, plural, one {Zaimportowano # przepis} few {Zaimportowano # przepisy} many {Zaimportowano # przepisów} other {Zaimportowano # przepisu}}{notes, plural, =0 {} one {, # z uwagą} few {, # z uwagami} many {, # z uwagami} other {, # z uwagami}}{errors, plural, =0 {} one {, # błąd} few {, # błędy} many {, # błędów} other {, # błędu}}"
+    }
   }
 }

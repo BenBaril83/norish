@@ -1,15 +1,30 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import "@testing-library/jest-dom";
 
 import SmartMarkdownRenderer from "@/components/shared/smart-markdown-renderer";
 
-vi.mock("@/components/recipe/timer-chip", () => ({
+const links = vi.hoisted(() => ({ open: true }));
+
+vi.mock("@norish/shared-react/recipes", () => ({ useRecipeLinksOpen: () => links.open }));
+vi.mock("@/components/timer-chip", () => ({
   TimerChip: ({ originalText }: { originalText: string }) => <span>timer:{originalText}</span>,
 }));
 
 describe("SmartMarkdownRenderer", () => {
+  beforeEach(() => {
+    links.open = true;
+  });
+
+  it("keeps a recipe reference as text where the reader may not open the recipes it names", () => {
+    links.open = false;
+    render(<SmartMarkdownRenderer text="See [Sauce](id:recipe-123)." />);
+
+    expect(screen.getByText(/Sauce/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sauce" })).toBeNull();
+  });
+
   it("renders legacy @ tokens as the literal text they always were", () => {
     // Inline linkification is retired outright: Step Ingredients carry the
     // links now, and stored text renders exactly as written.
@@ -41,6 +56,16 @@ describe("SmartMarkdownRenderer", () => {
       "href",
       "/recipes/recipe-123"
     );
+  });
+
+  it("links the recipe a reference names, with a stray [ before it kept as text", () => {
+    render(<SmartMarkdownRenderer text="Serve with [a [Sauce](id:recipe-123)." />);
+
+    expect(screen.getByRole("link", { name: "Sauce" })).toHaveAttribute(
+      "href",
+      "/recipes/recipe-123"
+    );
+    expect(screen.getByText(/Serve with \[a/)).toBeInTheDocument();
   });
 
   it("still renders timers beside literal legacy tokens", () => {

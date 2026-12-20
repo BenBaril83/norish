@@ -36,7 +36,8 @@ function getFactory(): VideoProcessorFactory {
 export async function processVideoRecipe(
   url: string,
   recipeId: string,
-  tokens?: SiteAuthTokenDecryptedDto[]
+  tokens: SiteAuthTokenDecryptedDto[] | undefined,
+  householdCategories: readonly string[]
 ): Promise<FullRecipeInsertDTO> {
   // Checked separately so the error names the setting that is actually off,
   // rather than sending an administrator to the wrong one.
@@ -53,13 +54,13 @@ export async function processVideoRecipe(
 
   log.info({ url, processor: processor.name }, "Starting video recipe processing");
 
+  // No error log here: the import worker logs the failed job with this error.
   try {
-    return await processor.process({ url, recipeId, tokens });
+    return await processor.process({ url, recipeId, tokens, householdCategories });
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
 
-    log.error({ err: error, processor: processor.name }, "Failed to process video");
-    throw new Error(`Failed to process video recipe: ${errorMessage}`);
+    throw new Error(`Failed to process video recipe: ${errorMessage}`, { cause: error });
   }
 }
 

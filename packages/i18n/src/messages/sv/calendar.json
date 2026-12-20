@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "Kalender"
+  },
+  "mobile": {
+    "today": "Idag",
+    "scrollToToday": "Gå till idag",
+    "planRecipe": "Planera recept"
+  },
+  "today": {
+    "openRecipe": "Öppna recept",
+    "move": "Flytta…",
+    "removeMessage": "{name} tas bort från {slot} på {day}.",
+    "moveTitle": "Flytta"
+  },
+  "editNote": {
+    "title": "Redigera anteckning",
+    "noteLabel": "Anteckning",
+    "notePlaceholder": "Skriv en anteckning..."
+  },
+  "weekdays": {
+    "mon": "mån",
+    "tue": "tis",
+    "wed": "ons",
+    "thu": "tor",
+    "fri": "fre",
+    "sat": "lör",
+    "sun": "sön"
+  },
+  "timeline": {
+    "noItems": "Inget planerat",
+    "goToRecipe": "Gå till recept",
+    "addItem": "Lägg till",
+    "untitled": "Utan titel",
+    "serving": "portion",
+    "servings": "portioner",
+    "noImage": "Ingen bild",
+    "recipe": "Recept",
+    "note": "Anteckning"
+  },
+  "editPlannedRecipe": {
+    "title": "Redigera planerat recept",
+    "date": "Datum",
+    "slot": "Måltid"
+  },
+  "panel": {
+    "addToCalendar": "Lägg till i kalendern",
+    "addRecipe": "Lägg till recept",
+    "noDaysAvailable": "Inga dagar tillgängliga.",
+    "searchPlaceholder": "Sök efter recept eller lägg till anteckningar...",
+    "addNote": "Lägg till anteckning: {input}",
+    "randomRecipe": "Slumpa recept",
+    "noRecipesFound": "Inga recept hittades.",
+    "failedToLoadRecipes": "Det gick inte att hämta recepten.",
+    "searchOrAddNote": "Sök recept eller lägg till en anteckning",
+    "random": "Slumpmässigt recept",
+    "planThisRecipe": "Planera det här receptet",
+    "planOnDay": "Planera {name} på {day}",
+    "addToDay": "Lägg till på {day}"
+  },
+  "caldav": {
+    "syncStarted": "CalDAV-synkronisering startad",
+    "syncStartedDescription": "Objekt att synkronisera: {queued}",
+    "syncStartedWithFailures": "Objekt att synkronisera: {queued}. Kunde inte köas: {failed}",
+    "configSaved": "Konfigurationen sparad",
+    "configSavedDescription": "Dina CalDAV-inställningar har sparats.",
+    "configDeleted": "Konfigurationen borttagen",
+    "configDeletedDescription": "Dina CalDAV-inställningar har tagits bort.",
+    "retryStarted": "Synkronisering startad",
+    "retryStartedDescription": "Försöker igen med väntande och misslyckade objekt…"
+  },
+  "widgets": {
+    "nothingPlanned": "Inget planerat",
+    "signIn": "Öppna Norish för att logga in",
+    "open": "Öppna Norish",
+    "more": "+{count} till"
+  },
+  "plans": {
+    "label": "Plan",
+    "both": "Båda planerna",
+    "all": "Alla planer",
+    "withHousehold": "Du och {name}"
+  }
+}

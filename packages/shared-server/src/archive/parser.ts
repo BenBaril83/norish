@@ -3,17 +3,32 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
 
+import type { CreateRecipeResult } from "@norish/db/repositories/recipes";
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
+import { dashboardRecipe, findExistingRecipe } from "@norish/db";
+import { listCategoryNamesForHousehold } from "@norish/db/repositories/categories";
 import {
-  createRecipeWithRefs,
-  dashboardRecipe,
-  findExistingRecipe,
-  updateRecipeWithRefs,
-} from "@norish/db";
+  addRecipeToCookbook,
+  createCookbook,
+  findOwnCookbookIdByTitle,
+} from "@norish/db/repositories/cookbooks";
+import { addFavorite } from "@norish/db/repositories/favorites";
+import { listEntryRows } from "@norish/db/repositories/list-entries";
 import { rateRecipe } from "@norish/db/repositories/ratings";
+import { archiveKeepsEmbeddedVideos } from "@norish/shared-server/demo-mode";
+import { updateResolvedRecipe } from "@norish/shared-server/ingredients/recipe-lines";
 import { serverLogger as log } from "@norish/shared-server/logger";
-import { FullRecipeInsertDTO, RecipeDashboardDTO } from "@norish/shared/contracts";
+import { withDishColorForUpdate } from "@norish/shared-server/media/dish-color";
+import { createImportedRecipe } from "@norish/shared-server/recipes/imported-recipe";
+import { matchImportedTags } from "@norish/shared-server/recipes/imported-tags";
+import {
+  CookbookSummaryDTO,
+  FullRecipeInsertDTO,
+  RecipeDashboardDTO,
+} from "@norish/shared/contracts";
+import { entryFold } from "@norish/shared/lib/fold-name";
 
+import { loadArchive } from "./limits";
 import {
   detectMealieLegacyArchive,
   extractMealieLegacyImage,
@@ -27,30 +42,52 @@ import {
   parseMealieRecipeToDTO,
 } from "./mealie-parser";
 import { parseMelaArchive, parseMelaRecipeToDTO } from "./mela-parser";
+import {
+  assertSupportedNorishArchive,
+  assertSupportedNorishFormatVersion,
+  countNorishRecipes,
+  extractNorishRecipes,
+  hasOlderLines,
+  isNorishArchive,
+  matchCuisineNames,
+  parseNorishRecipeToDTO,
+  readNorishManifest,
+} from "./norish-parser";
 import { extractPaprikaRecipes, parsePaprikaRecipeToDTO } from "./paprika-parser";
+import {
+  countRecipeKeeperRecipes,
+  extractRecipeKeeperRecipes,
+  parseRecipeKeeperRecipeToDTO,
+  readRecipeKeeperHtml,
+} from "./recipe-keeper-parser";
 import { extractTandoorRecipes, parseTandoorRecipeToDTO } from "./tandoor-parser";
 
 export enum ArchiveFormat {
+  NORISH = "norish",
   MELA = "mela",
   MEALIE = "mealie",
   MEALIE_LEGACY = "mealie-legacy",
   TANDOOR = "tandoor",
   PAPRIKA = "paprika",
+  RECIPE_KEEPER = "recipe-keeper",
   UNKNOWN = "unknown",
 }
 
 export type ImportResult = {
   imported: RecipeDashboardDTO[];
   errors: Array<{ file: string; error: string }>; // keep going on partial failures
-  skipped: Array<{ file: string; reason: string }>; // duplicates
+  /** Recipes that landed, minus something — an unknown cuisine name, say */
+  notes: Array<{ file: string; note: string }>;
 };
 
 /**
  * Detect archive format by inspecting contents
+ * - Norish: manifest.json declaring the norish-recipes format
  * - Mealie: contains database.json
  * - Mealie Legacy: folder-per-recipe with inline JSON
  * - Mela: contains .melarecipe files
  * - Paprika: contains .paprikarecipe files
+ * - Recipe Keeper: recipes.html carrying Recipe Keeper's itemprops
  * - Tandoor: contains nested .zip files with recipe.json inside
  */
 export type ArchiveInfo = {
@@ -143,7 +180,6 @@ async function rehomeArchiveMediaToRecipe(
   return {
     ...dto,
     id: targetRecipeId,
-    image: rewriteRecipeMediaUrl(dto.image, sourceRecipeId, targetRecipeId),
     images: dto.images?.map((image) => ({
       ...image,
       image: rewriteRecipeMediaUrl(image.image, sourceRecipeId, targetRecipeId) ?? image.image,
@@ -154,7 +190,7 @@ async function rehomeArchiveMediaToRecipe(
       thumbnail:
         rewriteRecipeMediaUrl(video.thumbnail, sourceRecipeId, targetRecipeId) ?? video.thumbnail,
     })),
-    steps: dto.steps.map((step) => ({
+    steps: dto.steps?.map((step) => ({
       ...step,
       images: step.images?.map((image) => ({
         ...image,
@@ -170,6 +206,22 @@ async function rehomeArchiveMediaToRecipe(
 export async function getArchiveInfo(rawZip: JSZip): Promise<ArchiveInfo> {
   // Unwrap single root directory wrapper if present
   const zip = unwrapSingleRootFolder(rawZip);
+
+  // Check for Norish Recipe Archive first: the manifest positively
+  // identifies the format, so it always wins over content heuristics.
+  if (await isNorishArchive(zip)) {
+    // A newer major is refused here, while the caller is still deciding
+    // whether to import at all — so the refusal reaches the user as one
+    // clear message instead of a per-entry error partway through a run
+    // that was already reported as started.
+    await assertSupportedNorishArchive(zip);
+
+    return {
+      format: ArchiveFormat.NORISH,
+      count: countNorishRecipes(zip),
+    };
+  }
+
   // Check for Mealie format (database.json)
   const databaseFile = zip.file("database.json");
 
@@ -201,6 +253,14 @@ export async function getArchiveInfo(rawZip: JSZip): Promise<ArchiveInfo> {
       format: ArchiveFormat.PAPRIKA,
       count: paprikaFiles.length,
     };
+  }
+
+  // Check for Recipe Keeper format (recipes.html holding its recipe blocks)
+  const recipeKeeperHtml = await readRecipeKeeperHtml(zip);
+  const recipeKeeperCount = recipeKeeperHtml ? countRecipeKeeperRecipes(recipeKeeperHtml) : 0;
+
+  if (recipeKeeperCount > 0) {
+    return { format: ArchiveFormat.RECIPE_KEEPER, count: recipeKeeperCount };
   }
 
   // Check for Tandoor format (nested .zip files containing recipe.json)
@@ -257,19 +317,24 @@ export function calculateBatchSize(total: number): number {
 /**
  * Item yielded by recipe generators for the generic import loop
  */
-type RecipeImportItem = {
+export type RecipeImportItem = {
   dto: FullRecipeInsertDTO;
   fileName: string;
   /** Optional imported rating (1-5) to save for the importing user */
   importedRating?: number;
+  /** Optional favourite mark to apply for the importing user */
+  importedFavorite?: boolean;
+  /** Titles of the cookbooks the source files this recipe under */
+  cookbooks?: string[];
+  /** What this recipe lost on the way in, surfaced in the import result */
+  note?: { file: string; note: string };
 };
 
 /**
  * Item that can be either a parsed recipe or a parsing error
  */
-type RecipeImportItemOrError =
-  | RecipeImportItem
-  | { dto: undefined; fileName: string; parseError: string };
+export type RecipeImportItemOrError =
+  RecipeImportItem | { dto: undefined; fileName: string; parseError: string };
 
 /**
  * Check if an import item is a parsing error
@@ -280,24 +345,123 @@ function isParseError(
   return "parseError" in item;
 }
 
+async function applyImportedMarks(
+  userId: string,
+  recipeId: string,
+  importedRating: number | undefined,
+  importedFavorite: boolean | undefined
+): Promise<void> {
+  if (importedRating) {
+    try {
+      await rateRecipe(userId, recipeId, importedRating);
+    } catch {
+      // Ignore rating errors - don't fail the import
+    }
+  }
+
+  if (importedFavorite) {
+    try {
+      await addFavorite(userId, recipeId);
+    } catch {
+      // Ignore favorite errors - don't fail the import
+    }
+  }
+}
+
+/**
+ * Files landed recipes into the importer's own cookbooks by title (ADR-0022):
+ * the one already bearing it, or a new one. Each title is looked up once per
+ * run, filing only ever adds a membership, and a failure is logged and never
+ * fails the import, like the imported rating.
+ */
+function createCookbookFiler(userId: string) {
+  const cookbookIds = new Map<string, string>();
+
+  return async (recipeId: string, titles: string[] | undefined): Promise<CookbookFiling[]> => {
+    const filings: CookbookFiling[] = [];
+
+    if (!titles) return filings;
+
+    for (const title of titles) {
+      const trimmed = title.trim();
+      const key = trimmed.toLowerCase();
+
+      if (!trimmed) continue;
+
+      try {
+        let cookbookId = cookbookIds.get(key);
+        let created: CookbookSummaryDTO | undefined;
+
+        if (!cookbookId) {
+          cookbookId = (await findOwnCookbookIdByTitle(userId, trimmed)) ?? undefined;
+
+          if (!cookbookId) {
+            created = await createCookbook({ userId, title: trimmed });
+            cookbookId = created.id;
+          }
+
+          cookbookIds.set(key, cookbookId);
+        }
+
+        await addRecipeToCookbook(cookbookId, recipeId);
+        filings.push({ cookbookId, created });
+      } catch (error) {
+        log.warn({ err: error, recipeId, title: trimmed }, "Failed to file imported recipe");
+      }
+    }
+
+    return filings;
+  };
+}
+
+/** A cookbook a landed recipe was filed into. */
+export type CookbookFiling = {
+  cookbookId: string;
+  /** The cookbook as this filing made it, when it had to make one */
+  created?: CookbookSummaryDTO;
+};
+
+/** What a recipe's landing did that the caller announces. */
+export type LandedRecipe = {
+  /**
+   * The creation result of a recipe the run newly inserted, for the
+   * enrichment hand-off; a recipe the run overwrote carries none, since like
+   * every other import path an existing recipe is not announced again.
+   */
+  inserted?: CreateRecipeResult;
+  cookbooks: CookbookFiling[];
+};
+
+/**
+ * Told about each entry as the loop finishes it, and about what a recipe's
+ * landing did the moment it lands.
+ */
+export type ImportProgressListener = (
+  current: number,
+  recipe?: RecipeDashboardDTO,
+  error?: { file: string; error: string },
+  note?: { file: string; note: string },
+  landed?: LandedRecipe
+) => void;
+
 /**
  * Generic import loop that handles duplicate detection, persistence, and progress reporting.
  * Takes an async generator that yields parsed recipe DTOs or parsing errors.
  */
-async function importRecipeItems(
+export async function importRecipeItems(
   items: AsyncGenerator<RecipeImportItemOrError, void, unknown>,
-  userId: string | undefined,
-  userIds: string[],
-  onProgress?: (
-    current: number,
-    recipe?: RecipeDashboardDTO,
-    error?: { file: string; error: string },
-    skipped?: { file: string; reason: string }
-  ) => void
+  userId: string,
+  householdId: string,
+  onProgress?: ImportProgressListener
 ): Promise<ImportResult> {
   const imported: RecipeDashboardDTO[] = [];
   const errors: Array<{ file: string; error: string }> = [];
-  const skipped: Array<{ file: string; reason: string }> = [];
+  const notes: Array<{ file: string; note: string }> = [];
+  // Every recipe this run has written. A second entry sharing its name is a
+  // different recipe, never a correction, so it is found again by URL only:
+  // an archive never overwrites its own recipes by name (ADR-0022).
+  const writtenThisRun = new Set<string>();
+  const fileIntoCookbooks = createCookbookFiler(userId);
   let current = 0;
 
   for await (const item of items) {
@@ -313,37 +477,42 @@ async function importRecipeItems(
     }
 
     // Handle regular import items
-    const { dto, fileName, importedRating } = item;
+    const { dto, fileName, importedRating, importedFavorite, cookbooks, note } = item;
+
+    // Recorded only once the recipe actually lands: an entry that then fails
+    // is reported as an error, and has nothing to say about what it lost.
+    const recordNote = () => {
+      if (note) notes.push(note);
+    };
 
     try {
       // Check for duplicates
-      const existingId = await findExistingRecipe(userIds, dto.url, dto.name);
+      const existingId = await findExistingRecipe(householdId, dto.url, dto.name, [
+        ...writtenThisRun,
+      ]);
 
       if (existingId) {
-        const overwriteUserId = userId ?? userIds[0];
+        const overwriteDto = await rehomeArchiveMediaToRecipe(
+          await matchImportedTags(householdId, dto),
+          existingId
+        );
 
-        if (!overwriteUserId) {
-          throw new Error("Cannot overwrite existing recipe without user context");
-        }
+        // The receiving instance extracts its own Dish Colour from the
+        // media it just rehomed; nothing colour-shaped travels in an archive.
+        await updateResolvedRecipe(existingId, userId, await withDishColorForUpdate(overwriteDto), {
+          userId,
+        });
 
-        const overwriteDto = await rehomeArchiveMediaToRecipe(dto, existingId);
-
-        await updateRecipeWithRefs(existingId, overwriteUserId, overwriteDto);
-
-        // Save imported rating if present and user is authenticated
-        if (importedRating && userId) {
-          try {
-            await rateRecipe(userId, existingId, importedRating);
-          } catch {
-            // Ignore rating errors - don't fail the import
-          }
-        }
+        writtenThisRun.add(existingId);
+        await applyImportedMarks(userId, existingId, importedRating, importedFavorite);
+        const filings = await fileIntoCookbooks(existingId, cookbooks);
 
         const updatedRecipe = await dashboardRecipe(existingId);
 
         if (updatedRecipe) {
           imported.push(updatedRecipe);
-          onProgress?.(current, updatedRecipe, undefined, undefined);
+          recordNote();
+          onProgress?.(current, updatedRecipe, undefined, note, { cookbooks: filings });
         }
 
         continue;
@@ -355,15 +524,14 @@ async function importRecipeItems(
         throw new Error("Archive recipe missing preallocated recipe ID");
       }
 
-      const created = await createRecipeWithRefs(recipeId, userId, dto);
+      const created = await createImportedRecipe(recipeId, userId, householdId, dto);
 
-      // Save imported rating if present and user is authenticated
-      if (importedRating && userId && created) {
-        try {
-          await rateRecipe(userId, created.recipeId, importedRating);
-        } catch {
-          // Ignore rating errors - don't fail the import
-        }
+      let filings: CookbookFiling[] = [];
+
+      if (created) {
+        writtenThisRun.add(created.recipeId);
+        await applyImportedMarks(userId, created.recipeId, importedRating, importedFavorite);
+        filings = await fileIntoCookbooks(created.recipeId, cookbooks);
       }
 
       // Fetch recipe AFTER saving rating so averageRating is included in the DTO
@@ -371,7 +539,11 @@ async function importRecipeItems(
 
       if (recipe) {
         imported.push(recipe);
-        onProgress?.(current, recipe, undefined, undefined);
+        recordNote();
+        onProgress?.(current, recipe, undefined, note, {
+          inserted: created?.status === "inserted" ? created : undefined,
+          cookbooks: filings,
+        });
       }
     } catch (e: unknown) {
       const error = { file: fileName, error: String((e as Error)?.message || e) };
@@ -381,21 +553,112 @@ async function importRecipeItems(
     }
   }
 
-  return { imported, errors, skipped };
+  return { imported, errors, notes };
+}
+
+/** What an archive's recipes map into: the household's Cuisines (and the instance's) by folded
+ * name, and its Category list. */
+export type ArchiveVocabulary = { cuisines: Map<string, string>; categories: string[] };
+
+export async function loadArchiveVocabulary(householdId: string): Promise<ArchiveVocabulary> {
+  const [cuisines, categories] = await Promise.all([
+    listEntryRows("cuisine", householdId),
+    listCategoryNamesForHousehold(householdId),
+  ]);
+
+  return {
+    cuisines: new Map(cuisines.map((cuisine) => [entryFold(cuisine.name), cuisine.id])),
+    categories,
+  };
+}
+
+function droppedCuisinesNote(
+  fileName: string,
+  droppedCuisines: string[]
+): RecipeImportItem["note"] {
+  return droppedCuisines.length > 0
+    ? { file: fileName, note: `Unknown cuisines dropped: ${droppedCuisines.join(", ")}` }
+    : undefined;
+}
+
+/**
+ * Generator for Norish Recipe Archive recipes.
+ */
+async function* generateNorishRecipes(
+  zip: JSZip,
+  vocabulary: ArchiveVocabulary,
+  withEmbeddedVideos: boolean
+): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
+  const manifest = await readNorishManifest(zip);
+
+  assertSupportedNorishFormatVersion(manifest);
+
+  const entries = await extractNorishRecipes(zip);
+
+  for (const entry of entries) {
+    if (entry.parseError !== undefined) {
+      yield { dto: undefined, fileName: entry.fileName, parseError: entry.parseError };
+      continue;
+    }
+
+    try {
+      const { dto, droppedCuisines, importedRating, importedFavorite, cookbooks } =
+        await parseNorishRecipeToDTO(
+          entry.json,
+          createArchiveRecipeId(),
+          vocabulary.cuisines,
+          zip.folder(entry.folderKey),
+          vocabulary.categories,
+          withEmbeddedVideos,
+          hasOlderLines(manifest)
+        );
+
+      const fileName = `recipe_${dto.name}`;
+
+      yield {
+        dto,
+        fileName,
+        importedRating,
+        importedFavorite,
+        cookbooks,
+        note: droppedCuisinesNote(fileName, droppedCuisines),
+      };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+
+      yield { dto: undefined, fileName: entry.fileName, parseError: errorMessage };
+    }
+  }
 }
 
 /**
  * Generator for Mela recipes
  */
 async function* generateMelaRecipes(
-  zip: JSZip
+  zip: JSZip,
+  household: readonly string[]
 ): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
-  const melaRecipes = await parseMelaArchive(zip);
+  let i = 0;
 
-  for (let i = 0; i < melaRecipes.length; i++) {
-    const dto = await parseMelaRecipeToDTO(melaRecipes[i]!, createArchiveRecipeId());
+  for await (const melaRecipe of parseMelaArchive(zip)) {
+    if ("parseError" in melaRecipe) {
+      yield { dto: undefined, ...melaRecipe };
+      continue;
+    }
 
-    yield { dto, fileName: `recipe_${i + 1}.melarecipe` };
+    const fileName = `recipe_${++i}.melarecipe`;
+
+    try {
+      const dto = await parseMelaRecipeToDTO(melaRecipe, createArchiveRecipeId(), household);
+
+      yield { dto, fileName, importedFavorite: melaRecipe.favorite === true || undefined };
+    } catch (error) {
+      yield {
+        dto: undefined,
+        fileName,
+        parseError: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 }
 
@@ -406,7 +669,9 @@ async function* generateMelaRecipes(
  * Calculates average rating from Mealie's users_to_recipes and saves to importing user.
  */
 async function* generateMealieRecipes(
-  zip: JSZip
+  zip: JSZip,
+  household: readonly string[],
+  cuisineIdsByName: ReadonlyMap<string, string>
 ): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
   const { recipes, database } = await parseMealieArchive(zip);
 
@@ -432,7 +697,8 @@ async function* generateMealieRecipes(
         instructions,
         lookups,
         createArchiveRecipeId(),
-        imageBuffer
+        imageBuffer,
+        household
       );
 
       // Calculate average rating from Mealie's users_to_recipes
@@ -446,9 +712,18 @@ async function* generateMealieRecipes(
         importedRating = Math.max(1, Math.min(5, Math.round(avg)));
       }
 
-      if (dto) {
-        yield { dto, fileName, importedRating };
-      }
+      const { cuisineIds, droppedCuisines } = matchCuisineNames(
+        mealieRecipe.recipeCuisine ? [mealieRecipe.recipeCuisine] : [],
+        cuisineIdsByName
+      );
+
+      yield {
+        dto: { ...dto, cuisines: cuisineIds },
+        fileName,
+        importedRating,
+        importedFavorite: lookups.favoriteRecipes.has(mealieRecipe.id) || undefined,
+        note: droppedCuisinesNote(fileName, droppedCuisines),
+      };
     } catch (error) {
       // Yield error item instead of throwing to allow import to continue
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -466,7 +741,8 @@ async function* generateMealieRecipes(
  * Generator for Mealie legacy recipes (folder-per-recipe with inline JSON)
  */
 async function* generateMealieLegacyRecipes(
-  zip: JSZip
+  zip: JSZip,
+  household: readonly string[]
 ): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
   const recipes = await extractMealieLegacyRecipes(zip);
 
@@ -477,7 +753,12 @@ async function* generateMealieLegacyRecipes(
     try {
       const imageBuffer = await extractMealieLegacyImage(zip, folderName);
 
-      const dto = await parseMealieLegacyRecipeToDTO(recipe, createArchiveRecipeId(), imageBuffer);
+      const dto = await parseMealieLegacyRecipeToDTO(
+        recipe,
+        createArchiveRecipeId(),
+        imageBuffer,
+        household
+      );
 
       // Use inline rating if present
       let importedRating: number | undefined;
@@ -505,14 +786,28 @@ async function* generateMealieLegacyRecipes(
  * Generator for Tandoor recipes
  */
 async function* generateTandoorRecipes(
-  zip: JSZip
+  zip: JSZip,
+  household: readonly string[]
 ): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
-  const tandoorRecipes = await extractTandoorRecipes(zip);
+  for await (const entry of extractTandoorRecipes(zip)) {
+    if ("parseError" in entry) {
+      yield { dto: undefined, ...entry };
+      continue;
+    }
 
-  for (const { recipe, image, fileName } of tandoorRecipes) {
-    const dto = await parseTandoorRecipeToDTO(recipe, createArchiveRecipeId(), image);
+    const { recipe, image, fileName } = entry;
 
-    yield { dto, fileName };
+    try {
+      const dto = await parseTandoorRecipeToDTO(recipe, createArchiveRecipeId(), image, household);
+
+      yield { dto, fileName };
+    } catch (error) {
+      yield {
+        dto: undefined,
+        fileName,
+        parseError: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 }
 
@@ -520,40 +815,79 @@ async function* generateTandoorRecipes(
  * Generator for Paprika recipes
  */
 async function* generatePaprikaRecipes(
-  zip: JSZip
+  zip: JSZip,
+  household: readonly string[]
 ): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
-  const paprikaRecipes = await extractPaprikaRecipes(zip);
+  for await (const entry of extractPaprikaRecipes(zip)) {
+    if ("parseError" in entry) {
+      yield { dto: undefined, ...entry };
+      continue;
+    }
 
-  for (const { recipe, image, fileName } of paprikaRecipes) {
-    const dto = await parsePaprikaRecipeToDTO(recipe, createArchiveRecipeId(), image);
+    const { recipe, image, fileName } = entry;
     const importedRating =
       recipe.rating && Number.isFinite(recipe.rating) && recipe.rating > 0
         ? Math.round(recipe.rating)
         : undefined;
 
-    yield { dto, fileName, importedRating };
+    try {
+      const dto = await parsePaprikaRecipeToDTO(recipe, createArchiveRecipeId(), image, household);
+
+      yield { dto, fileName, importedRating };
+    } catch (error) {
+      yield {
+        dto: undefined,
+        fileName,
+        parseError: error instanceof Error ? error.message : String(error),
+      };
+    }
   }
 }
 
 /**
- * Import archive (auto-detects Mela, Mealie, Paprika, or Tandoor format)
+ * Generator for Recipe Keeper recipes
+ */
+async function* generateRecipeKeeperRecipes(
+  zip: JSZip,
+  household: readonly string[]
+): AsyncGenerator<RecipeImportItemOrError, void, unknown> {
+  const html = await readRecipeKeeperHtml(zip);
+
+  for (const recipe of html ? extractRecipeKeeperRecipes(html) : []) {
+    const fileName = `recipe_${recipe.name}`;
+
+    try {
+      const { dto, importedRating, importedFavorite, cookbooks, droppedPhotos } =
+        await parseRecipeKeeperRecipeToDTO(recipe, createArchiveRecipeId(), zip, household);
+
+      yield {
+        dto,
+        fileName,
+        importedRating,
+        importedFavorite,
+        cookbooks,
+        note:
+          droppedPhotos > 0
+            ? { file: fileName, note: `Photos beyond the first 10 dropped: ${droppedPhotos}` }
+            : undefined,
+      };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+
+      yield { dto: undefined, fileName, parseError: errorMessage };
+    }
+  }
+}
+
+/**
+ * Import archive (auto-detects Norish, Mela, Mealie, Paprika, Tandoor, or Recipe Keeper format)
  */
 export async function importArchive(
-  userId: string | undefined,
-  userIds: string[],
-  zipBytes: Buffer,
-  onProgress?: (
-    current: number,
-    recipe?: RecipeDashboardDTO,
-    error?: { file: string; error: string },
-    skipped?: { file: string; reason: string }
-  ) => void
+  importer: { userId: string; householdId: string; isServerAdmin: boolean },
+  archive: Buffer | JSZip,
+  onProgress?: ImportProgressListener
 ): Promise<ImportResult> {
-  const arrayBuffer = zipBytes.buffer.slice(
-    zipBytes.byteOffset,
-    zipBytes.byteOffset + zipBytes.byteLength
-  ) as ArrayBuffer;
-  const rawZip = await JSZip.loadAsync(arrayBuffer);
+  const rawZip = Buffer.isBuffer(archive) ? await loadArchive(archive) : archive;
 
   // Unwrap single root directory wrapper if present
   const zip = unwrapSingleRootFolder(rawZip);
@@ -562,30 +896,43 @@ export async function importArchive(
 
   if (format === ArchiveFormat.UNKNOWN) {
     throw new Error(
-      "Unknown archive format. Expected .melarecipes, .paprikarecipes, Mealie .zip, or Tandoor .zip export"
+      "Unknown archive format. Expected .norishrecipes, .melarecipes, .paprikarecipes, or a Mealie, Tandoor or Recipe Keeper .zip export"
     );
   }
 
   // Select generator based on format
   let generator: AsyncGenerator<RecipeImportItemOrError, void, unknown>;
+  // An archive's categories match the importing household's list.
+  const vocabulary = await loadArchiveVocabulary(importer.householdId);
+  const household = vocabulary.categories;
 
   switch (format) {
+    case ArchiveFormat.NORISH:
+      generator = generateNorishRecipes(
+        zip,
+        vocabulary,
+        archiveKeepsEmbeddedVideos(importer.isServerAdmin)
+      );
+      break;
     case ArchiveFormat.MELA:
-      generator = generateMelaRecipes(zip);
+      generator = generateMelaRecipes(zip, household);
       break;
     case ArchiveFormat.MEALIE:
-      generator = generateMealieRecipes(zip);
+      generator = generateMealieRecipes(zip, household, vocabulary.cuisines);
       break;
     case ArchiveFormat.MEALIE_LEGACY:
-      generator = generateMealieLegacyRecipes(zip);
+      generator = generateMealieLegacyRecipes(zip, household);
       break;
     case ArchiveFormat.PAPRIKA:
-      generator = generatePaprikaRecipes(zip);
+      generator = generatePaprikaRecipes(zip, household);
       break;
     case ArchiveFormat.TANDOOR:
-      generator = generateTandoorRecipes(zip);
+      generator = generateTandoorRecipes(zip, household);
+      break;
+    case ArchiveFormat.RECIPE_KEEPER:
+      generator = generateRecipeKeeperRecipes(zip, household);
       break;
   }
 
-  return importRecipeItems(generator, userId, userIds, onProgress);
+  return importRecipeItems(generator, importer.userId, importer.householdId, onProgress);
 }

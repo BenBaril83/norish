@@ -1,0 +1,1494 @@
+{
+  "page": {
+    "title": "Asetukset",
+    "ariaLabel": "Asetusvälilehdet"
+  },
+  "tabs": {
+    "account": "Tili",
+    "household": "Kotitalous",
+    "caldav": "CalDAV",
+    "admin": "Ylläpito",
+    "content": "Sisältö"
+  },
+  "user": {
+    "signInMethods": {
+      "title": "Kirjautumistavat",
+      "description": "Yhdistä tilisi SSO:hon.",
+      "password": "Salasana",
+      "addAnother": "Lisää toinen kirjautumistapa",
+      "addProvider": "Yhdistä {provider}",
+      "added": "Lisätty {date}",
+      "remove": "Katkaise yhteys",
+      "unavailable": "Ei tällä hetkellä käytettävissä",
+      "changePassword": "Vaihda salasana",
+      "currentPassword": "Nykyinen salasana",
+      "newPassword": "Uusi salasana",
+      "confirmPassword": "Vahvista uusi salasana",
+      "signOutOthers": "Kirjaa muut istunnot ulos",
+      "passwordChanged": "Salasana vaihdettu.",
+      "errors": {
+        "usedByAnotherAccount": "Tätä kirjautumista käyttää jo toinen tili.",
+        "lastMethod": "Tarvitset vähintään yhden tavan kirjautua.",
+        "signInAgain": "Kirjaudu uudelleen poistaaksesi tämän.",
+        "addFailed": "Kirjautumistapaa ei voitu lisätä.",
+        "removeFailed": "Kirjautumistapaa ei voitu poistaa.",
+        "wrongPassword": "Nykyinen salasana on väärä.",
+        "changeFailed": "Salasanaa ei voitu vaihtaa. Yritä uudelleen."
+      }
+    },
+    "profile": {
+      "title": "Profiili",
+      "nameLabel": "Nimi",
+      "namePlaceholder": "Nimesi",
+      "emailLabel": "Sähköposti",
+      "avatarHint": "Vaihda kuva napsauttamalla profiilikuvaasi",
+      "deleteAvatar": "Poista profiilikuva"
+    },
+    "allergies": {
+      "title": "Allergiat",
+      "description": "Lisää ruoka-allergiasi, niin saat varoituksen suunnitellessasi reseptejä, jotka sisältävät allergeeneja.",
+      "placeholder": "Kirjoita allergiat (esim. gluteeni, pähkinät, maito)..."
+    },
+    "apiKeys": {
+      "title": "API-avaimet",
+      "description": "API-avaimilla voit rakentaa omia integraatioita, pikakomentoja ja automaatioita.",
+      "docsLink": "Avaa API-dokumentaatio",
+      "keyNameLabel": "Avaimen nimi (valinnainen)",
+      "keyNamePlaceholder": "esim. iOS-pikakomento",
+      "createKey": "Luo avain",
+      "yourKeys": "API-avaimesi",
+      "noKeys": "Ei vielä API-avaimia",
+      "tableHeaders": {
+        "name": "NIMI",
+        "keyPrefix": "AVAIMEN ALKU",
+        "created": "LUOTU",
+        "status": "TILA",
+        "actions": "TOIMINNOT"
+      },
+      "unnamed": "Nimetön",
+      "active": "Aktiivinen",
+      "disabled": "Pois käytöstä",
+      "disableKey": "Poista avain käytöstä",
+      "enableKey": "Ota avain käyttöön",
+      "deleteKey": "Poista avain",
+      "generatedModal": {
+        "title": "API-avain luotu",
+        "warning": "Tallenna tämä avain nyt! Et näe sitä enää uudelleen. Tallennamme vain tiivisteen emmekä voi palauttaa tätä avainta.",
+        "hint": "Käytä tätä avainta <code>x-api-key</code>-otsakkeessa API-pyyntöjä tehdessäsi.",
+        "confirmButton": "Olen tallentanut sen",
+        "copyButton": "Kopioi avain",
+        "copied": "Avain kopioitu"
+      },
+      "deleteModal": {
+        "title": "Poista API-avain",
+        "message": "Haluatko varmasti poistaa tämän API-avaimen? Kaikki sitä käyttävät sovellukset menettävät pääsyn välittömästi. Tätä ei voi kumota.",
+        "confirmButton": "Poista avain"
+      },
+      "createNoAnswer": "Palvelin ei vastannut. Avain on ehkä luotu: tarkista avaimesi.",
+      "shownOnce": "Näytetään kerran"
+    },
+    "archiveImport": {
+      "title": "Tuo reseptiarkisto",
+      "description": "Tuo reseptejä, jotka on viety Norishista, Melasta, Paprikasta, Mealiesta, Tandoorista tai Recipe Keeperistä."
+    },
+    "archiveExport": {
+      "title": "Vie reseptiarkisto",
+      "description": "Lataa kaikki näkemäsi reseptit.",
+      "button": "Vie"
+    },
+    "siteAuthTokens": {
+      "title": "Sivustojen tunnistautumistunnisteet",
+      "description": "Otsakkeet tai evästeet, jotka lähetetään tuotaessa kirjautumista vaativilta sivustoilta, kuten Instagram tai Facebook.",
+      "accountsDescription": "Nimeä tili, kun sinulla on sivustolle useampi kuin yksi kirjautuminen. Jokainen tuonti käyttää tällöin satunnaisesti valittua sivuston tiliä, jolloin yksikään kirjautuminen ei kanna kaikkia tuonteja. Ilman tilin nimeä jätetty tunniste lähetetään kaikissa oman verkkotunnuksensa tuonneissa.",
+      "domain": "Verkkotunnus",
+      "domainPlaceholder": "esim. instagram.com",
+      "domainNotFull": "Anna koko verkkotunnus, esim. instagram.com.",
+      "account": "Tili",
+      "accountPlaceholder": "esim. oma_tunnus (valinnainen)",
+      "accountShared": "Kaikki tilit",
+      "name": "Nimi",
+      "namePlaceholder": "esim. Cookie tai Authorization",
+      "value": "Arvo",
+      "valuePlaceholder": "Tunnisteen tai evästeen arvo",
+      "type": "Tyyppi",
+      "typeHeader": "Otsake",
+      "typeCookie": "Eväste",
+      "addButton": "Lisää tunniste",
+      "noTokens": "Ei vielä sivustotunnuksia",
+      "tableHeaders": {
+        "domain": "VERKKOTUNNUS",
+        "account": "TILI",
+        "name": "NIMI",
+        "type": "TYYPPI",
+        "created": "LUOTU",
+        "actions": "TOIMINNOT"
+      },
+      "deleteModal": {
+        "title": "Poista tunniste",
+        "message": "Haluatko varmasti poistaa tämän tunnistautumistunnisteen? Tuonnit tältä sivustolta voivat lakata toimimasta.",
+        "confirmButton": "Poista tunniste"
+      },
+      "accountsHelp": "Tietoa tileistä"
+    },
+    "dangerZone": {
+      "title": "Poista tili",
+      "description": "Tätä toimintoa ei voi perua, kaikki sinulle kuuluvat tiedot poistetaan",
+      "deleteButton": "Poista tilini",
+      "deleteModal": {
+        "confirmButton": "Poista tilini"
+      }
+    },
+    "preferences": {
+      "title": "Asetukset",
+      "description": "Mukauta käyttökokemustasi.",
+      "deviceKind": {
+        "help": "Miten asetukset tallennetaan",
+        "phone": "”{language}”, ”{afterPlanning}” ja ”{measurements}” ovat tilikohtaisia. Muut laitetyyppikohtaisia.",
+        "desktop": "”{language}”, ”{afterPlanning}” ja ”{measurements}” ovat tilikohtaisia. Muut laitetyyppikohtaisia."
+      },
+      "language": {
+        "title": "Kieli",
+        "description": "Valitse haluamasi kieli"
+      },
+      "hidden": {
+        "title": "Piilotetut osiot",
+        "description": "Piilota osiot, joita et halua nähdä",
+        "placeholder": "Mitään ei ole piilotettu",
+        "options": {
+          "provenance": "Alkuperä",
+          "nutrition": "Ravintosisältö",
+          "notes": "Muistiinpanot",
+          "rating": "Arvosanat",
+          "favorites": "Suosikit",
+          "conversion": "Ainesosien muunnos",
+          "timers": "Reseptien ajastimet",
+          "cookbooks": "Keittokirjat",
+          "ingredientIcons": "Ainesosien kuvakkeet"
+        }
+      },
+      "todaySection": {
+        "title": "Tänään-osio",
+        "description": "Miten etusivun Tänään-osio toimii",
+        "options": {
+          "always": "Aina näkyvissä",
+          "planned": "Vain suunnitellut ateriat",
+          "hidden": "Piilotettu"
+        }
+      },
+      "recipePageColor": {
+        "title": "Reseptisivun väri",
+        "description": "Sävytä reseptisivu dynaamisesti tai käytä teeman värejä",
+        "options": {
+          "dish": "Ruoan kuvasta",
+          "theme": "Teeman perusvärit"
+        }
+      },
+      "unitStyle": {
+        "title": "Yksiköt",
+        "description": "Kirjoita yksiköt kokonaan tai lyhennettyinä, kuten g ja rkl",
+        "options": {
+          "written": "Kokonaan",
+          "abbreviated": "Lyhennettyinä"
+        }
+      },
+      "afterPlanning": {
+        "title": "Reseptin suunnittelun jälkeen",
+        "description": "Mitä tapahtuu, kun suunnittelet reseptin",
+        "options": {
+          "nothing": "Ei mitään",
+          "openGroceries": "Avaa ostospaneeli",
+          "addGroceries": "Lisää ainekset ostoslistaan"
+        }
+      },
+      "measurements": {
+        "title": "Mittayksiköt",
+        "description": "Reseptien oletusmittajärjestelmä",
+        "options": {
+          "off": "Älä muunna",
+          "metric": "Metrinen",
+          "us": "Amerikkalainen",
+          "metricWithAI": "Metrinen tekoälyllä",
+          "usWithAI": "Amerikkalainen tekoälyllä"
+        }
+      }
+    },
+    "shareLinks": {
+      "title": "Jakolinkit",
+      "description": "Tarkastele ja hallinnoi kaikkia luomiasi julkisia linkkejä.",
+      "empty": "Ei vielä jakolinkkejä",
+      "table": {
+        "name": "NIMI",
+        "kind": "TYYPPI",
+        "status": "TILA",
+        "created": "LUOTU",
+        "expires": "VANHENEE",
+        "actions": "TOIMINNOT"
+      },
+      "revokeModal": {
+        "title": "Mitätöi linkki",
+        "message": "Tämä reseptin {name} linkki lakkaa toimimasta, kunnes otat sen uudelleen käyttöön.",
+        "finalMessage": "Tämä reseptin {name} linkki lakkaa toimimasta, etkä voi ottaa sitä uudelleen käyttöön.",
+        "confirm": "Mitätöi"
+      },
+      "reactivateModal": {
+        "title": "Ota linkki uudelleen käyttöön",
+        "message": "Tämä reseptin {name} linkki aktivoituu uudelleen.",
+        "confirm": "Ota käyttöön"
+      },
+      "deleteModal": {
+        "title": "Poista linkki",
+        "message": "Poistetaanko tämä reseptin {name} jakolinkki? Tätä ei voi kumota.",
+        "confirm": "Poista linkki"
+      },
+      "endedGroup": "Vanhentuneet ja perutut"
+    },
+    "details": {
+      "status": "Tila",
+      "created": "Luotu",
+      "shared": "Jaettu",
+      "lastOpened": "Avattu viimeksi"
+    }
+  },
+  "household": {
+    "info": {
+      "yourRole": "Roolisi",
+      "admin": "Ylläpitäjä",
+      "member": "Jäsen",
+      "justYou": "Kotitaloutesi (vain sinä)",
+      "members": "Jäsenet",
+      "leaveButton": "Poistu kotitaloudesta",
+      "leaveModal": {
+        "title": "Poistu kotitaloudesta",
+        "confirmMessage": "Haluatko varmasti poistua kotitaloudesta {name}?",
+        "goesAndStays": "Reseptisi ja keittokirjasi lähtevät mukaasi tunnisteineen ja aineksineen. Ostokset, ruokakomero, ateriasuunnitelma ja kaupat jäävät kotitaloudelle.",
+        "adminWarning": "Olet ylläpitäjä. Sinun on siirrettävä ylläpito-oikeudet ennen poistumista.",
+        "confirmButton": "Poistu kotitaloudesta"
+      },
+      "nameLabel": "Nimi",
+      "renameTitle": "Nimeä talous uudelleen"
+    },
+    "members": {
+      "title": "Jäsenet",
+      "tableHeaders": {
+        "name": "NIMI",
+        "role": "ROOLI",
+        "actions": "TOIMINNOT"
+      },
+      "you": "Sinä",
+      "kickButton": "Poista",
+      "makeAdminButton": "Tee ylläpitäjäksi",
+      "kickModal": {
+        "title": "Poista käyttäjä",
+        "confirmMessage": "Haluatko varmasti poistaa käyttäjän {name} kotitaloudesta?",
+        "warning": "Hänen reseptinsä ja keittokirjansa lähtevät mukana tunnisteineen ja aineksineen. Ostokset, ruokakomero, ateriasuunnitelma ja kaupat jäävät kotitaloudelle.",
+        "confirmButton": "Poista käyttäjä"
+      },
+      "transferModal": {
+        "title": "Siirrä ylläpito-oikeudet",
+        "confirmMessage": "Haluatko varmasti siirtää ylläpito-oikeudet käyttäjälle {name}?",
+        "warning": "Sinusta tulee tavallinen jäsen, etkä voi enää poistaa käyttäjiä tai hallinnoida liittymiskoodeja.",
+        "confirmButton": "Siirrä ylläpito"
+      },
+      "unknown": "Tuntematon"
+    },
+    "joinCode": {
+      "title": "Liittymiskoodi",
+      "shareDescription": "Jaa tämä koodi muille kutsuaksesi heidät kotitalouteesi.",
+      "expiresIn": "Vanhenee:",
+      "regenerateButton": "Luo uudelleen",
+      "expired": "Vanhentunut",
+      "countdown": "{minutes} min {seconds} s",
+      "noCodeDescription": "Ei aktiivista liittymiskoodia. Luo koodi kutsuaksesi uusia jäseniä.",
+      "generateButton": "Luo liittymiskoodi",
+      "copySuccess": "Liittymiskoodi kopioitu",
+      "copyFailed": "Liittymiskoodin kopiointi epäonnistui",
+      "copyButton": "Kopioi liittymiskoodi"
+    },
+    "join": {
+      "title": "Liity kotitalouteen",
+      "description": "Anna liittymiskoodi liittyäksesi olemassa olevaan kotitalouteen. Kotitaloutesi yhdistetään siihen: reseptisi, ostokset, ruokakomero, ateriasuunnitelma ja kaupat tulevat mukaan.",
+      "codeLabel": "Liittymiskoodi",
+      "codePlaceholder": "6-numeroinen koodi",
+      "submitButton": "Liity kotitalouteen"
+    },
+    "shares": {
+      "given": {
+        "title": "Jaettu",
+        "description": "Kotitaloudet, jotka näkevät reseptisi tai ateriasuunnitelmasi.",
+        "empty": "Ei jaettu yhdellekään kotitaloudelle"
+      },
+      "received": {
+        "title": "Jaettu meille",
+        "description": "Kotitaloudet, joiden reseptit tai ateriasuunnitelman näet."
+      },
+      "share": "Jaa",
+      "shareWithHousehold": "Jaa kotitaloudelle",
+      "inviteLink": "Kutsulinkki",
+      "since": "{date, date, medium} alkaen",
+      "recipesAndCookbooks": "Reseptit ja keittokirjat",
+      "everyoneSeesRecipes": "Kaikki tällä palvelimella näkevät ne jo",
+      "shareLabel": "Jaa",
+      "sharedLabel": "Jaettu",
+      "sharesLabel": "Jakaa",
+      "theyShare": "He jakavat",
+      "for": "Kesto",
+      "ends": "Päättyy",
+      "never": "Ei koskaan",
+      "extendFor": "Jatka ajalla",
+      "linkWorks": "Linkki toimii",
+      "onceFor24Hours": "Kerran, 24 tunnin ajan",
+      "newShare": "Uusi jako",
+      "createInvite": "Luo kutsu",
+      "newInviteLink": "Uusi kutsulinkki",
+      "save": "Tallenna",
+      "extend": "Jatka",
+      "change": "Muuta",
+      "endShare": "Lopeta jako",
+      "endModal": {
+        "givenTitle": "Lopetetaanko jakaminen kotitaloudelle {name}?",
+        "givenMessage": "He menettävät pääsyn heti. Heidän tallentamansa kopiot jäävät heille.",
+        "receivedTitle": "Lopetetaanko kotitalouden {name} jako?",
+        "receivedMessage": "Menetät pääsyn heti. Tallentamasi kopiot jäävät sinulle.",
+        "inviteTitle": "Lopetetaanko tämä kutsu?",
+        "inviteMessage": "Sen linkki lakkaa toimimasta.",
+        "confirm": "Lopeta jako"
+      },
+      "invite": {
+        "title": "Kotitalouksien jako",
+        "wantsToShare": "haluaa jakaa kotitaloudelle {name}",
+        "forUntil": "{duration}, {date} asti",
+        "onlyAdmin": "Vain {name}, kotitalouden ylläpitäjä, voi hyväksyä.",
+        "onlyAdminUnnamed": "Vain kotitalouden ylläpitäjä voi hyväksyä.",
+        "accept": "Hyväksy",
+        "decline": "Hylkää"
+      }
+    }
+  },
+  "caldav": {
+    "setup": {
+      "title": "Määritä CalDAV-synkronointi",
+      "description": "Yhdistä CalDAV-yhteensopiva kalenterisi synkronoidaksesi ateriasuunnitelmasi automaattisesti",
+      "gettingStarted": "CalDAV:n käytön aloittaminen",
+      "providerDescription": "Tarvitset CalDAV-yhteensopivan kalenteripalvelun. Suosittuja palveluntarjoajia ovat:",
+      "serverUrlLabel": "Palvelimen osoite",
+      "serverUrlDescription": "CalDAV-palvelimesi perusosoite (esim. https://dav.example.com)",
+      "serverUrlPlaceholder": "https://dav.example.com",
+      "usernameLabel": "Käyttäjätunnus",
+      "usernamePlaceholder": "käyttäjätunnus",
+      "passwordLabel": "Salasana",
+      "passwordPlaceholder": "Kirjoita salasana",
+      "calendarLabel": "Kalenteri",
+      "calendarPlaceholder": "Valitse kalenteri",
+      "calendarPlaceholderDisabled": "Testaa yhteys ensin",
+      "calendarDescription": "Valitse, minkä kalenterin kanssa ateriasuunnitelmat synkronoidaan",
+      "calendarDescriptionDisabled": "Testaa yhteys ladataksesi käytettävissä olevat kalenterit",
+      "timeFormat": "Muoto: HH:MM-HH:MM",
+      "timeFormatError": "Muodon on oltava HH:MM-HH:MM",
+      "breakfastTime": "Aamiaisen aika",
+      "lunchTime": "Lounaan aika",
+      "dinnerTime": "Päivällisen aika",
+      "snackTime": "Välipalan aika",
+      "untrustedCertificate": {
+        "title": "Ei-luotettu varmenne",
+        "description": "Mikään julkinen varmentaja ei takaa kohdetta {name}. Luota siihen vain, jos tämä on oma palvelimesi.",
+        "fingerprint": "SHA-256-sormenjälki",
+        "trust": "Luota"
+      }
+    },
+    "config": {
+      "title": "CalDAV-asetukset",
+      "editTitle": "Muokkaa CalDAV-asetuksia",
+      "serverUrl": "Palvelimen osoite",
+      "enabled": "Käytössä",
+      "disabled": "Pois käytöstä",
+      "editButton": "Muokkaa",
+      "deleteButton": "Poista",
+      "advancedSettings": "Lisäasetukset",
+      "timezone": "Aikavyöhyke: {timezone}",
+      "connectionStatus": {
+        "connected": "Yhdistetty",
+        "checking": "Tarkistetaan...",
+        "disconnected": "Ei yhteyttä"
+      }
+    },
+    "deleteModal": {
+      "title": "Poista CalDAV-asetukset",
+      "confirmMessage": "Haluatko varmasti poistaa CalDAV-asetuksesi?",
+      "deleteEventsLabel": "Poista synkronoidut tapahtumat",
+      "deleteEventsDescription": "Poista kaikki CalDAV-kalenteriisi luodut tapahtumat",
+      "confirmButton": "Poista"
+    },
+    "syncStatus": {
+      "title": "Synkronoinnin tila",
+      "syncNow": "Synkronoi nyt",
+      "clearFilter": "Tyhjennä suodatin",
+      "clickToFilter": "Suodata napsauttamalla merkkiä",
+      "showingItems": "Näytetään {start}-{end} / {total} kohdetta",
+      "tableHeaders": {
+        "item": "KOHDE",
+        "type": "TYYPPI",
+        "date": "PÄIVÄ",
+        "meal": "ATERIA",
+        "status": "TILA",
+        "lastSync": "VIIMEISIN SYNKRONOINTI",
+        "error": "VIRHE"
+      },
+      "statuses": {
+        "synced": "Synkronoitu",
+        "pending": "Odottaa",
+        "failed": "Epäonnistui",
+        "removed": "Poistettu"
+      },
+      "emptyFiltered": "Ei kohteita tässä tilassa",
+      "emptyDefault": "Synkronointimerkintöjä ei löytynyt",
+      "errorDetails": "Virheen tiedot",
+      "pagination": "Sivu {current} / {total}",
+      "paginationLabel": "Synkronoinnin tilan sivut"
+    }
+  },
+  "ingredients": {
+    "title": "Ainesosat",
+    "sheetTitle": "Ainesosa",
+    "loadFailed": "Ainesosaa ei voitu ladata",
+    "loadOffline": "Tämä ainesosa tarvitsee yhteyden",
+    "search": "Hae ainesosia",
+    "searchMatch": "Vastaavuus",
+    "searchIn": "Hae kohteesta",
+    "searchMatches": {
+      "contains": "Sisältää",
+      "exact": "Tarkka"
+    },
+    "searchFields": {
+      "name": "Nimi",
+      "translations": "Käännökset",
+      "parent": "Yläkäsite"
+    },
+    "flaggedOnly": "Vain merkityt",
+    "flagged": "Merkitty",
+    "flagReasons": {
+      "unknown": "Norish ei ollut varma, onko tämä oma ainesosansa.",
+      "unknown-food": "Mikään tunnettu ainesosa ei jaa sanaa tämän nimen kanssa, joten tekoälyltä ei kysytty.",
+      "ai-unsure": "Tekoälyltä kysyttiin, onko tämä tunnettu ainesosa, eikä se ollut varma.",
+      "food-gone": "Tekoäly yhdisti tämän ainesosaan, joka yhdistettiin ennen kuin nimi ehti mukaan.",
+      "upgrade": "Vastaavaa tunnettua ainesosaa ei löytynyt.",
+      "seed-ambiguous": "Luettelo tuntee useita ainesosia, joita tämä voisi olla.",
+      "ai-junk": "Tekoäly arveli, ettei tämä ole ainesosa, vaan esimerkiksi keittiöväline tai reseptirivin katkelma."
+    },
+    "emptyFlagged": "Mitään ei ole merkitty",
+    "rename": "Nimeä uudelleen",
+    "delete": "Poista",
+    "deleteTitle": "Poistetaanko {name}?",
+    "deleteConfirm": "Sen käännökset lähtevät mukana, samoin se mitä kotitaloutesi on opettanut Norishille siitä.",
+    "deleteTouches": {
+      "recipeLines": "{count, plural, one {# reseptin rivi säilyttää tekstinsä ilman ainesosaa} other {# reseptien riviä säilyttää tekstinsä ilman ainesosaa}}",
+      "groceries": "{count, plural, one {# ostos säilyttää tekstinsä ilman ainesosaa} other {# ostosta säilyttää tekstinsä ilman ainesosaa}}",
+      "pantry": "{count, plural, one {# ruokakomeron tuote poistetaan} other {# ruokakomeron tuotetta poistetaan}}"
+    },
+    "markDistinct": "Merkitse erilliseksi",
+    "summary": "{spellings, plural, one {# kirjoitusasu} other {# kirjoitusasua}}{kinds, plural, =0 {} one {, # laji} other {, # lajia}}{parent, select, none {} other {, yläkäsite: {parent}}}",
+    "addAlias": "Lisää kirjoitusasu",
+    "removeAlias": "Poista {alias}",
+    "mergeInto": "Yhdistä…",
+    "merge": "Yhdistä",
+    "mergedToast": "{name} on nyt ruoka-aineen {into} käännös. Kumoa avaamalla {into} ja siirtämällä {name} taas pois.",
+    "mergeTitle": "{name} katoaa ja siitä tulee valitsemasi ruoka-aineen käännös.",
+    "moveTo": "Siirrä",
+    "move": "Siirrä",
+    "moveAlias": "Siirrä {alias}",
+    "moveTitle": "Siirrä {alias} toiseen ruoka-aineeseen.",
+    "newIngredient": "Tee siitä perusruoka-aine",
+    "pickIngredient": "Hae ainesosaa",
+    "pickerHint": "Kirjoita hakeaksesi luettelosta",
+    "pickerSearching": "Haetaan…",
+    "pickerEmpty": "Ruoka-ainetta ei löytynyt",
+    "setParent": "Valitse yläkäsite…",
+    "parentTitle": "Valitse ainesosa, jonka lajike {name} on.",
+    "clearParent": "Poista yläkäsite",
+    "nameSection": "Nimi",
+    "parentSection": "Yläkäsite",
+    "spellingsSection": "Kirjoitusasut",
+    "shownAs": "Näytetään sinulle nimellä {name}",
+    "changeParent": "Vaihda yläkäsite…",
+    "spellingsCount": "{count, plural, one {# kirjoitusasu} other {# kirjoitusasua}}",
+    "dataSources": {
+      "title": "Tietolähteet",
+      "notice": "Ainesosaluettelo perustuu <off>Open Food Factsin</off> ainesosataksonomiaan, joka on saatavilla <odbl>Open Database License (ODbL)</odbl> -lisenssillä. Norishin siitä rakentama luettelo tarjotaan samalla lisenssillä.",
+      "nutritionNotice": "Ravintoarvot 100 g:ssa tulevat lähteistä <ciqual>CIQUAL 2025</ciqual> ja CALNUT (ANSES), <usda>USDA FoodData Central</usda> ja <cofid>CoFID</cofid>, yhdistettyinä koodeilla, jotka Open Food Facts antaa kullekin ainekselle. Kotitalouden korjaukset ovat sen omia arvoja, eivät tietoaineistojen.",
+      "download": "Lataa ainesosaluettelo (JSON)",
+      "downloadOffline": "Voit ladata luettelon, kun olet verkossa.",
+      "downloadFailed": "Luetteloa ei voitu ladata."
+    },
+    "nutrition": {
+      "section": "Ravintoarvot",
+      "per100g": "100 g:ssa",
+      "calories": "Kalorit",
+      "fat": "Rasva",
+      "carbs": "Hiilihydraatit",
+      "protein": "Proteiini",
+      "kcal": "{value} kcal",
+      "grams": "{value} g",
+      "spoonGrams": {
+        "teaspoon": "{value} g teelusikallisessa",
+        "tablespoon": "{value} g ruokalusikallisessa",
+        "cup": "{value} g kupissa",
+        "hundredMl": "{value} g 100 ml:ssa"
+      },
+      "none": "Norishilla ei vielä ole ravintoarvoja tälle ainekselle. Korjaa se antaaksesi arvot.",
+      "noNumbers": "Ei vielä arvoja 100 g:ssa.",
+      "borrowed": "Aineksesta {name}: {source}",
+      "source": {
+        "code": "{food} · {dataset}",
+        "fix": "{food} · {dataset}, Norishin valitsema",
+        "name": "{food} · {dataset}, löydetty nimellä",
+        "householdFood": "{food} · {dataset}, kotitaloutesi valitsema",
+        "household": "Kotitaloutesi omat arvot",
+        "taxonomy": "Open Food Facts",
+        "ai": "Tekoälyn arvio"
+      },
+      "correct": "Korjaa",
+      "correctTitle": "Korjaa {name}",
+      "facts": {
+        "numbers": "100 g:ssa",
+        "pieceWeight": "Yksi kappale"
+      },
+      "useSources": "Ei korjausta",
+      "pickFood": "Elintarvike tietoaineistoista",
+      "typeLabel": "Pakkausmerkinnöistä",
+      "label": {
+        "calories": "Kalorit (kcal)",
+        "fat": "Rasva (g)",
+        "carbs": "Hiilihydraatit (g)",
+        "protein": "Proteiini (g)",
+        "pieceGrams": "Yksi kappale painaa (g)",
+        "spoonGrams": {
+          "teaspoon": "Teelusikallinen painaa (g)",
+          "tablespoon": "Ruokalusikallinen painaa (g)",
+          "cup": "Kuppi painaa (g)",
+          "hundredMl": "100 ml painaa (g)"
+        }
+      },
+      "overHundred": "Rasvaa, hiilihydraatteja ja proteiinia voi olla enintään 100 g 100 grammassa.",
+      "searchFood": "Hae tietoaineistoista (englanniksi), esimerkiksi milk semi-skimmed",
+      "foodHint": "Kirjoita muutama sana nimestä",
+      "searchingFoods": "Haetaan…",
+      "noFoods": "Millään tietoaineiston elintarvikkeella ei ole kaikkia noita sanoja.",
+      "remove": "Poista korjauksemme",
+      "saved": "Korjaus tallennettu",
+      "removed": "Takaisin tietoaineistojen arvoihin",
+      "errors": {
+        "title": "Korjausta ei tallennettu",
+        "unknown-food": "Sitä elintarviketta ei enää ole Norishissa.",
+        "empty": "Korjaa ainakin yksi kolmesta.",
+        "not-found": "Tätä ainesosaa ei enää ole.",
+        "unknown": "Jokin meni vikaan. Yritä uudelleen."
+      },
+      "onePieceLabel": "Yksi kappale",
+      "spoon": {
+        "teaspoon": "Teelusikallinen",
+        "tablespoon": "Ruokalusikallinen",
+        "cup": "Kuppi",
+        "hundredMl": "100 ml"
+      },
+      "spoonAsk": "Lisää paino",
+      "summary": "{value} kcal / 100 g",
+      "summaryNone": "Ei vielä ravintoarvoja",
+      "current": "Nyt {value} · {source}",
+      "currentNone": "Norishilla ei ole tähän vielä mitään"
+    },
+    "errors": {
+      "title": "Ainesosaa ei voitu muuttaa",
+      "forbidden": "Et voi muokata tätä ainesosaa",
+      "not-found": "Tätä ainesosaa ei enää ole",
+      "name-taken": "Toisella ainesosalla on jo tämä nimi",
+      "spelling-taken": "Tämä käännös kuuluu jo toiselle ainesosalle",
+      "last-alias": "Ainesosalla on aina vähintään yksi käännös",
+      "same-ingredient": "Ainesosaa ei voi yhdistää itseensä",
+      "cycle": "Ainesosa ei voi olla oma lajikkeensa",
+      "empty": "Anna nimi",
+      "unknown": "Jokin meni vikaan. Yritä uudelleen."
+    },
+    "uses": {
+      "show": "Näytä missä",
+      "title": "Missä {name} on käytössä",
+      "recipes": "Reseptit",
+      "groceries": "Ostokset",
+      "done": "tehty",
+      "repeats": "toistuu",
+      "pantry": "Ruokavarastossa",
+      "none": "Mikään ei enää käytä sitä"
+    },
+    "keepAlias": "Säilytä {alias}",
+    "junkTitle": "Merkitäänkö {alias} muuksi kuin ainesosaksi?",
+    "junkBody": "Millään muulla ainesosalla ei ole tätä käännöstä. Uudet reseptit ohittavat tekstin, joka on merkitty muuksi kuin ainesosaksi.",
+    "junkRemove": "Poista vain",
+    "junkMark": "Ei ainesosa",
+    "expandKinds": "Näytä lajit: {name}",
+    "collapseKinds": "Piilota lajit: {name}",
+    "layoutSection": "Näkymä",
+    "asTree": "Hierarkkinen näkymä",
+    "showOnly": "Näytä vain",
+    "standaloneOnly": "Ilman yläkäsitettä tai lajeja",
+    "changedByAI": {
+      "title": "Tekoälyn muutokset",
+      "open": "{count, plural, =0 {Tekoälyn muutokset} other {Tekoälyn muutokset · # tarkistettavaa}}",
+      "openCompact": "{count, plural, =0 {Tekoälyn muutokset} other {# tarkistettavaa}}",
+      "unsure": "Ei varma",
+      "sure": "Muutettu",
+      "empty": "Tekoäly ei ole muuttanut mitään viimeisen kuukauden aikana.",
+      "keep": "Pidä",
+      "undo": "Peru",
+      "keepAll": "Pidä kaikki",
+      "undoAll": "Peru kaikki",
+      "clear": "Tyhjennä",
+      "merge": "{from} yhdistetty tähän",
+      "parent": "Sijoitettu kohtaan {of}",
+      "parentDropped": "Ei enää kohdassa {of}",
+      "plainName": "Nimetty uudelleen, oli {from}",
+      "notAFood": "Poistettu, koska se ei ole ainesosa. Reseptirivit ja ostokset säilyttävät tekstinsä.",
+      "spellingRemoved": "Käännös {from} poistettu",
+      "spellingMoved": "Käännös {from} siirretty kohteeseen {of}",
+      "toCheck": "{count, plural, other {# tarkistettavaa}}"
+    },
+    "icon": {
+      "change": "Vaihda kuvake",
+      "upload": "Lataa kuva",
+      "remove": "Poista kuvake",
+      "failed": "Kuvasta ei voitu tehdä kuvaketta.",
+      "generate": "Luo tekoälyllä",
+      "generateFailed": "Kuvaketta ei voitu luoda."
+    },
+    "keepDistinct": "Pidä erillisenä",
+    "offline": "Voit muuttaa tätä ainesosaa, kun olet verkossa."
+  },
+  "admin": {
+    "shareLinks": {
+      "title": "Jakolinkkien valvonta",
+      "description": "Tarkastele palvelimen julkisia linkkejä ja valvo niiden elinkaarta.",
+      "empty": "Jakolinkkejä ei löytynyt.",
+      "inactive": "Ei käytössä",
+      "table": {
+        "name": "NIMI",
+        "kind": "TYYPPI",
+        "owner": "OMISTAJA",
+        "status": "TILA",
+        "created": "LUOTU",
+        "expires": "VANHENEE",
+        "actions": "TOIMINNOT"
+      },
+      "revokeModal": {
+        "title": "Mitätöi linkki",
+        "message": "Tämä reseptin {name} linkki lakkaa toimimasta, kunnes se otetaan uudelleen käyttöön.",
+        "finalMessage": "Tämä reseptin {name} linkki lakkaa toimimasta, eikä sitä voi ottaa uudelleen käyttöön.",
+        "confirm": "Mitätöi"
+      },
+      "reactivateModal": {
+        "title": "Ota linkki uudelleen käyttöön",
+        "message": "Tämä reseptin {name} linkki aktivoituu uudelleen.",
+        "confirm": "Ota käyttöön"
+      },
+      "deleteModal": {
+        "title": "Poista linkki",
+        "message": "Poistetaanko tämä reseptin {name} jakolinkki? Tätä ei voi kumota.",
+        "confirm": "Poista linkki"
+      }
+    },
+    "general": {
+      "title": "Yleiset",
+      "allowRegistration": "Salli uusien käyttäjien rekisteröityminen",
+      "registrationDescription": "Kun tämä on pois käytöstä, vain olemassa olevat käyttäjät voivat kirjautua sisään",
+      "locales": "Käytössä olevat kielet",
+      "localesDescription": "Valitse, mistä kielistä käyttäjät voivat valita",
+      "defaultLocale": "Oletuskieli",
+      "defaultLocaleDescription": "Uusien käyttäjien kieli ja varakieli",
+      "atLeastOneLocale": "Vähintään yhden kielen on oltava käytössä"
+    },
+    "users": {
+      "title": "Käyttäjät",
+      "description": "Hallinnoi kaikkia, joilla on tili tällä palvelimella.",
+      "table": {
+        "user": "Käyttäjä",
+        "role": "Rooli",
+        "household": "Kotitalous",
+        "joined": "Liittynyt",
+        "actions": "Toiminnot"
+      },
+      "roles": {
+        "owner": "Omistaja",
+        "admin": "Ylläpitäjä"
+      },
+      "loading": "Ladataan käyttäjiä…",
+      "empty": "Ei vielä käyttäjiä.",
+      "loadFailed": "Käyttäjälistaa ei voitu ladata.",
+      "actions": {
+        "makeAdmin": "Tee ylläpitäjäksi",
+        "revokeAdmin": "Poista ylläpito-oikeudet",
+        "delete": "Poista käyttäjä"
+      },
+      "deleteTitle": "Poistetaanko {name}?",
+      "deleteConfirm": "Tämä poistaa käyttäjän tilin pysyvästi ja irrottaa hänet kotitaloudestaan. Tätä ei voi kumota.",
+      "countSummary": "{count, plural, one {# käyttäjä} other {# käyttäjää}} yhteensä"
+    },
+    "registration": {
+      "title": "Rekisteröityminen",
+      "allowRegistration": "Salli uusien käyttäjien rekisteröityminen",
+      "description": "Kun tämä on pois käytöstä, vain olemassa olevat käyttäjät voivat kirjautua sisään"
+    },
+    "permissions": {
+      "title": "Oikeudet",
+      "description": "Kuka kotitalouden ulkopuolelta saa nähdä ja muuttaa sen reseptejä ja keittokirjoja. Palvelimen ylläpitäjiä koskevat samat säännöt.",
+      "recipes": "Reseptit",
+      "viewRecipes": "Reseptien katselu",
+      "viewDescription": "Kuka näkee reseptit etusivulla",
+      "editRecipes": "Reseptien muokkaus",
+      "editDescription": "Kuka voi muuttaa reseptin tietoja",
+      "deleteRecipes": "Reseptien poisto",
+      "deleteDescription": "Kuka voi poistaa reseptejä",
+      "levels": {
+        "everyone": "Kaikki",
+        "everyoneDescription": "Kaikki kirjautuneet käyttäjät",
+        "household": "Kotitalous",
+        "householdDescription": "Reseptin omistaja ja hänen kotitaloutensa jäsenet"
+      },
+      "note": "Ostokset ja kalenterimerkinnät noudattavat aina kotitalouden sääntöjä: kotitalouden jäsenet voivat muokata tai poistaa toistensa merkintöjä."
+    },
+    "system": {
+      "title": "Järjestelmäasetukset",
+      "cleanup": {
+        "label": "Siivouskuukaudet",
+        "description": "Poista suunnitellut ateriat, jotka ovat tätä useamman kuukauden vanhoja"
+      },
+      "server": {
+        "restartLabel": "Käynnistä palvelin uudelleen",
+        "restartDescription": "Ota käyttöön asetusmuutokset, jotka vaativat uudelleenkäynnistyksen",
+        "restartButton": "Käynnistä palvelin uudelleen"
+      },
+      "masterKey": {
+        "label": "Vaihda pääavain",
+        "description": "Salaa kaikki uudella avaimella ja poista vanha käytöstä",
+        "button": "Vaihda pääavain",
+        "pinned": "<code>MASTER_KEY</code> on asetettu, joten vaihda se siellä: siirrä nykyinen avain muuttujaan <code>MASTER_KEY_PREVIOUS</code>, aseta uusi <code>MASTER_KEY</code> ja käynnistä uudelleen."
+      }
+    },
+    "restart": {
+      "title": "Käynnistä palvelin uudelleen",
+      "confirmMessage": "Haluatko varmasti käynnistää palvelimen uudelleen?",
+      "importantTitle": "Tärkeää:",
+      "warning1": "Kaikki aktiiviset yhteydet katkaistaan",
+      "warning2": "Palvelin ei ole käytettävissä muutamaan sekuntiin",
+      "warning3": "Varmista, että asennuksessasi on määritetty <code>restart: always</code>, muuten palvelin ei käynnisty automaattisesti takaisin",
+      "confirmButton": "Käynnistä uudelleen"
+    },
+    "rotateMasterKey": {
+      "title": "Vaihda pääavain",
+      "confirmMessage": "Palvelin kirjoittaa uuden pääavaimen ja käynnistyy uudelleen. Käynnistyessään se salaa kaiken uudella avaimella.",
+      "sessions": "Kaikki istunnot päättyvät, myös omasi, joten kaikkien on kirjauduttava uudelleen",
+      "shareLinks": "Ennen versiota 0.28 luodut jakolinkit lakkaavat toimimasta, ja ne voi vain poistaa",
+      "confirmButton": "Vaihda"
+    },
+    "authProviders": {
+      "title": "Kirjautumistavat",
+      "requiresRestart": "Vaatii uudelleenkäynnistyksen",
+      "description": "Määritä, miten käyttäjät kirjautuvat.",
+      "passwordAuth": {
+        "title": "Sähköposti ja salasana",
+        "description": "Salli käyttäjien kirjautua sähköpostilla ja salasanalla"
+      },
+      "oauthDescription": "Määritä OAuth-palveluntarjoajat kertakirjautumista varten.",
+      "oidc": {
+        "title": "OIDC-palveluntarjoaja",
+        "subtitle": "Yleinen OpenID Connect",
+        "fields": {
+          "name": "Palveluntarjoajan nimi",
+          "namePlaceholder": "esim. Authentik, Keycloak",
+          "issuer": "Myöntäjän osoite",
+          "issuerPlaceholder": "https://your-idp.com",
+          "clientId": "Asiakastunnus",
+          "clientSecret": "Asiakassalaisuus",
+          "wellknown": "Well-known-osoite (valinnainen)",
+          "wellknownPlaceholder": "Johdetaan myöntäjästä automaattisesti, jos ei asetettu"
+        },
+        "claimMapping": {
+          "title": "Claim-kartoitus",
+          "description": "Määritä ylläpito-oikeudet ja kotitaloudet palveluntarjoajasi ryhmä-claimien perusteella.",
+          "securityWarning": "Varoitus: Claim-kartoituksen käyttöönotto antaa identiteetintarjoajallesi vallan hallita ylläpito-oikeuksia ja kotitalouksien jäsenyyksiä. Ota tämä käyttöön vain, jos luotat OIDC-palveluntarjoajaasi täysin ja olet määrittänyt ryhmäclaimit oikein.",
+          "scopes": "Lisäscopet",
+          "scopesPlaceholder": "groups, roles",
+          "scopesDescription": "Pilkulla eroteltu lista pyydettävistä OAuth-lisäscopeista (esim. groups Keycloakille)",
+          "groupsClaim": "Ryhmäclaim",
+          "groupsClaimDescription": "Käyttäjän ryhmät tai roolit sisältävän claimin nimi",
+          "adminGroup": "Ylläpitäjäryhmä",
+          "adminGroupDescription": "Ryhmän nimi, joka antaa palvelimen ylläpitäjän roolin (kirjainkoolla ei ole väliä)",
+          "householdPrefix": "Kotitalouden etuliite",
+          "householdPrefixDescription": "Kotitalousryhmien nimien etuliite (esim. norish_household_family => kotitalous 'family')"
+        }
+      },
+      "github": {
+        "title": "GitHub",
+        "subtitle": "GitHub OAuth",
+        "fields": {
+          "clientId": "Asiakastunnus",
+          "clientSecret": "Asiakassalaisuus"
+        }
+      },
+      "google": {
+        "title": "Google",
+        "subtitle": "Google OAuth",
+        "fields": {
+          "clientId": "Asiakastunnus",
+          "clientIdPlaceholder": "*.apps.googleusercontent.com",
+          "clientSecret": "Asiakassalaisuus"
+        }
+      },
+      "form": {
+        "testSuccess": "Yhteys onnistui",
+        "removeTitle": "Poista {provider}",
+        "removeConfirm": "Haluatko varmasti poistaa tämän palveluntarjoajan?"
+      },
+      "envBadge": {
+        "db": "Hallitaan tietokannasta",
+        "env": "Hallitaan ympäristömuuttujista"
+      }
+    },
+    "contentDetection": {
+      "title": "Sisällön tunnistus",
+      "description": "Määritä, miten reseptit tunnistetaan ja jäsennetään verkkosivuilta.",
+      "contentIndicators": {
+        "title": "Sisältötunnisteet",
+        "subtitle": "Avainsanat, jotka tunnistavat reseptisivut",
+        "description": "Skeematunnisteet havaitsevat rakenteisen reseptidatan (JSON-LD, mikrodata). Sisältötunnisteet ovat avainsanoja, jotka viittaavat siihen, että sivu sisältää reseptin.",
+        "timersEnabled": {
+          "title": "Ota reseptiajastimet käyttöön",
+          "description": "Tunnista ja näytä interaktiiviset ajastimet resepteissä"
+        }
+      },
+      "units": {
+        "title": "Mittayksiköt",
+        "subtitle": "Mittayksiköiden määritykset jäsennystä varten",
+        "description": "Määritä mittayksiköt lyhenteineen, monikkomuotoineen ja vaihtoehtoisine kirjoitusasuineen. Käytetään ainesosien määriä jäsennettäessä."
+      },
+      "ingredientWords": {
+        "title": "Ainesosasanat",
+        "subtitle": "Sanat, joiden mukaan ainesosien nimet luetaan, kielittäin",
+        "description": "Sanat, jotka Norish ohittaa yhdistäessään ainesosien nimiä, kuten ”hienonnettu”, ”iso” tai ”t” sanassa ”sipulit”."
+      },
+      "recurrence": {
+        "title": "Toistokaavat",
+        "subtitle": "Luonnollisen kielen kaavat toistuville kohteille",
+        "description": "Kielikohtaiset sanat, jotka tekevät ostoksesta toistuvan, kuten ”joka viikko” tai ”joka toinen päivä”."
+      },
+      "timerKeywords": {
+        "title": "Ajastimien avainsanat",
+        "subtitle": "Aikayksiköiden avainsanat ajastimien tunnistukseen",
+        "description": "Määritä avainsanat, joilla ajastimet tunnistetaan reseptin ohjeista. Tukee useita kieliä.",
+        "enableToggle": "Ota ajastimien tunnistus käyttöön",
+        "keywordRequired": "Vähintään yksi avainsana tarvitaan tunteihin, minuutteihin tai sekunteihin",
+        "hoursLabel": "Tuntien avainsanat",
+        "hoursPlaceholder": "tunti, tuntia, t, h",
+        "hoursHelp": "Tuntien avainsanat (esim. hour, stunde, heure, tunti)",
+        "minutesLabel": "Minuuttien avainsanat",
+        "minutesPlaceholder": "minuutti, minuuttia, min, m",
+        "minutesHelp": "Minuuttien avainsanat (esim. minute, minuten, minuutti)",
+        "secondsLabel": "Sekuntien avainsanat",
+        "secondsPlaceholder": "sekunti, sekuntia, sek, s",
+        "secondsHelp": "Sekuntien avainsanat (esim. second, sekunde, sekunti)",
+        "unsavedChanges": "Tallentamattomia muutoksia"
+      }
+    },
+    "aiProcessing": {
+      "title": "Tekoäly ja käsittely",
+      "description": "Määritä tekoälytoiminnot reseptien poimintaan ja videoiden käsittelyyn.",
+      "aiConfig": {
+        "title": "Tekoälyasetukset",
+        "subtitle": "Reseptien jäsennys ja poiminta"
+      },
+      "video": {
+        "title": "Videoiden käsittely",
+        "subtitle": "Sosiaalisen median videoiden poiminta ja litterointi"
+      },
+      "imageGeneration": {
+        "title": "Kuvien luonti",
+        "subtitle": "Piirrä kuva ruoasta resepteille, joilla sitä ei ole"
+      },
+      "decisionModel": {
+        "title": "Päätösmalli",
+        "subtitle": "Nopeat ja edulliset vastaukset suljettuihin kysymyksiin"
+      },
+      "prompts": {
+        "title": "Kehotteet",
+        "subtitle": "Mukauta tekoälyn ohjeita reseptien käsittelyyn"
+      },
+      "bulkEnrichment": {
+        "title": "Joukkorikastus",
+        "subtitle": "Aja käytössä olevat rikastukset kaikille resepteille",
+        "description": "Aseta kaikki käytössä olevat rikastukset jonoon",
+        "button": "Rikasta",
+        "confirmTitle": "Ajetaanko rikastus kaikille resepteille?",
+        "confirmMessage": "Tämä asettaa jonoon tekoälytyötä jokaiselle tämän palvelimen reseptille. Jokainen rikastustyyppi, jonka automaattinen kytkin on päällä, ajetaan siellä missä tietoja puuttuu.",
+        "replaceExisting": "Korvaa olemassa olevat tiedot",
+        "replaceExistingDescription": "Tee kategoriat, ravintosisältö, alkuperä ja työvaiheiden ainesosat uudelleen myös silloin, kun resepti jo sisältää ne. Tunnisteita ja allergiamerkintöjä ainoastaan lisätään.",
+        "replaceWarning": "Tätä ei voi kumota. Myös itse syöttämäsi tiedot korvataan, mukaan lukien käsin linkittämäsi työvaiheiden ainesosat: mikään ei kirjaa, mitkä arvot ovat tekoälyn tuottamia.",
+        "costWarning": "Tämä voi olla raskas toiminto: jos reseptejä on paljon, se voi kestää kauan ja kuluttaa maksullisella tekoälypalvelulla huomattavasti krediittejä.",
+        "confirmButton": "Aja",
+        "confirmButtonReplace": "Korvaa",
+        "started": "Käynnistetty taustalla. Työvalvonta näyttää edistymisen.",
+        "aiDisabled": "Tekoäly on pois käytöstä tällä palvelimella. Ota tekoäly ensin käyttöön.",
+        "error": "Joukkorikastuksen käynnistys epäonnistui",
+        "imageCount": "{count, plural, =0 {Ajo ei luo yhtään kuvaa.} one {Ajo luo # kuvan.} other {Ajo luo # kuvaa.}}"
+      },
+      "ingredientCatalogue": {
+        "title": "Ainesosaluettelo",
+        "subtitle": "Mitä tekoäly tekee uusille ainesosille",
+        "automatic": "Automaattisesti uusille ainesosille",
+        "automaticDescription": "Mitä tekoäly tekee, kun luetteloon lisätään ainesosa.",
+        "automaticPlaceholder": "Mitään ei ajeta automaattisesti",
+        "kinds": {
+          "cleanUp": "Siivoa uudet ainesosat",
+          "cleanUpDescription": "Yhdistä kirjoitusasut, aseta yläkäsite ja pelkkä nimi, poista se, mikä ei ole ruokaa",
+          "nutrition": "Täydennä puuttuvat ravintoarvot",
+          "nutritionDescription": "Arvioi makrot 100 g:aa kohti, jos ainesosalla ei ole niitä",
+          "conversions": "Täydennä puuttuvat muunnokset",
+          "conversionsDescription": "Arvioi tiheys ja kappalepaino, jos ainesosalla ei ole niitä",
+          "icon": "Piirrä puuttuvat kuvakkeet",
+          "iconDescription": "Vain ainesosalle, jolla ei ole kuvaketta, ei edes yläkäsitteensä"
+        },
+        "cleanUpCatalogue": {
+          "title": "Siivoa luettelo",
+          "description": "Kysy tekoälyltä luettelossa jo olevista aineksista.",
+          "running": "Siivous on käynnissä. Seuraa sitä työjonossa.",
+          "button": "Siivoa luettelo",
+          "intro": "Tekoäly yhdistää kirjoitusasuja, asettaa yläkäsitteet ja selkeät nimet ja poistaa sen, mikä ei ole ruokaa. Jokainen muutos näkyy kohdassa Tekoälyn muutokset, ja sen voi kumota.",
+          "scopeLabel": "Mitkä ainekset",
+          "scopes": {
+            "recipe-foods": "Reseptien ainekset",
+            "recipe-foods-description": "Reseptien tuomat ainekset, joista kukaan ei ole päättänyt",
+            "whole-catalogue": "Koko luettelo",
+            "whole-catalogue-description": "Kaikki ainekset, myös sisäänrakennetut, välittämättä siitä, mitä ihmiset päättivät tai kumosivat. Sisäänrakennettuja ei koskaan poisteta."
+          },
+          "count": "{count, plural, one {Tekoäly kysyy # aineksesta.} other {Tekoäly kysyy # aineksesta.}}",
+          "start": "Siivoa",
+          "started": "{count, plural, one {Siivotaan # ainesta} other {Siivotaan # ainesta}}",
+          "error": "Siivousta ei voitu aloittaa"
+        },
+        "fillGaps": {
+          "title": "Täydennä puutteet",
+          "description": "Anna tekoälyn täydentää, mitä aineksilta puuttuu.",
+          "running": "Täydennys on käynnissä. Seuraa sitä työjonossa.",
+          "button": "Täydennä puutteet",
+          "intro": "Tekoäly täydentää jokaiselle luettelon ainekselle vain sen, mitä sillä ei ole omasta takaa. Mitään, mitä aineksella jo on, ei koskaan korvata.",
+          "kindsLabel": "Mitä täydennetään",
+          "kinds": {
+            "nutrition": "Ravintoarvot",
+            "conversions": "Muunnokset",
+            "icons": "Kuvakkeet"
+          },
+          "count": "{count, plural, =0 {Ei täydennettävää} one {# aines} other {# ainesta}}",
+          "start": "Täydennä puutteet",
+          "started": "Puutteita täydennetään. Seuraa sitä työjonossa.",
+          "error": "Täydennystä ei voitu aloittaa"
+        }
+      }
+    },
+    "aiConfig": {
+      "enableAI": "Ota tekoälytoiminnot käyttöön",
+      "enableAIDescription": "Käytä tekoälyä reseptien poimintaan jäsentämättömästä sisällöstä",
+      "configureWarning": "Määritä tekoälypalvelun asetukset alla ottaaksesi tekoälytoiminnot käyttöön.",
+      "provider": "Tekoälypalvelu",
+      "providers": {
+        "openai": "OpenAI",
+        "azure": "Azure OpenAI",
+        "anthropic": "Anthropic",
+        "google": "Google AI",
+        "mistral": "Mistral AI",
+        "deepseek": "DeepSeek",
+        "perplexity": "Perplexity",
+        "groq": "Groq",
+        "ollama": "Ollama (paikallinen)",
+        "lmStudio": "LM Studio (paikallinen)",
+        "genericOpenai": "Yleinen OpenAI-yhteensopiva"
+      },
+      "endpointUrl": "Päätepisteen osoite",
+      "azureEndpoint": "Azure-resurssin osoite (valinnainen)",
+      "azureEndpointDescription": "Mukautettu Azure OpenAI -päätepiste. Jätä tyhjäksi käyttääksesi oletusta.",
+      "model": "Malli",
+      "visionModel": "Konenäkömalli (valinnainen)",
+      "visionModelDescription": "Valinnainen: Käytä eri mallia kuva- ja konenäkötehtäviin. Jätä tyhjäksi käyttääksesi yllä olevaa mallia.",
+      "apiKey": "API-avain",
+      "apiKeyPlaceholder": "Kirjoita API-avain",
+      "temperature": "Lämpötila: {value}",
+      "temperatureLabel": "Lämpötila",
+      "temperatureHint": "Pienempi = keskittyneempi, suurempi = luovempi",
+      "maxTokens": "Tokenien enimmäismäärä",
+      "requestTimeout": "Pyynnön aikakatkaisu (ms)",
+      "alwaysUseAI": "Käytä aina tekoälytuontia",
+      "alwaysUseAIDescription": "Ohita rakenteiset jäsentimet ja poimi reseptit vain tekoälyllä",
+      "connectionSuccess": "Yhteys onnistui",
+      "vision": "konenäkö",
+      "automaticEnrichment": "Reseptien automaattinen rikastus",
+      "automaticEnrichmentDescription": "Mitkä tekoälyrikastukset ajetaan uusille resepteille. Jäsenet voivat silti ajaa kunkin käsin.",
+      "automaticEnrichmentPlaceholder": "Mitään ei ajeta automaattisesti",
+      "automaticEnrichmentKinds": {
+        "autoTagging": "Tunnisteiden luonti",
+        "autoTaggingDescription": "Lisää tekoälyn ehdottamat tunnisteet uusiin resepteihin poistamatta olemassa olevia tunnisteita",
+        "allergyDetection": "Allergeenien tunnistus",
+        "allergyDetectionDescription": "Lisää allergiaan liittyvät tunnisteet automaattisesti reseptejä tuotaessa",
+        "autoCategorization": "Automaattinen luokittelu",
+        "autoCategorizationDescription": "Aseta ateriakategoriat uusiin resepteihin, joilla niitä ei ole",
+        "nutritionEstimation": "Ravintosisällön arviointi",
+        "nutritionEstimationDescription": "Arvioi kalorit, rasva, hiilihydraatit ja proteiini uusille resepteille, joissa niitä ei ole annettu",
+        "recipeProvenance": "Reseptin alkuperä",
+        "recipeProvenanceDescription": "Selvitä maa, alue, ruokakulttuurit ja lyhyt huomautus uusille resepteille täydentäen vain sen, mikä vielä puuttuu",
+        "ingredientLinking": "Ainesosien linkitys",
+        "ingredientLinkingDescription": "Linkitä jokainen työvaihe käyttämiinsä ainesosariveihin niissä vaiheissa, joissa linkkejä ei ole",
+        "imageGeneration": "Kuvien luonti",
+        "imageGenerationDescription": "Piirrä kuva ruoasta uusille resepteille, joilla ei ole lainkaan kuvaa"
+      },
+      "tagStrategy": "Sallitut tunnisteet",
+      "tagStrategyDescription": "Mitä tunnisteita tunnisteiden luonti saa käyttää, ajetaanpa se automaattisesti tai käsin",
+      "tagStrategies": {
+        "predefined": "Vain ennalta määritellyt tunnisteet",
+        "predefinedDb": "Ennalta määritellyt ja olemassa olevat tunnisteet",
+        "freeform": "Tekoäly saa luoda uusia tunnisteita"
+      },
+      "cuisineStrategy": "Sallitut ruokakulttuurit",
+      "cuisineStrategyDescription": "Saako alkuperän päättely lisätä ruokakulttuureita sanastoosi vai ainoastaan valita siitä",
+      "cuisineStrategies": {
+        "existing": "Vain olemassa olevat ruokakulttuurit",
+        "extend": "Tekoäly saa lisätä uusia ruokakulttuureita"
+      }
+    },
+    "modelListing": {
+      "empty": "Malleja ei palautunut. Tarkista API-avain tai päätepiste, tai kirjoita mallin nimi.",
+      "refused": "{provider} hylkäsi pyynnön ({status}). Tarkista API-avain.",
+      "unreachable": "Palvelua {provider} ei tavoitettu. Tarkista päätepiste."
+    },
+    "videoConfig": {
+      "enableVideo": "Ota videoiden jäsennys käyttöön",
+      "enableVideoDescription": "Poimi reseptejä TikTokista, Instagramista, YouTube Shortsista, Facebookista, Pinterestistä ja muualta",
+      "configureWarning": "Määritä litterointipalvelu alla ottaaksesi videoiden käsittelyn käyttöön.",
+      "aiDisabledWarning": "Ota tekoälyasetukset käyttöön ennen videoiden käsittelyn kytkemistä päälle.",
+      "maxLength": "Videon enimmäispituus (sekuntia)",
+      "maxLengthDescription": "Pidemmät videot vievät enemmän aikaa ja resursseja",
+      "maxFileSize": "Videotiedoston enimmäiskoko",
+      "maxFileSizeUnit": "MB",
+      "maxFileSizeDescription": "Ladattavien videotiedostojen enimmäiskoko",
+      "ytDlpVersion": "yt-dlp-versio",
+      "ytDlpVersionDescription": "Tämän palvelimen käyttämä yt-dlp-versio. Ei muutettavissa täällä.",
+      "ytDlpVersionMissing": "yt-dlp-ohjelmaa ei löytynyt",
+      "ytDlpVersionUnknown": "Ei voitu tarkistaa",
+      "ytDlpVersionLoading": "Tarkistetaan …",
+      "ytDlpProxy": "yt-dlp-välityspalvelin",
+      "ytDlpProxyDescription": "HTTP- tai SOCKS5-välityspalvelin yt-dlp:lle",
+      "transcription": "Litterointi",
+      "transcriptionDescription": "Muunna videon ääni tekstiksi reseptin poimintaa varten",
+      "transcriptionProvider": "Litterointipalvelu",
+      "transcriptionProviders": {
+        "disabled": "Pois käytöstä",
+        "openai": "OpenAI Whisper",
+        "groq": "Groq Whisper",
+        "mistral": "Mistral Voxtral",
+        "azure": "Azure OpenAI Whisper",
+        "ollama": "Ollama",
+        "genericOpenai": "Yleinen OpenAI-yhteensopiva"
+      },
+      "transcriptionEndpoint": "Päätepisteen osoite",
+      "transcriptionEndpointPlaceholderGeneric": "http://localhost:8000 (faster-whisper-server) tai http://localhost:8080 (LocalAI)",
+      "transcriptionEndpointDescription": "OpenAI-yhteensopiva päätepiste Whisper-tuella tai Ollama-päätepiste",
+      "transcriptionModel": "Malli",
+      "transcriptionModelDescription": "Litterointiin käytettävä malli",
+      "transcriptionModelPlaceholder": "Valitse tai kirjoita mallin nimi",
+      "transcriptionApiKey": "API-avain",
+      "transcriptionApiKeyDescription": "Käyttää tekoälyasetusten API-avainta, jos tätä ei ole asetettu",
+      "transcriptionApiKeyPlaceholder": "Jätä tyhjäksi käyttääksesi tekoälyasetusten avainta",
+      "transcriptionApiKeyOptional": "API-avain (valinnainen)",
+      "transcriptionApiKeyOptionalDescription": "Useimmat paikalliset Whisper-palvelimet eivät vaadi API-avainta",
+      "transcriptionApiKeyOptionalPlaceholder": "Jätä tyhjäksi paikallisia palvelimia varten"
+    },
+    "pageRenderers": {
+      "title": "Sivujen renderöijät",
+      "description": "Selaimet, jotka lukevat sivuja, joita tavallinen haku ei pysty lukemaan. Ensin Obscura, sitten Chromium-selain ja lopuksi ratkaisija.",
+      "obscura": "Obscura",
+      "obscuraDescription": "Norishin mukana tuleva headless-selain.",
+      "obscuraEndpoint": "Obscuran päätepiste",
+      "cdpToken": "CDP-tunnus",
+      "cdpTokenDescription": "Sama tunnus kuin obscura-palvelussa.",
+      "chromium": "Chromium-selain",
+      "chromiumDescription": "Mikä tahansa Chromium, jolla on CDP-päätepiste.",
+      "chromiumEndpoint": "Chromiumin päätepiste",
+      "solver": "FlareSolverr tai Byparr",
+      "solverDescription": "Kokeillaan, kun selaimet epäonnistuvat. Se ei koskaan saa sivustojen todennustunnuksia.",
+      "solverEndpoint": "Ratkaisijan päätepiste",
+      "allowPrivateAddresses": "Salli yksityiset osoitteet",
+      "allowPrivateAddressesDescription": "Antaa tuontien tavoittaa paikallisen verkkosi. Obscura hylkää ne joka tapauksessa.",
+      "navigationTimeout": "Navigoinnin aikakatkaisu (ms)",
+      "navigationTimeoutDescription": "Kuinka kauan renderöijällä on aikaa ladata sivu.",
+      "connectionSuccess": "Yhteys onnistui"
+    },
+    "imageGenerationConfig": {
+      "description": "Kuvat tarvitsevat oman palveluntarjoajan, koska useimmat tekoälypalvelut eivät osaa piirtää.",
+      "provider": "Kuvapalvelu",
+      "providers": {
+        "disabled": "Pois käytöstä",
+        "openai": "OpenAI",
+        "google": "Google AI",
+        "azure": "Azure OpenAI",
+        "ollama": "Ollama (paikallinen)",
+        "lmStudio": "LM Studio",
+        "genericOpenai": "Yleinen OpenAI-yhteensopiva"
+      },
+      "endpoint": "Päätepisteen osoite",
+      "endpointOptional": "Valinnainen: mukautettu Azure-resurssin osoite",
+      "apiKey": "API-avain",
+      "apiKeyPlaceholder": "Kirjoita API-avain...",
+      "apiKeyInherited": "Käytetään tekoälyasetustesi API-avainta.",
+      "model": "Kuvamalli",
+      "modelPlaceholder": "esim. gpt-image-1",
+      "modelDescription": "Malli, joka piirtää kuvan. Sen on oltava kuvamalli, ei tekstimalli.",
+      "fallbackHint": "Sama palveluntarjoaja kuin tekoälyasetuksissasi: päätepiste ja API-avain periytyvät sieltä, ellet aseta niitä tässä."
+    },
+    "decisionConfig": {
+      "provider": "Päätösmallin palveluntarjoaja",
+      "providers": {
+        "disabled": "Pois käytöstä",
+        "typesafe": "TypeSafe AI"
+      },
+      "apiKey": "API-avain",
+      "apiKeyPlaceholder": "Syötä API-avain...",
+      "apiKeyDescription": "Hae avain typesafe.ai-tililtäsi",
+      "model": "Päätösmalli",
+      "endpoint": "Päätepisteen URL-osoite",
+      "endpointDescription": "Välityspalvelimelle tai yhdyskäytävälle; jätä muuten tyhjäksi.",
+      "uses": "Käytä päätösmallia seuraaviin",
+      "usesPlaceholder": "Ei mihinkään",
+      "useNames": {
+        "autoCategorization": "Automaattinen luokittelu",
+        "autoCategorizationDescription": "Päätä, mihin kotitalouden kategorioihin resepti kuuluu",
+        "autoTagging": "Automaattiset tunnisteet",
+        "autoTaggingDescription": "Valitse tunnisteet ennalta määritetystä listasta ja vahvista jokainen tekoälyn ehdottama tunniste",
+        "allergyDetection": "Allergeenien tunnistus",
+        "allergyDetectionDescription": "Päätä, mitä kotitalouden allergeeneja resepti sisältää",
+        "recipeProvenance": "Reseptin alkuperä",
+        "recipeProvenanceDescription": "Ratkaise maa ja ruokakulttuurit ennen kuin muistiinpano kirjoitetaan",
+        "groceryLinking": "Ostosten linkitys",
+        "groceryLinkingDescription": "Järjestä kaupan tarjoamat tuotteet ja linkitä se, josta ollaan varmoja",
+        "ingredientResolution": "Ainesosien tunnistus",
+        "ingredientResolutionDescription": "Päätä, onko uusi ainesosan nimi ruoka, jonka Norish jo tuntee",
+        "validateEnrichments": "Rikastusten tarkistus",
+        "validateEnrichmentsDescription": "Tarkista jokaisen rikastusajon omat väitteet ennen kuin ne tallennetaan"
+      },
+      "connectionSuccess": "Yhteys onnistui"
+    },
+    "promptsConfig": {
+      "recipeExtraction": "Reseptin poiminnan kehote",
+      "recipeExtractionDescription": "Tätä kehotetta käytetään poimittaessa reseptitietoja verkkosivuilta tai videoiden litteroinneista.",
+      "recipeExtractionPlaceholder": "Kirjoita reseptin poiminnan kehote...",
+      "imageExtraction": "Kuvasta poiminnan kehote",
+      "imageExtractionDescription": "Tätä kehotetta käytetään poimittaessa reseptitietoja lähetetyistä kuvista, kuten keittokirjan tai reseptikortin valokuvista.",
+      "imageExtractionPlaceholder": "Kirjoita kuvasta poiminnan kehote...",
+      "unitConversion": "Yksikkömuunnoksen kehote",
+      "unitConversionDescription": "Tätä kehotetta käytetään muunnettaessa reseptin mittoja metrisen ja amerikkalaisen järjestelmän välillä. Käytettävissä olevat muuttujat: sourceSystem, targetSystem, units",
+      "unitConversionPlaceholder": "Kirjoita yksikkömuunnoksen kehote...",
+      "nutritionEstimation": "Ravintosisällön arvioinnin kehote",
+      "nutritionEstimationDescription": "Tätä kehotetta käytetään arvioitaessa reseptin ravintosisältöä. Käytettävissä olevat muuttujat: recipeName, servings, ingredients",
+      "nutritionEstimationPlaceholder": "Kirjoita ravintosisällön arvioinnin kehote...",
+      "autoTagging": "Tunnisteiden luonnin kehote",
+      "autoTaggingDescription": "Tätä kehotetta käytetään tunnisteiden luomiseen tuoduille resepteille. Määritä tunnistesäännöt ja ennalta määriteltyjen tunnisteiden lista.",
+      "autoTaggingPlaceholder": "Kirjoita tunnisteiden luonnin kehote...",
+      "autoCategorization": "Automaattisen luokittelun kehote",
+      "autoCategorizationDescription": "Tätä kehotetta käytetään reseptien lajitteluun kotitalouden kategorioihin.",
+      "autoCategorizationPlaceholder": "Kirjoita automaattisen luokittelun kehote...",
+      "allergyDetection": "Allergeenien tunnistuksen kehote",
+      "allergyDetectionDescription": "Tätä kehotetta käytetään kotitalouden määrittämien allergeenien tunnistamiseen reseptin ainesosista.",
+      "allergyDetectionPlaceholder": "Kirjoita allergeenien tunnistuksen kehote...",
+      "recipeProvenance": "Reseptin alkuperän kehote",
+      "recipeProvenanceDescription": "Tätä kehotetta käytetään selvittämään, mistä resepti on peräisin. Sen tuottama huomautus kirjoitetaan reseptin omalla kielellä. Käytettävissä olevat muuttujat: recipeName, description, ingredients",
+      "recipeProvenancePlaceholder": "Kirjoita reseptin alkuperän kehote...",
+      "ingredientLinking": "Ainesosien linkityksen kehote",
+      "ingredientLinkingDescription": "Käytetään linkitettäessä jokainen työvaihe käyttämiinsä ainesosariveihin",
+      "ingredientLinkingPlaceholder": "Kehote ainesosien linkittämiseen työvaiheisiin...",
+      "ingredientResolution": "Ainesosien tunnistuksen kehote",
+      "ingredientResolutionDescription": "Lähetetään kielimallille, kun tekoäly lukee uuden ainesosan nimen, ja nimi sekä ainesosa, jonka alle se nyt kuuluu, lisätään perään. Kertoo, onko se yksi ainesosa, useampi vai ei mikään.",
+      "ingredientResolutionPlaceholder": "Kehote ainesosien nimien tunnistamiseen...",
+      "ingredientMatch": "Ainesosien yhdistämisen kehote",
+      "ingredientMatchDescription": "Lähetetään kielimallille, kun tekoälyn antamat nimet löytävät luettelosta useita ainesosia tai vain ainesosia, jotka eroavat yhden kirjaimen verran, ja nimi sekä nuo ainesosat lisätään perään. Kertoo, mikä niistä nimi on, jos mikään.",
+      "ingredientMatchPlaceholder": "Kehote ainesosien nimien yhdistämiseen luetteloon...",
+      "imageGenerationBrief": "Kuvabriefin kehote",
+      "imageGenerationBriefDescription": "Käytetään muuntamaan resepti lyhyeksi visuaaliseksi briefiksi ennen kuvan luontia. Resepti liitetään kehotteen perään.",
+      "imageGenerationBriefPlaceholder": "Kehote visuaalisen briefin kirjoittamiseen...",
+      "imageGenerationStyle": "Kuvatyylin kehote",
+      "imageGenerationStyleDescription": "Lähetetään kuvamallille, ja visuaalinen brief liitetään sen perään. Määrittää ilmeen, joka on yhteinen kaikille luoduille kuville.",
+      "imageGenerationStylePlaceholder": "Kehote kuvan tyylille...",
+      "ingredientIconStyle": "Ainesosakuvakkeiden tyylikehote",
+      "ingredientIconStyleDescription": "Lähetetään kuvamallille, kun ainesosalle piirretään kuvake, ja sen perään liitetään ruoan nimi ja se, minkä lajia se on. Määrää ilmeen, joka on yhteinen kaikille piirretyille kuvakkeille.",
+      "ingredientIconStylePlaceholder": "Kehote ainesosakuvakkeiden tyylille...",
+      "ingredientPlainName": "Ainesosien nimien siivouskehote",
+      "ingredientPlainNameDescription": "Lähetetään kielimallille, kun tekoäly siivoaa ainesosan nimen, ja nimi sekä sen muut kirjoitusasut lisätään perään. Kertoo, mitä nimestä poistetaan ja mitä jätetään.",
+      "ingredientPlainNamePlaceholder": "Kehote ainesosien nimien siivoamiseen...",
+      "ingredientSpellingCheck": "Käännösten tarkistuskehote",
+      "ingredientSpellingCheckDescription": "Lähetetään kielimallille, kun koko luettelo siivotaan, jokaisesta luettelon ainesosasta, jolla on ihmisten, tuontien tai yhdistämisten lisäämiä käännöksiä, ja ainesosa, nuo käännökset ja kustakin yksi reseptirivi lisätään perään. Kertoo, mitkä niistä nimeävät ainesosan, eivät mitään ainesosaa tai toisen ainesosan.",
+      "ingredientSpellingCheckPlaceholder": "Kehote ainesosien käännösten tarkistamiseen...",
+      "ingredientNutrition": "Ainesosien ravintoarvokehote",
+      "ingredientNutritionDescription": "Lähetetään kielimallille ainesosasta, jolta puuttuu oma ravintoarvo, tiheys tai kappalepaino, kun tekoäly saa täydentää ne, ja ainesosa sekä se, minkä lajia se on, lisätään perään. Arvioi vain sen, mitä ainesosalta puuttuu.",
+      "ingredientNutritionPlaceholder": "Kehote ainesosan ravintoarvon arvioimiseen..."
+    },
+    "unsavedChanges": "Tallentamattomia muutoksia",
+    "jsonEditor": {
+      "placeholder": "Kirjoita JSON-asetukset...",
+      "invalidJson": "Virheellinen JSON-muoto"
+    },
+    "jobQueue": {
+      "title": "Työjonot",
+      "description": "Seuraa taustatöitä kaikissa jonoissa: tila, nykyinen vaihe, kesto ja virheet.",
+      "empty": "Töitä ei löytynyt",
+      "filters": {
+        "queue": "Jono",
+        "allQueues": "Kaikki jonot"
+      },
+      "status": {
+        "waiting": "Odottaa",
+        "active": "Käynnissä",
+        "delayed": "Viivästetty",
+        "completed": "Valmis",
+        "failed": "Epäonnistui",
+        "cancelled": "Peruttu",
+        "prioritized": "Priorisoitu",
+        "unknown": "Tuntematon",
+        "hanging": "Jumissa"
+      },
+      "stepStatus": {
+        "done": "Valmis",
+        "failed": "Epäonnistui",
+        "running": "Käynnissä",
+        "skipped": "Ohitettu",
+        "pending": "Odottaa"
+      },
+      "steps": {
+        "dedupe-check": "Tarkista olemassa olevat",
+        "fetch-allergies": "Hae allergiat",
+        "parsing": "Jäsennä resepti",
+        "saving": "Tallenna resepti",
+        "post-processing": "Jälkikäsittely",
+        "preparing-images": "Valmistele kuvat",
+        "ai-extraction": "Tekoälypoiminta",
+        "parsing-text": "Jäsennä liitetty teksti",
+        "creating-recipes": "Luo reseptit",
+        "ai-request": "Tekoälypyyntö",
+        "syncing-event": "Synkronoi kalenteritapahtuma",
+        "deleting-event": "Poista kalenteritapahtuma",
+        "running": "Aja tehtävä",
+        "searching": "Hae kaupasta",
+        "reading-product": "Lue tuotesivu",
+        "saving-link": "Tallenna linkki",
+        "asking-ai": "Kysy tekoälyltä ruoka-aineesta",
+        "drawing-icon": "Piirrä ruoan kuvake",
+        "filling-gaps": "Täydennä ruoka-aineen aukot",
+        "naming": "Siivoa ruoka-aineen nimi"
+      },
+      "queues": {
+        "recipe-import": "Reseptien tuonti",
+        "image-recipe-import": "Kuvatuonti",
+        "paste-recipe-import": "Liitetyn tekstin tuonti",
+        "nutrition-estimation": "Ravintosisällön arviointi",
+        "auto-tagging": "Tunnisteiden luonti",
+        "auto-categorization": "Automaattinen luokittelu",
+        "allergy-detection": "Allergeenien tunnistus",
+        "recipe-provenance": "Reseptin alkuperä",
+        "ingredient-linking": "Ainesosien linkitys",
+        "caldav-sync": "CalDAV-synkronointi",
+        "scheduled-tasks": "Ajastetut tehtävät",
+        "image-generation": "Kuvien luonti",
+        "store-lookup": "Kaupan haku",
+        "ingredient-review": "Kysy tekoälyltä ainesosista",
+        "ingredient-icons": "Ainesosien kuvakkeiden piirto",
+        "ingredient-fill": "Ainesosien aukkojen täydennys",
+        "enrich-all-recipes": "Joukkorikastus"
+      },
+      "summary": {
+        "failed": "{count} epäonnistui"
+      },
+      "table": {
+        "job": "Työ",
+        "status": "Tila",
+        "step": "Vaihe",
+        "duration": "Kesto",
+        "created": "Luotu",
+        "runsAt": "Ajetaan {time}"
+      },
+      "detail": {
+        "title": "Työn tiedot",
+        "notFound": "Työtä ei löytynyt. Se on voitu siivota pois.",
+        "cancelledNote": "Ylläpitäjä perui tämän työn.",
+        "sections": {
+          "error": "Virhe",
+          "pipelineSteps": "Käsittelyvaiheet",
+          "input": "Syöte",
+          "logs": "Lokit",
+          "errors": "Virheet"
+        },
+        "fields": {
+          "queue": "Jono",
+          "jobId": "Työn tunnus",
+          "description": "Kuvaus",
+          "recipe": "Resepti",
+          "created": "Luotu",
+          "started": "Aloitettu",
+          "finished": "Valmistui",
+          "duration": "Kesto",
+          "attempts": "Yritykset",
+          "models": "Mallit",
+          "tokens": "Tokenit",
+          "runsAt": "Ajetaan",
+          "nextRun": "Seuraava ajo"
+        },
+        "modelTokens": "{tokens} tokenia",
+        "attempt": "Yritys {number}",
+        "stackTrace": "Kutsupino"
+      },
+      "actions": {
+        "retry": "Yritä uudelleen",
+        "cancel": "Pysäytä",
+        "cancelling": "Pysäytetään…",
+        "remove": "Poista"
+      },
+      "removeModal": {
+        "message": "Poistetaanko tämä työ pysyvästi?"
+      },
+      "retention": {
+        "title": "Töiden säilytys",
+        "keepCompleted": "Säilytä valmiit työt",
+        "keepFailed": "Säilytä epäonnistuneet työt",
+        "maxAgeDays": "Enimmäisikä (päivää)",
+        "description": "Kuinka monta päättynyttä työtä säilytetään jonoa kohden."
+      },
+      "pagination": "Sivu {current} / {total}"
+    },
+    "toasts": {
+      "localesSaved": "Kieliasetukset tallennettu",
+      "localesError": "Kieliasetusten tallennus epäonnistui",
+      "userDeleted": "{name} poistettiin",
+      "pageRenderersSaved": "Sivujen renderöijät tallennettu",
+      "pageRenderersError": "Sivujen renderöijien tallennus epäonnistui"
+    }
+  },
+  "archiveExport": {
+    "progress": "Viedään… {size}",
+    "errors": {
+      "failedTitle": "Vienti epäonnistui",
+      "failedDescription": "Reseptiarkistoa ei voitu ladata. Yritä uudelleen.",
+      "signedOut": "Istuntosi on vanhentunut. Kirjaudu uudelleen sisään viedäksesi."
+    }
+  },
+  "mobile": {
+    "connections": "Yhteydet",
+    "app": "Sovellus",
+    "server": "Palvelin",
+    "support": "Tuki",
+    "changeServer": {
+      "title": "Vaihdetaanko palvelinta?",
+      "description": "Sinut kirjataan ulos tältä palvelimelta.",
+      "action": "Vaihda palvelinta"
+    },
+    "versionServer": "Palvelin {server}",
+    "offlineReason": "Offline · muutokset ovat tauolla",
+    "avatarHint": "Vaihda kuva napauttamalla sitä",
+    "changePhoto": "Vaihda kuva",
+    "accountGroup": "Tilisi",
+    "phonesGroup": "Puhelimissa"
+  },
+  "content": {
+    "ariaLabel": "Sisältö",
+    "listPicker": "Luettelo",
+    "lists": {
+      "tags": "Tunnisteet",
+      "cuisines": "Ruokakulttuurit",
+      "categories": "Luokat",
+      "ingredients": "Ainesosat"
+    },
+    "search": {
+      "tags": "Hae tunnisteita",
+      "cuisines": "Hae ruokakulttuureja",
+      "categories": "Hae luokkia"
+    },
+    "show": "Näytä",
+    "all": "Kaikki",
+    "unused": "Käyttämättömät",
+    "recipes": "{count, plural, =0 {Ei käytössä} one {# resepti} other {# reseptiä}}",
+    "sections": {
+      "ownCuisines": "Omat ruokakulttuurisi",
+      "ownCategories": "Omat luokkasi",
+      "builtIn": "Sisäänrakennetut"
+    },
+    "help": {
+      "server": "Palvelimesi ylläpitäjä hallinnoi näitä kaikille kotitalouksille",
+      "serverAdmin": "Kaikille tämän palvelimen kotitalouksille tarjotaan nämä. Ylläpitäjänä hallinnoit niitä.",
+      "builtIn": "Sisäänrakennetut luokat ovat samat jokaisella palvelimella, eikä niitä voi muuttaa"
+    },
+    "readOnly": "Vain luku",
+    "empty": {
+      "tags": "Ei vielä tunnisteita",
+      "cuisines": "Ei vielä ruokakulttuureja",
+      "categories": "Ei vielä luokkia"
+    },
+    "nothingUnused": "Mikään ei ole käyttämättä",
+    "noMatch": "Ei osumia",
+    "loadFailed": "Luetteloa ei voitu ladata",
+    "listOffline": "Tämä luettelo tarvitsee yhteyden",
+    "offline": "Voit muuttaa tätä luetteloa, kun olet verkossa.",
+    "panel": {
+      "addTitle": {
+        "tag": "Lisää tunniste",
+        "cuisine": "Lisää ruokakulttuuri",
+        "category": "Lisää luokka",
+        "ingredient": "Lisää ainesosa"
+      },
+      "editTitle": {
+        "tag": "Muokkaa tunnistetta",
+        "cuisine": "Muokkaa ruokakulttuuria",
+        "category": "Muokkaa luokkaa"
+      },
+      "server": "Palvelin",
+      "name": "Nimi",
+      "usedBy": "Käytössä",
+      "usedByOwn": "{count, plural, =0 {Ei käytössä resepteissäsi} one {# reseptistäsi} other {# reseptistäsi}}",
+      "already": {
+        "tag": "Jo tunniste",
+        "cuisine": "Jo ruokakulttuuri",
+        "category": "Jo luokka",
+        "ingredient": "Jo ainesosa"
+      },
+      "addTo": "Lisää kohteeseen",
+      "toHousehold": "Kotitaloutesi",
+      "toServer": "Kaikki tämän palvelimen kotitaloudet",
+      "serverReadOnly": "Palvelimesi ylläpitäjä hallinnoi tätä ruokakulttuuria kaikille kotitalouksille.",
+      "serverEditable": "Kaikille tämän palvelimen kotitalouksille tarjotaan tätä ruokakulttuuria.",
+      "merge": "”{target}” on jo olemassa. Yhdistäminen {count, plural, =0 {poistaa kohteen {name}} one {siirtää # reseptin kohteesta {name} siihen} other {siirtää # reseptiä kohteesta {name} siihen}}.",
+      "mergeAction": "Yhdistä",
+      "tooLong": "Nimessä voi olla enintään {max} merkkiä.",
+      "failed": "Tallennus ei onnistunut. Yritä uudelleen.",
+      "stale": "Ei tallennettu: sitä muutettiin ensin muualla"
+    },
+    "delete": {
+      "title": "Poistetaanko ”{name}”?",
+      "body": "{count, plural, =0 {Mikään resepti ei käytä sitä.} one {Se poistetaan # reseptistä. Resepti säilyy.} other {Se poistetaan # reseptistä. Reseptit säilyvät.}}",
+      "bodyServer": "{count, plural, =0 {Mikään resepti ei käytä sitä.} one {Se poistetaan # reseptistä jokaisessa tämän palvelimen kotitaloudessa. Resepti säilyy.} other {Se poistetaan # reseptistä jokaisessa tämän palvelimen kotitaloudessa. Reseptit säilyvät.}}",
+      "countFailed": "Sitä käyttävien reseptien määrää ei voitu hakea. Yritä uudelleen.",
+      "failed": "Poistaminen ei onnistunut. Yritä uudelleen.",
+      "action": {
+        "tag": "Poista tunniste",
+        "cuisine": "Poista ruokakulttuuri",
+        "category": "Poista luokka"
+      }
+    },
+    "countCell": "{count, plural, =0 {Ei käytössä} other {#}}",
+    "count": {
+      "tag": "{count, plural, one {# tunniste} other {# tunnistetta}}",
+      "ingredient": "{count, plural, one {# ainesosa} other {# ainesosaa}}"
+    },
+    "countUnused": {
+      "tag": "{count, plural, one {# käyttämätön tunniste} other {# käyttämätöntä tunnistetta}}"
+    },
+    "menu": {
+      "rename": "Nimeä uudelleen",
+      "showRecipes": "Näytä reseptit"
+    }
+  }
+}

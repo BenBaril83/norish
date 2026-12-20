@@ -2,10 +2,42 @@ import { describe, expect, it } from "vitest";
 
 import defaultTimerKeywords from "@norish/config/timer-keywords.default.json";
 
-import { parseTimerDurations } from "./timer-parser";
+import { markTimers, parseTimerDurations } from "./timer-parser";
 
 describe("parseTimerDurations", () => {
   describe("default keywords", () => {
+    it.each([
+      ["Låt jäsa i 1 timme", "1 timme", 3600],
+      ["Tillaga i 2 timmar", "2 timmar", 7200],
+      ["Vila i 1 tim", "1 tim", 3600],
+      ["Sjud i 15 minuter", "15 minuter", 900],
+      ["Rör i 30 sekunder", "30 sekunder", 30],
+    ])("detects Swedish timers in %s", (text, originalText, durationSeconds) => {
+      expect(parseTimerDurations(text, defaultTimerKeywords)).toEqual([
+        expect.objectContaining({ originalText, durationSeconds }),
+      ]);
+    });
+
+    it.each([
+      ["Pečte 1 hodinu", 3600],
+      ["Vařte 5 minut", 300],
+      ["Míchejte 30 vteřin", 30],
+      ["Hornear 1 hora", 3600],
+      ["Cozinhe por 20 minutos", 1200],
+      ["Mexa por 30 segundos", 30],
+      ["Laat 45 seconden rusten", 45],
+      ["Piecz 2 godziny", 7200],
+      ["Gotuj 5 minuty", 300],
+      ["Варите 2 часа", 7200],
+      ["Тушите 15 минут", 900],
+      ["Печете 10 минути", 600],
+      ["Мешайте 30 секунды", 30],
+    ])("detects the shipped languages' own words in %s", (text, durationSeconds) => {
+      expect(parseTimerDurations(text, defaultTimerKeywords)[0]?.durationSeconds).toBe(
+        durationSeconds
+      );
+    });
+
     it("detects simple minutes", () => {
       const matches = parseTimerDurations("Bake for 20 minutes");
 
@@ -85,6 +117,39 @@ describe("parseTimerDurations", () => {
       expect(matches[0].durationSeconds).toBe(30);
       expect(matches[0].originalText).toBe("30초");
     });
+
+    it("detects Ukrainian keywords in their declined and short forms", () => {
+      expect(
+        parseTimerDurations("Варіть 15 хвилин", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(15 * 60);
+      expect(
+        parseTimerDurations("Запікайте 1 годину", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(3600);
+      expect(
+        parseTimerDurations("Перемішуйте 30 сек", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(30);
+      expect(parseTimerDurations("Тушкуйте 5 хв", defaultTimerKeywords)[0]?.durationSeconds).toBe(
+        5 * 60
+      );
+    });
+
+    it("detects Arabic keywords in their plural and short forms, and a range", () => {
+      expect(
+        parseTimerDurations("اطبخ لمدة 10 دقائق", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(10 * 60);
+      expect(
+        parseTimerDurations("اخبز 1 ساعة ثم أخرجها", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(3600);
+      expect(
+        parseTimerDurations("حرّك 30 ثانية ثم أطفئ النار", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(30);
+      expect(parseTimerDurations("اسلق 5 د", defaultTimerKeywords)[0]?.durationSeconds).toBe(
+        5 * 60
+      );
+      expect(
+        parseTimerDurations("اخبز من 20 إلى 25 دقيقة", defaultTimerKeywords)[0]?.durationSeconds
+      ).toBe(25 * 60);
+    });
   });
 
   describe("custom keywords", () => {
@@ -119,6 +184,37 @@ describe("parseTimerDurations", () => {
 
       expect(matches).toHaveLength(1);
       expect(matches[0].durationSeconds).toBe(45);
+    });
+
+    describe("in Arabic", () => {
+      const arabic = {
+        hours: ["ساعة", "ساعات"],
+        minutes: ["دقيقة", "دقائق"],
+        seconds: ["ثانية", "ثوان"],
+      };
+
+      it("ends a keyword at Arabic punctuation as at Latin", () => {
+        expect(parseTimerDurations("اخبز 1 ساعة، ثم أخرجها", arabic)[0]?.durationSeconds).toBe(
+          3600
+        );
+        expect(parseTimerDurations("حرّك 30 ثانية؛ ثم أطفئ النار", arabic)[0]?.durationSeconds).toBe(
+          30
+        );
+        expect(parseTimerDurations("هل تكفي 10 دقائق؟", arabic)[0]?.durationSeconds).toBe(600);
+      });
+
+      it("never reads a range across an Arabic comma", () => {
+        const matches = parseTimerDurations("انقع 10 دقائق، 5 ساعات", arabic);
+
+        expect(matches.map((match) => match.durationSeconds)).toEqual([10 * 60, 5 * 3600]);
+      });
+
+      it("reads the unit after a clock time", () => {
+        const matches = parseTimerDurations("اخبز 1:30 ساعة", arabic);
+
+        expect(matches[0]?.durationSeconds).toBe(90 * 60);
+        expect(matches[0]?.originalText).toBe("1:30 ساعة");
+      });
     });
 
     it("correctly maps keywords to multipliers", () => {
@@ -215,6 +311,35 @@ describe("parseTimerDurations", () => {
       expect(matches[0].durationSeconds).toBe(1.5 * 3600);
     });
 
+    it.each([
+      ["Anna hautua 1,5 tuntia", "1,5 tuntia"],
+      ["1,5 Stunden köcheln lassen", "1,5 Stunden"],
+      ["Laat 1,5 uur rijzen", "1,5 uur"],
+      ["Cuire 1,5 heures", "1,5 heures"],
+    ])("reads a decimal comma in %s", (text, originalText) => {
+      const matches = parseTimerDurations(text, defaultTimerKeywords);
+
+      expect(matches).toHaveLength(1);
+      expect(matches[0].durationSeconds).toBe(1.5 * 3600);
+      expect(matches[0].originalText).toBe(originalText);
+    });
+
+    it("reads a decimal comma in a range", () => {
+      const matches = parseTimerDurations("Laat 1,5-2,5 uur rijzen", defaultTimerKeywords);
+
+      expect(matches).toHaveLength(1);
+      expect(matches[0].durationSeconds).toBe(2.5 * 3600);
+      expect(matches[0].originalText).toBe("1,5-2,5 uur");
+    });
+
+    it("keeps a comma followed by a space as a list separator", () => {
+      const matches = parseTimerDurations("Wait 10, 15 minutes");
+
+      expect(matches).toHaveLength(1);
+      expect(matches[0].durationSeconds).toBe(15 * 60);
+      expect(matches[0].originalText).toBe("15 minutes");
+    });
+
     it("handles case insensitivity", () => {
       const matches = parseTimerDurations("Bake for 20 MINUTES");
 
@@ -266,5 +391,27 @@ describe("parseTimerDurations", () => {
       expect(matches).toHaveLength(1);
       expect(matches[0].durationSeconds).toBe(20 * 60);
     });
+  });
+});
+describe("parseTimerDurations order", () => {
+  it("returns durations in reading order, so a timer link's index is its place in the list", () => {
+    const matches = parseTimerDurations("Rest 5 minutes, then bake 1:30");
+
+    expect(matches.map((match) => match.originalText)).toEqual(["5 minutes", "1:30"]);
+  });
+});
+describe("markTimers", () => {
+  it("links each duration by its place and escapes brackets in its label", () => {
+    const text = "Rest [covered] 5 minutes, then bake 1 hour";
+    const matches = parseTimerDurations(text);
+
+    expect(markTimers(text, matches)).toBe(
+      "Rest [covered] [5 minutes](norish-timer:0), then bake [1 hour](norish-timer:1)"
+    );
+    expect(
+      markTimers("[2] min", [
+        { originalText: "[2] min", durationSeconds: 120, startIndex: 0, endIndex: 7, label: "" },
+      ])
+    ).toBe("[\\[2\\] min](norish-timer:0)");
   });
 });

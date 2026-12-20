@@ -46,6 +46,8 @@ export function getEventTimeRange(
   const [startHour = 0, startMinute = 0] = startTime.split(":").map(Number);
   const [endHour = 0, endMinute = 0] = endTime.split(":").map(Number);
 
+  // A slot is a wall-clock time ("dinner at 18:00" wherever the household is),
+  // carried in the UTC fields and written to the calendar as a floating time.
   return {
     start: new Date(Date.UTC(year, month - 1, day, startHour, startMinute)),
     end: new Date(Date.UTC(year, month - 1, day, endHour, endMinute)),
@@ -71,20 +73,19 @@ export async function syncPlannedItem(
     throw new Error("CalDAV not configured or disabled");
   }
 
-  // Check if we need to update an existing event
+  // An item we have already synced keeps its event: writing over the same uid
+  // is what makes a move or a retitle land on the existing entry instead of
+  // adding a second one and orphaning the first.
   const syncStatus = await getCaldavSyncStatusByItemId(userId, itemId);
   const isNew = !syncStatus;
-
-  // If updating and title changed, delete old event first
-  if (syncStatus?.caldavEventUid && syncStatus.eventTitle !== eventTitle) {
-    await deletePlannedItem(userId, itemId);
-  }
+  const existingEventUid = syncStatus?.caldavEventUid ?? undefined;
 
   const client = new CalDavClient({
     serverUrl: config.serverUrl,
     calendarUrl: config.calendarUrl ?? undefined,
     username: config.username,
     password: config.password,
+    trustedCertificate: config.trustedCertificate ?? undefined,
   });
 
   const { start, end } = getEventTimeRange(date, slot, config);
@@ -100,9 +101,11 @@ export async function syncPlannedItem(
     url,
   };
 
-  const created = await client.createEvent(eventInput);
+  const written = existingEventUid
+    ? await client.updateEvent({ ...eventInput, uid: existingEventUid })
+    : await client.createEvent(eventInput);
 
-  return { uid: created.uid, isNew };
+  return { uid: written.uid, isNew };
 }
 
 export async function deletePlannedItem(userId: string, itemId: string): Promise<void> {
@@ -132,31 +135,20 @@ export async function deletePlannedItem(userId: string, itemId: string): Promise
     return;
   }
 
-  try {
-    const client = new CalDavClient({
-      serverUrl: config.serverUrl,
-      calendarUrl: config.calendarUrl ?? undefined,
-      username: config.username,
-      password: config.password,
-    });
+  const client = new CalDavClient({
+    serverUrl: config.serverUrl,
+    calendarUrl: config.calendarUrl ?? undefined,
+    username: config.username,
+    password: config.password,
+    trustedCertificate: config.trustedCertificate ?? undefined,
+  });
 
-    await client.deleteEvent(syncStatus.caldavEventUid);
+  // A failed delete throws, so the job's retries and the failed status keep it retryable.
+  await client.deleteEvent(syncStatus.caldavEventUid);
 
-    await updateCaldavSyncStatus(syncStatus.id, {
-      syncStatus: "removed",
-      lastSyncAt: new Date(),
-      errorMessage: null,
-    });
-  } catch (error) {
-    const errorMessage = truncateErrorMessage(
-      error instanceof Error ? error.message : String(error)
-    );
-
-    // Still mark as removed but preserve the error
-    await updateCaldavSyncStatus(syncStatus.id, {
-      syncStatus: "removed",
-      errorMessage,
-      lastSyncAt: new Date(),
-    });
-  }
+  await updateCaldavSyncStatus(syncStatus.id, {
+    syncStatus: "removed",
+    lastSyncAt: new Date(),
+    errorMessage: null,
+  });
 }

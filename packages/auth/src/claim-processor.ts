@@ -1,62 +1,61 @@
 import type { OIDCClaimConfig } from "@norish/config/zod/server-config";
-import type { HouseholdUserInfo } from "@norish/shared-server/realtime/households";
 import {
-  addUserToHousehold,
-  findOrCreateHouseholdByName,
+  findHouseholdByName,
   getHouseholdForUser,
-  getUsersByHouseholdId,
+  joinHousehold,
+  NEW_HOUSEHOLD_NAME,
+  renameHouseholdOfOne,
 } from "@norish/db/repositories/households";
-import { getUserById, setUserAdminStatus } from "@norish/db/repositories/users";
+import { getUserById, isUserServerOwner, setUserAdminStatus } from "@norish/db/repositories/users";
 import { invalidateHouseholdCacheForUsers } from "@norish/shared-server/cache/household";
 import { authLogger } from "@norish/shared-server/logger";
-import { emitConnectionInvalidation } from "@norish/shared-server/realtime/connection-invalidation";
-import { householdEmitter } from "@norish/shared-server/realtime/households";
-import { getPublisherClient } from "@norish/shared-server/redis/client";
+import { announceHouseholdJoin } from "@norish/shared-server/realtime/household-membership";
+import { getPublisherClient } from "@norish/shared-server/valkey/client";
 
-// Redis key prefix and TTL for OIDC profiles during auth flow
+// Valkey key prefix and TTL for OIDC profiles during auth flow
 const OIDC_PROFILE_PREFIX = "oidc:profile:";
 const OIDC_PROFILE_TTL = 300; // 5 minutes
 
 /**
- * Store OIDC profile in Redis for claim processing after account creation.
+ * Store OIDC profile in Valkey for claim processing after account creation.
  */
 export async function storeOIDCProfile(
   accountId: string,
   profile: Record<string, unknown>
 ): Promise<void> {
   try {
-    const redis = await getPublisherClient();
+    const valkey = await getPublisherClient();
 
-    await redis.setex(
+    await valkey.setex(
       `${OIDC_PROFILE_PREFIX}${accountId}`,
       OIDC_PROFILE_TTL,
       JSON.stringify(profile)
     );
   } catch (error) {
-    authLogger.error({ error, accountId }, "Failed to store OIDC profile in Redis");
+    authLogger.error({ error, accountId }, "Failed to store OIDC profile in Valkey");
   }
 }
 
 /**
- * Retrieve and delete OIDC profile from Redis.
+ * Retrieve and delete OIDC profile from Valkey.
  */
 export async function getPendingOIDCProfile(
   accountId: string
 ): Promise<Record<string, unknown> | null> {
   try {
-    const redis = await getPublisherClient();
+    const valkey = await getPublisherClient();
     const key = `${OIDC_PROFILE_PREFIX}${accountId}`;
-    const data = await redis.get(key);
+    const data = await valkey.get(key);
 
     if (data) {
-      await redis.del(key); // Clean up after retrieval
+      await valkey.del(key); // Clean up after retrieval
 
       return JSON.parse(data);
     }
 
     return null;
   } catch (error) {
-    authLogger.error({ error, accountId }, "Failed to retrieve OIDC profile from Redis");
+    authLogger.error({ error, accountId }, "Failed to retrieve OIDC profile from Valkey");
 
     return null;
   }
@@ -221,7 +220,16 @@ export function parseOIDCClaims(
     .filter((g) => g.toLowerCase().startsWith(prefixLower))
     .map((g) => g.slice(cfg.householdPrefix.length))
     .filter((name) => name.length > 0)
-    .sort(); // Alphabetical for deterministic "first wins"
+    .filter((name) => {
+      // Every sign-up's household carries the default name, so it never identifies one.
+      const isDefault = name.trim().toLowerCase() === NEW_HOUSEHOLD_NAME.toLowerCase();
+
+      if (isDefault)
+        authLogger.warn({ claim: name }, "OIDC household claim names the default household");
+
+      return !isDefault;
+    })
+    .sort((a, b) => a.localeCompare(b, "en")); // Alphabetical, case aside, for deterministic "first wins"
 
   const householdName = householdGroups[0] ?? null;
 
@@ -236,10 +244,35 @@ export function parseOIDCClaims(
 }
 
 /**
+ * Sync admin status from the claim, without ever demoting the server owner.
+ *
+ * The very first user is created as owner and admin at once, and the account
+ * hook that lands us here fires on that same sign-in: an unguarded sync would
+ * strip admin straight back off whenever the token carries no admin group,
+ * leaving the owner of a fresh server marked as a plain member.
+ */
+async function syncAdminStatus(userId: string, isAdmin: boolean): Promise<void> {
+  if (isAdmin) {
+    await setUserAdminStatus(userId, true);
+    authLogger.info({ userId }, "User granted admin via OIDC claim");
+
+    return;
+  }
+
+  if (await isUserServerOwner(userId)) {
+    authLogger.debug({ userId }, "Server owner keeps admin despite absent OIDC admin claim");
+
+    return;
+  }
+
+  await setUserAdminStatus(userId, false);
+}
+
+/**
  * Process OIDC claims for a user after login
  * - Only processes if claim mapping is enabled
  * - Updates admin status on every login
- * - Joins household only if user is not already in one
+ * - Places an account still in a household of one in the claimed household
  */
 export async function processClaimsForUser(
   userId: string,
@@ -262,64 +295,69 @@ export async function processClaimsForUser(
     "Processing OIDC claims for user"
   );
 
-  // Always sync admin status based on claims
-  await setUserAdminStatus(userId, claims.isAdmin);
+  await syncAdminStatus(userId, claims.isAdmin);
 
-  if (claims.isAdmin) {
-    authLogger.info({ userId }, "User granted admin via OIDC claim");
-  }
-
-  // Only process household if user has a claim and is not already in a household
+  // A claim places only an account still in a household of one; a shared household keeps them.
   if (claims.householdName) {
-    const existingHousehold = await getHouseholdForUser(userId);
+    const current = await getHouseholdForUser(userId);
 
-    if (existingHousehold) {
+    if (!current || current.users.length > 1) {
       authLogger.debug(
-        {
-          userId,
-          existingHousehold: existingHousehold.name,
-          claimedHousehold: claims.householdName,
-        },
-        "User already in household, skipping claim-based assignment"
+        { userId, claimedHousehold: claims.householdName },
+        "User shares a household, skipping claim-based assignment"
       );
 
       return;
     }
 
-    // Find or create the household
-    const household = await findOrCreateHouseholdByName(claims.householdName, userId);
+    const claimed = await findHouseholdByName(claims.householdName);
 
-    // Get existing members before adding the new user (for notifications)
-    const existingMembers = await getUsersByHouseholdId(household.id);
-    const existingMemberIds = existingMembers.map((m) => m.userId);
+    if (claimed?.id === current.id) return;
 
-    // Add user to household
-    const membership = (await addUserToHousehold({
-      householdId: household.id,
-      userId,
-    })) as Awaited<ReturnType<typeof addUserToHousehold>> & { version: number };
+    if (!claimed) {
+      // Their household of one becomes the claimed household, unless someone joined it meanwhile.
+      if (!(await renameHouseholdOfOne(userId, claims.householdName))) return;
+      await invalidateHouseholdCacheForUsers([userId]);
+      authLogger.info(
+        { userId, householdId: current.id, householdName: claims.householdName },
+        "Household named from OIDC claim"
+      );
+
+      return;
+    }
+
+    // The join checks the name again under its lock, so a rename meanwhile refuses it.
+    const outcome = await joinHousehold(userId, {
+      householdId: claimed.id,
+      name: claims.householdName,
+    });
+
+    if ("refused" in outcome) {
+      authLogger.info(
+        { userId, householdId: claimed.id, refused: outcome.refused },
+        "OIDC claim names a household the user cannot join yet"
+      );
+
+      return;
+    }
 
     authLogger.info(
-      { userId, householdId: household.id, householdName: claims.householdName },
+      { userId, householdId: claimed.id, householdName: claims.householdName },
       "User joined household via OIDC claim"
     );
 
-    // Emit WebSocket events for real-time sync
-    const user = await getUserById(userId);
-    const userInfo = {
-      id: userId,
-      name: user?.name ?? null,
-      isAdmin: false,
-      version: membership.version,
-    } as HouseholdUserInfo;
-
-    // Notify existing household members about the new user
-    householdEmitter.emitToHousehold(household.id, "userJoined", { user: userInfo });
-
-    // Invalidate cache for all affected users
-    await invalidateHouseholdCacheForUsers([userId, ...existingMemberIds]);
-
-    // Emit connection invalidation for the joining user to refresh their session
-    await emitConnectionInvalidation(userId, "household-joined-via-oidc");
+    await announceHouseholdJoin({
+      householdId: claimed.id,
+      user: {
+        id: userId,
+        name: async () => (await getUserById(userId))?.name ?? null,
+        version: outcome.joined.version,
+      },
+      memberIds: outcome.memberIds,
+      reason: "household-joined-via-oidc",
+      leftHouseholdId: outcome.leftHouseholdId,
+      removedShares: outcome.removedShares,
+      moved: outcome.moved,
+    });
   }
 }

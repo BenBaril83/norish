@@ -1,28 +1,37 @@
 "use client";
 
-import { ChangeEvent, memo, useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { useCalendarContext } from "@/app/(app)/calendar/context";
+import { ChangeEvent, memo, useEffect, useRef, useState, useTransition } from "react";
 import Panel from "@/components/Panel/Panel";
 import { ActionButton } from "@/components/shared/action-button";
+import {
+  CompletionButtons,
+  GhostText,
+  useCompletionField,
+} from "@/components/shared/completion-field";
 import { SlotDropdown } from "@/components/shared/slot-dropdown";
 import MiniRecipeSkeleton from "@/components/skeleton/mini-recipe-skeleton";
-import { useRandomRecipe, useRecipesQuery } from "@/hooks/recipes";
 import { Input } from "@heroui/react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AnimatePresence, motion } from "motion/react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
-import { RecipeCategory, RecipeDashboardDTO, Slot } from "@norish/shared/contracts";
-import { dateKey } from "@norish/shared/lib/helpers";
+import { useSlotPlanning } from "@norish/shared-react/calendar";
+import { slotTranslationKeys } from "@norish/shared-react/calendar/todays-meals";
+import {
+  useRandomRecipe,
+  useRecipeListSubscription,
+  useRecipesQuery,
+} from "@norish/shared-react/recipes";
+import { RecipeDashboardDTO, Slot } from "@norish/shared/contracts";
+import { addBasePath } from "@norish/shared/lib/base-path";
+import { completionsFor } from "@norish/shared/lib/completions";
+
+import { useAfterPlanning } from "./after-planning";
 
 const ESTIMATED_ITEM_HEIGHT = 88; // ~80px image + 8px padding
+// How many of the top results' titles are offered as Completions.
+const TOP_RESULTS = 5;
 
-const SLOT_TO_CATEGORY: Record<Slot, RecipeCategory> = {
-  Breakfast: "Breakfast",
-  Lunch: "Lunch",
-  Dinner: "Dinner",
-  Snack: "Snack",
-};
 type MiniRecipesProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,7 +54,11 @@ const MiniRecipeItem = memo(function MiniRecipeItem({
     <div className="hover:bg-surface-secondary flex cursor-pointer items-start gap-3 rounded-md px-2 py-2">
       <div className="bg-surface-tertiary relative h-20 w-20 shrink-0 overflow-hidden rounded-md">
         {recipe.image && (
-          <img alt={recipe.name} className="h-full w-full object-cover" src={recipe.image} />
+          <img
+            alt={recipe.name}
+            className="h-full w-full object-cover"
+            src={addBasePath(recipe.image)}
+          />
         )}
       </div>
       <div className="flex min-w-0 flex-col">
@@ -54,6 +67,7 @@ const MiniRecipeItem = memo(function MiniRecipeItem({
       </div>
     </div>
   );
+
   if (slot) {
     return (
       <div
@@ -72,6 +86,7 @@ const MiniRecipeItem = memo(function MiniRecipeItem({
       </div>
     );
   }
+
   return (
     <SlotDropdown ariaLabel="Choose slot" onSelectSlot={(slot) => onPlan(recipe, slot)}>
       {content}
@@ -95,6 +110,10 @@ const VirtualizedRecipeList = memo(function VirtualizedRecipeList({
   onPlan: (recipe: RecipeDashboardDTO, slot: Slot) => void;
   slot?: Slot;
 }) {
+  // TanStack Virtual hands back one mutable instance, so compiled memoisation
+  // would keep its first rows.
+  "use no memo";
+
   const parentRef = useRef<HTMLDivElement>(null);
   const loadMoreTriggeredRef = useRef(false);
   const virtualizer = useVirtualizer({
@@ -110,10 +129,12 @@ const VirtualizedRecipeList = memo(function VirtualizedRecipeList({
   useEffect(() => {
     if (virtualItems.length === 0) return;
     const lastItem = virtualItems[virtualItems.length - 1];
+
     if (!lastItem) return;
 
     // Check if we're within 3 items of the end
     const isNearEnd = lastItem.index >= recipes.length - 3;
+
     if (isNearEnd && !isLoading && !loadMoreTriggeredRef.current) {
       loadMoreTriggeredRef.current = true;
       loadMore();
@@ -132,6 +153,7 @@ const VirtualizedRecipeList = memo(function VirtualizedRecipeList({
       </div>
     );
   }
+
   return (
     <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
       <div
@@ -143,9 +165,11 @@ const VirtualizedRecipeList = memo(function VirtualizedRecipeList({
       >
         {virtualItems.map((virtualItem) => {
           const recipe = recipes[virtualItem.index];
+
           if (!recipe) {
             return null;
           }
+
           return (
             <div
               key={virtualItem.key}
@@ -167,21 +191,22 @@ const VirtualizedRecipeList = memo(function VirtualizedRecipeList({
     </div>
   );
 });
+
 function MiniRecipesContent({
   date,
   onOpenChange,
+  onPlanned,
   slot,
 }: {
   date: Date;
   onOpenChange: (open: boolean) => void;
+  onPlanned: (recipeId: string) => void;
   slot?: Slot;
 }) {
   const t = useTranslations("calendar.panel");
   const [rawInput, setRawInput] = useState("");
   const [search, setSearch] = useState("");
   const [, startTransition] = useTransition();
-  const [isRandomLoading, setIsRandomLoading] = useState(false);
-  const { planMeal, planNote } = useCalendarContext();
   const { getRandomRecipe } = useRandomRecipe();
   const {
     recipes,
@@ -192,50 +217,33 @@ function MiniRecipesContent({
   } = useRecipesQuery({
     search: search || undefined,
   });
-  const dateString = dateKey(date);
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+
+  useRecipeListSubscription();
+  const setText = (value: string) => {
     setRawInput(value);
     startTransition(() => {
       setSearch(value.trim());
     });
   };
-  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
-  const handlePlan = useCallback(
-    (recipe: RecipeDashboardDTO, slot: Slot) => {
-      planMeal(dateString, slot, recipe.id);
-      close();
-    },
-    [dateString, close, planMeal]
-  );
-  const handleRandomSelect = useCallback(async () => {
-    if (!slot) return;
-    setIsRandomLoading(true);
-    try {
-      const result = await getRandomRecipe(SLOT_TO_CATEGORY[slot]);
-      if (result) {
-        planMeal(dateString, slot, result.id);
-        close();
-      }
-    } finally {
-      setIsRandomLoading(false);
-    }
-  }, [slot, getRandomRecipe, planMeal, dateString, close]);
-  const handlePlanNote = useCallback(
-    (targetSlot: Slot) => {
-      if (rawInput.trim()) {
-        planNote(dateString, targetSlot, rawInput.trim());
-        close();
-      }
-    },
-    [dateString, rawInput, close, planNote]
-  );
-  const handleDirectNote = useCallback(() => {
-    if (slot && rawInput.trim()) {
-      planNote(dateString, slot, rawInput.trim());
-      close();
-    }
-  }, [slot, rawInput, dateString, close, planNote]);
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => setText(e.target.value);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const field = useCompletionField({
+    value: rawInput,
+    completions: completionsFor(
+      rawInput,
+      recipes.slice(0, TOP_RESULTS).map((recipe) => recipe.name)
+    ),
+    onValueChange: setText,
+    inputRef,
+  });
+  const { isRandomLoading, planRecipe, planRandom, planNote } = useSlotPlanning({
+    date,
+    slot,
+    getRandomRecipe,
+    close: () => onOpenChange(false),
+    onPlanned,
+  });
+
   if (error) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -256,17 +264,24 @@ function MiniRecipesContent({
   }
   const showAddNote = rawInput.trim().length > 0;
   const showRandom = !showAddNote && slot !== undefined;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <Input
-        placeholder={t("searchPlaceholder")}
-        style={{
-          fontSize: "16px",
-        }}
-        variant="secondary"
-        value={rawInput}
-        onChange={handleInputChange}
-      />
+      <div className="relative">
+        <Input
+          ref={inputRef}
+          fullWidth
+          placeholder={t("searchPlaceholder")}
+          style={{
+            fontSize: "16px",
+          }}
+          variant="secondary"
+          value={rawInput}
+          {...field.inputProps}
+        />
+        <GhostText field={field} testId="mini-recipes-ghost" />
+      </div>
+      <CompletionButtons field={field} shows="fill" />
 
       <AnimatePresence mode="wait">
         {showAddNote && (
@@ -297,7 +312,7 @@ function MiniRecipesContent({
                 action="add"
                 className="max-w-full min-w-16 justify-center"
                 size="sm"
-                onPress={handleDirectNote}
+                onPress={() => planNote(rawInput)}
               >
                 <span className="min-w-0 truncate">
                   {t("addNote", {
@@ -306,7 +321,10 @@ function MiniRecipesContent({
                 </span>
               </ActionButton>
             ) : (
-              <SlotDropdown ariaLabel="Choose slot for note" onSelectSlot={handlePlanNote}>
+              <SlotDropdown
+                ariaLabel="Choose slot for note"
+                onSelectSlot={(targetSlot) => planNote(rawInput, targetSlot)}
+              >
                 <ActionButton action="add" className="max-w-full min-w-16 justify-center" size="sm">
                   <span className="min-w-0 truncate">
                     {t("addNote", {
@@ -344,10 +362,11 @@ function MiniRecipesContent({
             <ActionButton
               fullWidth
               action="random"
+              variant="secondary"
               className="max-w-full min-w-16 justify-center"
               isPending={isRandomLoading}
               size="sm"
-              onPress={handleRandomSelect}
+              onPress={planRandom}
               showIcon={!isRandomLoading}
             >
               {t("randomRecipe")}
@@ -362,24 +381,38 @@ function MiniRecipesContent({
         noRecipesFound={t("noRecipesFound")}
         recipes={recipes}
         slot={slot}
-        onPlan={handlePlan}
+        onPlan={planRecipe}
       />
     </div>
   );
 }
 export default function MiniRecipes({ open, onOpenChange, date, slot }: MiniRecipesProps) {
   const t = useTranslations("calendar.panel");
+  const tSlots = useTranslations("common.slots");
+  const locale = useLocale();
+  // The meal being filled, so the sheet says which one: "Dinner · Wed, Oct 7".
+  const title = slot
+    ? `${tSlots(slotTranslationKeys[slot])} · ${new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }).format(date)}`
+    : t("addRecipe");
+  const { afterPlanning, afterPlanningPanel } = useAfterPlanning();
+
   return (
-    <Panel
-      backdropVariant="blur"
-      open={open}
-      panelClassName="h-[80dvh]"
-      title={t("addRecipe")}
-      onOpenChange={onOpenChange}
-    >
-      <Panel.Body className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {open && <MiniRecipesContent date={date} slot={slot} onOpenChange={onOpenChange} />}
-      </Panel.Body>
-    </Panel>
+    <>
+      <Panel open={open} panelClassName="h-[80dvh]" title={title} onOpenChange={onOpenChange}>
+        <Panel.Body fills>
+          <MiniRecipesContent
+            date={date}
+            slot={slot}
+            onOpenChange={onOpenChange}
+            onPlanned={afterPlanning}
+          />
+        </Panel.Body>
+      </Panel>
+      {afterPlanningPanel}
+    </>
   );
 }

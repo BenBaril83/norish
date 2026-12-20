@@ -21,7 +21,6 @@ function retained(state: string, origin: "automatic" | "manual" = "automatic", r
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
   getJob.mockResolvedValue(null);
 });
 
@@ -37,6 +36,7 @@ describe("getRecipeEnrichmentStatus", () => {
       "nutrition-estimation",
       "recipe-provenance",
       "ingredient-linking",
+      "image-generation",
     ]);
     expect(status.kinds.every((entry) => entry.state === "idle")).toBe(true);
   });

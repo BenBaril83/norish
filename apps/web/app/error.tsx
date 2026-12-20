@@ -1,28 +1,35 @@
 "use client";
 
 import { useEffect } from "react";
+import { ErrorView } from "@/components/shared/error-view";
 
 import { createClientLogger } from "@norish/shared/lib/logger";
 
 const log = createClientLogger("Error");
 
-export default function Error({ error, reset }: { error: Error; reset: () => void }) {
+export default function ErrorPage({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
   useEffect(() => {
-    // Log the error to an error reporting service
-    log.error({ err: error }, "Unhandled error");
+    // Spelled out rather than handed over whole: the dev server forwards this
+    // console line to a terminal by stringifying it, and an Error stringifies
+    // to "[object Error]" — which is how a crash reaches a maintainer saying
+    // nothing at all.
+    log.error(
+      {
+        err: error.message,
+        name: error.name,
+        digest: error.digest,
+        stack: error.stack,
+      },
+      "Unhandled error"
+    );
   }, [error]);
 
-  return (
-    <div>
-      <h2>Something went wrong!</h2>
-      <button
-        onClick={
-          // Attempt to recover by trying to re-render the segment
-          () => reset()
-        }
-      >
-        Try again
-      </button>
-    </div>
-  );
+  // Fetches the segment again and re-renders it.
+  return <ErrorView onRetry={() => retry()} />;
 }

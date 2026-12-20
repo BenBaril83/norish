@@ -9,6 +9,8 @@ import { recipeIngredients, stepImages, stepIngredients, steps } from "@norish/d
 import { StepSelectBaseSchema } from "@norish/shared/contracts/zod/steps";
 import { stripHtmlTags } from "@norish/shared/lib/helpers";
 
+import { assertOwnRecipeMedia } from "./recipe-media-references";
+
 const StepArraySchema = z.array(StepSelectBaseSchema);
 
 export type StepInsertWithImages = StepInsertDto & {
@@ -107,6 +109,9 @@ export async function createManyRecipeStepsTx(
     .filter((s) => s.step.length > 0 && s.recipeId);
 
   if (cleaned.length === 0) return [];
+  for (const step of cleaned) {
+    assertOwnRecipeMedia(step.recipeId, { steps: (step.images ?? []).map((i) => i.image) });
+  }
 
   const seen = new Set<string>();
   const unique = cleaned.filter((s) => {
@@ -239,4 +244,44 @@ export async function listAllStepImageUrls(): Promise<string[]> {
   const rows = await db.select({ image: stepImages.image }).from(stepImages);
 
   return rows.map((row) => row.image);
+}
+
+/** One step's use of one line, both found by order within a measurement system. */
+export interface StepIngredientLink {
+  systemUsed: "metric" | "us";
+  stepOrder: number;
+  ingredientOrder: number;
+  share: number;
+}
+
+/**
+ * Attach one Step Ingredient to the step at `stepOrder`, its line found by order in the same
+ * system, beside any it has; false where the recipe has no such step or line.
+ */
+export async function attachStepIngredient(
+  recipeId: string,
+  link: StepIngredientLink
+): Promise<boolean> {
+  return await db.transaction(async (tx) => {
+    const [step] = await tx
+      .select({ id: steps.id })
+      .from(steps)
+      .where(
+        and(
+          eq(steps.recipeId, recipeId),
+          eq(steps.systemUsed, link.systemUsed),
+          eq(steps.order, String(link.stepOrder))
+        )
+      )
+      .limit(1);
+    const lineIds = await loadIngredientLineIdsByOrderTx(tx, recipeId, link.systemUsed);
+    const recipeIngredientId = lineIds.get(link.ingredientOrder);
+
+    if (!step || !recipeIngredientId) return false;
+    await tx
+      .insert(stepIngredients)
+      .values({ stepId: step.id, recipeIngredientId, share: String(link.share), order: "0" });
+
+    return true;
+  });
 }

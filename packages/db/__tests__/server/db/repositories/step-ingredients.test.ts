@@ -9,18 +9,17 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { FullRecipeDTO, User } from "@norish/shared/contracts";
-import {
-  createRecipeWithRefs,
-  getRecipeFull,
-  updateRecipeWithRefs,
-} from "@norish/db/repositories/recipes";
+import { getRecipeFull } from "@norish/db/repositories/recipes";
+import { attachStepIngredient } from "@norish/db/repositories/steps";
 import * as schema from "@norish/db/schema";
+import { deriveStepIngredientAmount } from "@norish/shared/lib/step-ingredients";
 
 import { getTestDb } from "../../../helpers/db-test-helpers";
+import { createRecipeWithRefs, updateRecipeWithRefs } from "../../../helpers/recipe-writes";
 import { RepositoryTestBase } from "../../../helpers/repository-test-base";
 
 describe("Step Ingredients", () => {
@@ -131,21 +130,45 @@ describe("Step Ingredients", () => {
       ]);
     });
 
+    it("keeps a share at the precision an entered amount needs to read back as itself", async () => {
+      // "150 of the 650 g" is entered as an amount and stored as the quotient.
+      // A column rounding that to four decimals read back as 150.02 g on the
+      // recipe page (issue #550); the stored share must multiply back exactly.
+      const input = dualSystemInsert();
+
+      input.recipeIngredients[1]!.amount = 650;
+      input.steps[1]!.stepIngredients = [{ ingredientOrder: 1, share: 150 / 650, order: 0 }];
+
+      const created = await createRecipeWithRefs(randomUUID(), user.id, input);
+      const recipe = await getRecipeFull(created!.recipeId);
+      const step = recipe!.steps.find(
+        (candidate) => candidate.systemUsed === "metric" && Number(candidate.order) === 1
+      );
+      const ref = step?.stepIngredients[0];
+
+      expect(ref?.share).toBe(150 / 650);
+      expect(deriveStepIngredientAmount(650, ref!.share)).toBe(150);
+    });
+
     it("lands each system's references on that system's own line rows", async () => {
       const created = await createRecipeWithRefs(randomUUID(), user.id, dualSystemInsert());
       const db = getTestDb();
 
-      const rows = await db.execute(sql`
-        select ri.system_used as system, ri.amount
-          from step_ingredients si
-          join steps s on s.id = si.step_id
-          join recipe_ingredients ri on ri.id = si.recipe_ingredient_id
-         where s.recipe_id = ${created!.recipeId}
-           and ri."order" = '0'
-      `);
-      const bySystem = new Map(
-        (rows.rows as { system: string; amount: string }[]).map((row) => [row.system, row.amount])
-      );
+      const rows = await db
+        .select({
+          system: schema.recipeIngredients.systemUsed,
+          amount: schema.recipeIngredients.amount,
+        })
+        .from(schema.stepIngredients)
+        .innerJoin(schema.steps, eq(schema.steps.id, schema.stepIngredients.stepId))
+        .innerJoin(
+          schema.recipeIngredients,
+          eq(schema.recipeIngredients.id, schema.stepIngredients.recipeIngredientId)
+        )
+        .where(
+          and(eq(schema.steps.recipeId, created!.recipeId), eq(schema.recipeIngredients.order, "0"))
+        );
+      const bySystem = new Map(rows.map((row) => [row.system, row.amount]));
 
       // The metric "add half the water" points at 50 ml; the US one at ¼ cup.
       expect(bySystem.get("metric")).toBe("50.000");
@@ -162,6 +185,47 @@ describe("Step Ingredients", () => {
       const metricSteps = recipe!.steps.filter((step) => step.systemUsed === "metric");
 
       expect(metricSteps[0]?.stepIngredients).toEqual([]);
+    });
+  });
+
+  describe("attachStepIngredient", () => {
+    it("links a step to a line in one system only", async () => {
+      const created = await createRecipeWithRefs(randomUUID(), user.id, dualSystemInsert());
+      const recipeId = created!.recipeId;
+
+      expect(
+        await attachStepIngredient(recipeId, {
+          systemUsed: "us",
+          stepOrder: 0,
+          ingredientOrder: 1,
+          share: 1,
+        })
+      ).toBe(true);
+
+      const recipe = await getRecipeFull(recipeId);
+      const firstStep = (system: string) =>
+        recipe!.steps.find((step) => step.systemUsed === system && Number(step.order) === 0);
+
+      expect(firstStep("us")?.stepIngredients).toContainEqual({
+        ingredientOrder: 1,
+        share: 1,
+        order: 0,
+      });
+      expect(firstStep("metric")?.stepIngredients).toEqual([
+        { ingredientOrder: 0, share: 0.5, order: 0 },
+      ]);
+    });
+
+    it("answers false for a step or line the recipe does not have", async () => {
+      const created = await createRecipeWithRefs(randomUUID(), user.id, dualSystemInsert());
+      const link = { systemUsed: "metric" as const, stepOrder: 0, ingredientOrder: 0, share: 1 };
+      const refsBefore = await countStoredRefs();
+
+      expect(await attachStepIngredient(created!.recipeId, { ...link, stepOrder: 9 })).toBe(false);
+      expect(await attachStepIngredient(created!.recipeId, { ...link, ingredientOrder: 9 })).toBe(
+        false
+      );
+      expect(await countStoredRefs()).toBe(refsBefore);
     });
   });
 
@@ -323,7 +387,7 @@ describe("Step Ingredients", () => {
 
       expect(await countStoredRefs()).toBeGreaterThan(0);
 
-      await db.execute(sql`delete from recipes where id = ${created!.recipeId}`);
+      await db.delete(schema.recipes).where(eq(schema.recipes.id, created!.recipeId));
 
       expect(await countStoredRefs()).toBe(0);
     });

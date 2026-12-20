@@ -3,7 +3,10 @@ import { z } from "zod";
 
 import { measurementSystemEnum, recipes } from "@norish/db-schema/schema";
 
+import { primaryRecipeImage } from "../../lib/recipe-media";
+import { ExtraNutrientsSchema } from "../nutrients";
 import { CuisineSummarySchema } from "./cuisine";
+import { StoredCategoryNameSchema } from "./list-entry";
 import { RecipeImagesArraySchema, RecipeImageSchema } from "./recipe-images";
 import {
   RecipeIngredientInputBaseSchema,
@@ -14,18 +17,26 @@ import { RecipeVideosArraySchema, RecipeVideoSchema } from "./recipe-videos";
 import { StepOutputSchema, StepStepSchema } from "./steps";
 import { TagNameSchema, TagSummarySchema } from "./tag";
 
-export const recipeCategorySchema = z.enum(["Breakfast", "Lunch", "Dinner", "Snack"]);
+/** A Category name as a write or filter takes it: trimmed, inner whitespace collapsed (ADR-0040);
+ * only a new entry is bounded. */
+export const recipeCategorySchema = StoredCategoryNameSchema;
 
-export const RecipeSelectBaseSchema = createSelectSchema(recipes).extend({
-  userId: z.string().nullable(),
-});
-export const RecipeInsertBaseSchema = createInsertSchema(recipes).omit({
-  id: true,
-  updatedAt: true,
-  createdAt: true,
-  userId: true, // set from session server-side
-});
-export const RecipeUpdateBaseSchema = createUpdateSchema(recipes);
+// The stored nutrients beyond the four, by the catalogue's keys rather than as any JSON.
+const nutritionExtras = ExtraNutrientsSchema.nullish();
+
+const RecipeSelectBaseSchema = createSelectSchema(recipes).extend({ nutritionExtras });
+export const RecipeInsertBaseSchema = createInsertSchema(recipes)
+  .omit({
+    id: true,
+    updatedAt: true,
+    createdAt: true,
+    userId: true, // set from session server-side
+    householdId: true, // the Owner's, set by the database
+  })
+  .extend({ nutritionExtras });
+const RecipeUpdateBaseSchema = createUpdateSchema(recipes)
+  .omit({ householdId: true })
+  .extend({ nutritionExtras });
 
 export const AuthorSchema = z
   .object({
@@ -38,6 +49,7 @@ export const AuthorSchema = z
 
 export const RecipeDashboardSchema = RecipeSelectBaseSchema.omit({
   systemUsed: true,
+  originalSystem: true,
   fat: true,
   carbs: true,
   protein: true,
@@ -48,12 +60,25 @@ export const RecipeDashboardSchema = RecipeSelectBaseSchema.omit({
   originCountryName: true,
   originRegion: true,
   provenanceNote: true,
+  // The Dish Colour tints recipe pages only (ADR-0023); the library never
+  // tints, so the dashboard has no use for it.
+  dishColor: true,
 }).extend({
+  // The resolved primary image: the first gallery image.
+  image: z.string().nullable(),
   tags: z.array(TagSummarySchema).default([]),
-  categories: z.array(recipeCategorySchema).default([]),
+  categories: z.array(z.string()).default([]),
   author: AuthorSchema,
   averageRating: z.number().nullable().optional(),
   ratingCount: z.number().optional(),
+  pantryCoverage: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe(
+      "Share of the recipe's ingredient lines the household's pantry covers, 0 to 1. Only lists filtered to the pantry in the app carry it."
+    ),
 });
 
 /**
@@ -72,6 +97,9 @@ export const RECIPE_DASHBOARD_KEYS = Object.keys(RecipeDashboardSchema.shape) as
  * the echo actually carries are copied: the full recipe does not compute the
  * dashboard-only aggregates (averageRating, ratingCount), and overwriting
  * them with undefined would wipe live values off the cards.
+ *
+ * The dashboard's `image` is the resolved primary, the first gallery image,
+ * so it is derived from the echo's gallery rather than copied.
  */
 export function patchDashboardRecipeFromFull(
   dashboardRecipe: z.output<typeof RecipeDashboardSchema>,
@@ -86,8 +114,34 @@ export function patchDashboardRecipeFromFull(
     }
   }
 
+  if ("images" in echo) {
+    patched.image = primaryRecipeImage(fullRecipe);
+  }
+
   return patched as z.output<typeof RecipeDashboardSchema>;
 }
+
+/**
+ * The language model's per-serving estimate of the lines a worked-out total
+ * could not count, one share per line under its key (ADR-0039). Derived, not
+ * supplied: a reader's worked-out total adds the share of each line still
+ * left out for them, and it never travels in an archive.
+ */
+export const RecipeNutritionEstimateSchema = z.object({
+  lines: z.array(
+    z.object({
+      key: z.string(),
+      calories: z.number(),
+      fat: z.number(),
+      carbs: z.number(),
+      protein: z.number(),
+      // The other nutrients the model estimated for the line; dropped by an
+      // undeclared key, they would never reach the page.
+      extras: ExtraNutrientsSchema.optional(),
+      combined: z.boolean().optional(),
+    })
+  ),
+});
 
 export const FullRecipeSchema = RecipeSelectBaseSchema.extend({
   recipeIngredients: z.array(RecipeIngredientsWithIdSchema),
@@ -96,14 +150,16 @@ export const FullRecipeSchema = RecipeSelectBaseSchema.extend({
   // Recipe Provenance travels with the recipe, which is why an Offline reader
   // sees exactly what a Live one does and no separate warming is needed.
   cuisines: z.array(CuisineSummarySchema).default([]),
-  categories: z.array(recipeCategorySchema).default([]),
+  categories: z.array(z.string()).default([]),
   author: AuthorSchema,
   images: RecipeImagesArraySchema.default([]),
   videos: RecipeVideosArraySchema.default([]),
+  nutritionEstimate: RecipeNutritionEstimateSchema.nullable().optional(),
 });
 
 export const FullRecipeInsertSchema = RecipeInsertBaseSchema.extend({
-  id: z.uuid().optional(),
+  // A client-made id, in the database's spelling so its media folder matches.
+  id: z.uuid().toLowerCase().optional(),
   recipeIngredients: z.array(RecipeIngredientInputSchema).default([]),
   tags: z.array(TagNameSchema).default([]),
   // Vocabulary row ids, as the recipe form sends them. Names would reintroduce
@@ -121,6 +177,7 @@ export const FullRecipeUpdateSchema = RecipeUpdateBaseSchema.extend({
   // Cuisines are picked from the vocabulary rather than typed, so an editor
   // sends ids. Passing an empty array clears them; omitting leaves them alone.
   cuisines: z.array(z.uuid()).optional(),
+  categories: z.array(recipeCategorySchema).optional(),
   steps: z.array(StepStepSchema).optional(),
   images: z.array(RecipeImageSchema).max(10).optional(),
   videos: z.array(RecipeVideoSchema).optional(),
@@ -129,6 +186,9 @@ export const FullRecipeUpdateSchema = RecipeUpdateBaseSchema.extend({
 export const measurementSystems = measurementSystemEnum.enumValues;
 
 // tRPC input schemas
+/** The longest text `library.suggest` takes; each word adds `like` clauses to its query. */
+export const SUGGEST_TEXT_MAX = 200;
+
 export const RecipeListInputSchema = z.object({
   cursor: z
     .number()
@@ -149,10 +209,7 @@ export const RecipeListInputSchema = z.object({
     .default(["title", "ingredients"])
     .describe("Fields searched when `search` is provided. Defaults to `title` and `ingredients`."),
   tags: z.array(z.string()).optional().describe("Optional tag filter."),
-  categories: z
-    .array(z.enum(["Breakfast", "Lunch", "Dinner", "Snack"]))
-    .optional()
-    .describe("Optional meal category filter."),
+  categories: z.array(recipeCategorySchema).optional().describe("Optional meal category filter."),
   filterMode: z
     .enum(["AND", "OR"])
     .default("OR")
@@ -168,6 +225,12 @@ export const RecipeListInputSchema = z.object({
     .min(1)
     .optional()
     .describe("Optional maximum cooking time in minutes."),
+  usable: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only recipes the caller may plan, favourite or file, leaving out those it only sees through a Household Share."
+    ),
 });
 
 export const RecipeListResultSchema = z.object({
@@ -181,18 +244,28 @@ export const RecipeGetInputSchema = z.object({
 });
 
 export const RecipeDeleteInputSchema = z.object({
-  id: z.uuid(),
-  version: z.number().int().positive(),
+  /** Each recipe with the version the reader saw; one edited since is kept. */
+  recipes: z.array(z.object({ id: z.uuid(), version: z.number().int().positive() })).min(1),
 });
 
 export const RecipeImportInputSchema = z.object({
-  url: z.url(),
+  // "www.site.com/recipe" names a page as well as a full link does, so a missing scheme is filled
+  // in. Only a web page is accepted, passed on as parsed, so the host checked is the host fetched.
+  url: z
+    .string()
+    .trim()
+    .transform((url) => (/^[a-z][a-z\d+.-]*:\/\//i.test(url) ? url : `https://${url}`))
+    .pipe(z.url({ protocol: /^https?$/, normalize: true })),
 });
 
 export const RecipeConvertInputSchema = z.object({
   recipeId: z.uuid(),
   targetSystem: z.enum(["metric", "us"]),
   version: z.number().int().positive(),
+  // With AI, the copy in the target system is written again by the language
+  // model; without, an existing copy is switched to and a missing one worked
+  // out from the unit table and the ingredient catalogue.
+  withAI: z.boolean().default(false),
 });
 
 export const RecipeUpdateInputSchema = z.object({
@@ -224,4 +297,31 @@ export const RecipeImportResultSchema = z.object({
   recipeId: z.uuid(),
   status: z.enum(["queued", "exists"]),
   recipe: RecipeDashboardSchema.nullable().optional(),
+  statusUrl: z.string().optional().describe("Relative URL to check the status of this import job"),
+});
+
+export const RecipeImportStatusInputSchema = z.object({
+  recipeId: z.uuid().describe("The recipe ID assigned to the import job"),
+  wait: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(60)
+    .optional()
+    .describe("Optional seconds to wait (long-polling) for the job to complete or fail (max 60)"),
+});
+
+export const RecipeImportStatusSchema = z.object({
+  recipeId: z.uuid().describe("The recipe ID assigned to the import"),
+  url: z.string().optional().describe("Source URL of the recipe being imported"),
+  status: z
+    .enum(["waiting", "active", "completed", "failed"])
+    .describe("Current processing status of the import job"),
+  step: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Current step being executed (e.g. dedupe-check, parsing, saving)"),
+  error: z.string().nullable().optional().describe("Error message if the import failed"),
+  recipe: RecipeDashboardSchema.nullable().optional().describe("Recipe data if import completed"),
 });

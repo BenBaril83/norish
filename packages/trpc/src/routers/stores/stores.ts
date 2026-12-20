@@ -1,27 +1,36 @@
 import { TRPCError } from "@trpc/server";
 
-import { assertHouseholdAccess } from "@norish/auth/permissions";
+import type { StoreSearchAddressResult } from "@norish/shared/contracts";
 import {
   checkStoreNameExistsInHousehold,
   countGroceriesInStore,
   deleteStore,
-  getStoreOwnerId,
+  getStoreById,
   reorderStores,
   updateStore,
 } from "@norish/db/repositories/stores";
+import { requireQueueApiHandler } from "@norish/queue/api-handlers";
 import { trpcLogger as log } from "@norish/shared-server/logger";
+import { groceries } from "@norish/shared-server/realtime/groceries";
+import { stores } from "@norish/shared-server/realtime/stores";
 import {
+  StoreCreateInputSchema,
   StoreCreateSchema,
   StoreDeleteSchema,
   StoreReorderSchema,
+  StoreSearchAddressCheckSchema,
   StoreUpdateInputSchema,
 } from "@norish/shared/contracts/zod";
 
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
-import { groceryEmitter } from "../groceries/emitter";
-import { storeEmitter } from "./emitter";
-import { createStoreData, listStoresData } from "./stores-helpers";
+import {
+  assertAisleNamesUnique,
+  assertStoreAccess,
+  createStoreData,
+  listStoresData,
+  storeExistsForHousehold,
+} from "./stores-helpers";
 import {
   createStoreOutputSchema,
   listStoresOutputSchema,
@@ -32,7 +41,7 @@ const list = authedProcedure.query(async ({ ctx }) => {
   return listStoresData(ctx);
 });
 
-const create = authedProcedure.input(StoreCreateSchema).mutation(async ({ ctx, input }) => {
+const create = authedProcedure.input(StoreCreateInputSchema).mutation(async ({ ctx, input }) => {
   try {
     const createdStore = await createStoreData(ctx, input);
 
@@ -80,17 +89,12 @@ export const createStoreProcedure = authedProcedure
 const update = authedProcedure.input(StoreUpdateInputSchema).mutation(async ({ ctx, input }) => {
   log.debug({ userId: ctx.user.id, storeId: input.id }, "Updating store");
 
-  // Check ownership
-  const ownerId = await getStoreOwnerId(input.id);
-
-  if (!ownerId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Store not found" });
-  }
-  await assertHouseholdAccess(ctx.user.id, ownerId);
+  // A Store another member deleted lost to an earlier write: stale, as a changed version is.
+  if (!(await storeExistsForHousehold(ctx, input.id))) return { success: true, stale: true };
 
   // Check for duplicate name if name is being changed
   if (input.name) {
-    const exists = await checkStoreNameExistsInHousehold(input.name, ctx.userIds, input.id);
+    const exists = await checkStoreNameExistsInHousehold(input.name, ctx.householdId, input.id);
 
     if (exists) {
       throw new TRPCError({
@@ -99,9 +103,12 @@ const update = authedProcedure.input(StoreUpdateInputSchema).mutation(async ({ c
       });
     }
   }
+  // The aisles ride on the same save, whole and in order, and two of them
+  // cannot share a name.
+  assertAisleNamesUnique(input.aisles);
 
   try {
-    const updatedStore = await updateStore(input);
+    const updatedStore = await updateStore(input, ctx.householdId);
 
     if (!updatedStore) {
       log.info(
@@ -109,18 +116,23 @@ const update = authedProcedure.input(StoreUpdateInputSchema).mutation(async ({ c
         "Ignoring stale store update mutation"
       );
 
-      return input.id;
+      return { success: true, stale: true };
     }
 
     log.info({ userId: ctx.user.id, storeId: updatedStore.id }, "Store updated");
-    storeEmitter.emitToHousehold(ctx.householdKey, "updated", {
-      store: updatedStore,
-    });
+    void stores.publish(
+      "updated",
+      {
+        store: updatedStore,
+      },
+      { householdId: ctx.householdId }
+    );
+
+    return { success: true, stale: false };
   } catch (err) {
     log.error({ err, userId: ctx.user.id, storeId: input.id }, "Failed to update store");
+    throw err;
   }
-
-  return input.id;
 });
 
 const remove = authedProcedure.input(StoreDeleteSchema).mutation(async ({ ctx, input }) => {
@@ -131,52 +143,70 @@ const remove = authedProcedure.input(StoreDeleteSchema).mutation(async ({ ctx, i
     "Deleting store"
   );
 
-  // Check ownership
-  const ownerId = await getStoreOwnerId(storeId);
+  // A Store already gone is a delete that already happened: a no-op, not stale.
+  if (!(await storeExistsForHousehold(ctx, storeId))) return { success: true, stale: false };
 
-  if (!ownerId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Store not found" });
-  }
-  await assertHouseholdAccess(ctx.user.id, ownerId);
+  try {
+    const { deletedGroceryIds, movedGroceries, storeDeleted, stale } = await deleteStore(
+      ctx.householdId,
+      storeId,
+      version,
+      deleteGroceries,
+      grocerySnapshot
+    );
 
-  deleteStore(storeId, version, deleteGroceries, grocerySnapshot)
-    .then(({ deletedGroceryIds, storeDeleted, stale }) => {
-      if (stale) {
-        log.info({ userId: ctx.user.id, storeId, version }, "Ignoring stale store delete mutation");
-
-        return;
-      }
-
-      log.info(
-        {
-          userId: ctx.user.id,
-          storeId,
-          deletedGroceryCount: deletedGroceryIds.length,
-          storeDeleted,
-        },
-        "Store delete processed"
+    // Lines moved to Unsorted reach the household as any other move does.
+    if (movedGroceries.length > 0) {
+      void groceries.publish(
+        "updated",
+        { changedGroceries: movedGroceries },
+        { householdId: ctx.householdId }
       );
+    }
 
-      if (storeDeleted) {
-        // Emit store deleted event
-        storeEmitter.emitToHousehold(ctx.householdKey, "deleted", {
+    if (stale) {
+      log.info({ userId: ctx.user.id, storeId, version }, "Ignoring stale store delete mutation");
+
+      return { success: true, stale: true };
+    }
+
+    log.info(
+      {
+        userId: ctx.user.id,
+        storeId,
+        deletedGroceryCount: deletedGroceryIds.length,
+        storeDeleted,
+      },
+      "Store delete processed"
+    );
+
+    if (storeDeleted) {
+      void stores.publish(
+        "deleted",
+        {
           storeId,
           deletedGroceryIds,
-        });
-      }
+        },
+        { householdId: ctx.householdId }
+      );
+    }
 
-      // If groceries were deleted, also emit grocery deleted event
-      if (deletedGroceryIds.length > 0) {
-        groceryEmitter.emitToHousehold(ctx.householdKey, "deleted", {
+    if (deletedGroceryIds.length > 0) {
+      void groceries.publish(
+        "deleted",
+        {
           groceryIds: deletedGroceryIds,
-        });
-      }
-    })
-    .catch((err) => {
-      log.error({ err, userId: ctx.user.id, storeId }, "Failed to delete store");
-    });
+        },
+        { householdId: ctx.householdId }
+      );
+    }
 
-  return storeId;
+    // A Store kept for lines this delete was not shown lost to their writer.
+    return { success: true, stale: !storeDeleted };
+  } catch (err) {
+    log.error({ err, userId: ctx.user.id, storeId }, "Failed to delete store");
+    throw err;
+  }
 });
 
 const reorder = authedProcedure.input(StoreReorderSchema).mutation(async ({ ctx, input }) => {
@@ -185,15 +215,15 @@ const reorder = authedProcedure.input(StoreReorderSchema).mutation(async ({ ctx,
   log.debug({ userId: ctx.user.id, storeCount: storeUpdates.length }, "Reordering stores");
 
   try {
-    const reorderedStores = await reorderStores(storeUpdates);
+    const reorderedStores = await reorderStores(storeUpdates, ctx.householdId);
 
-    if (reorderedStores.length === 0) {
+    if (reorderedStores.length === 0 && storeUpdates.length > 0) {
       log.info(
         { userId: ctx.user.id, requestedStoreCount: storeUpdates.length },
         "Ignoring stale store reorder mutation"
       );
 
-      return storeUpdates.map((s) => s.id);
+      return { success: true, stale: true };
     }
 
     if (reorderedStores.length !== storeUpdates.length) {
@@ -209,26 +239,72 @@ const reorder = authedProcedure.input(StoreReorderSchema).mutation(async ({ ctx,
       log.info({ userId: ctx.user.id, storeCount: reorderedStores.length }, "Stores reordered");
     }
 
-    storeEmitter.emitToHousehold(ctx.householdKey, "reordered", {
-      stores: reorderedStores,
-    });
+    void stores.publish(
+      "reordered",
+      {
+        stores: reorderedStores,
+      },
+      { householdId: ctx.householdId }
+    );
+
+    return { success: true, stale: reorderedStores.length !== storeUpdates.length };
   } catch (err) {
     log.error({ err, userId: ctx.user.id }, "Failed to reorder stores");
+    throw err;
   }
-
-  return storeUpdates.map((s) => s.id);
 });
 
 const getGroceryCount = authedProcedure.input(storeIdInputSchema).query(async ({ ctx, input }) => {
-  const ownerId = await getStoreOwnerId(input.storeId);
+  await assertStoreAccess(ctx, input.storeId);
 
-  if (!ownerId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Store not found" });
-  }
-  await assertHouseholdAccess(ctx.user.id, ownerId);
-
-  return countGroceriesInStore(input.storeId);
+  return countGroceriesInStore(input.storeId, ctx.householdId);
 });
+
+/**
+ * Ask a Store's shop whether Norish can search it, and find the way in when
+ * the Store has only a website. The probe is the user's own term: a fixed
+ * English word would report "no products" against a Polish shop that works
+ * perfectly, blaming the address for the probe's failure. Verification
+ * informs; the Store is already saved either way.
+ */
+const checkSearchAddress = authedProcedure
+  .input(StoreSearchAddressCheckSchema)
+  .mutation(async ({ ctx, input }): Promise<StoreSearchAddressResult> => {
+    await assertStoreAccess(ctx, input.storeId);
+    const store = await getStoreById(input.storeId, ctx.householdId);
+
+    if (!store) throw new TRPCError({ code: "NOT_FOUND", message: "Store not found" });
+
+    // What the client just saved wins over what the row still says, and a
+    // field the client cleared is cleared: `null` is an answer, `undefined`
+    // is the field not having been sent. The update this rides beside is
+    // optimistic and may land after this read.
+    let searchAddress =
+      input.searchAddress === undefined ? store.searchAddress : input.searchAddress;
+    const website = input.website === undefined ? store.website : input.website;
+
+    if (!searchAddress && website) {
+      searchAddress = await requireQueueApiHandler("discoverSearchAddress")(website);
+
+      if (searchAddress) {
+        const saved = await updateStore({ id: store.id, searchAddress }, ctx.householdId);
+
+        if (saved) {
+          void stores.publish("updated", { store: saved }, { householdId: ctx.householdId });
+        }
+      }
+    }
+    if (!searchAddress) return { searchAddress: null, outcome: "no-address" };
+
+    const check = await requireQueueApiHandler("verifySearchAddress")(
+      searchAddress,
+      input.term ?? null
+    );
+
+    log.info({ userId: ctx.user.id, storeId: store.id, ...check }, "Checked a Search Address");
+
+    return { searchAddress, ...check };
+  });
 
 export const storesProcedures = router({
   list,
@@ -237,4 +313,5 @@ export const storesProcedures = router({
   delete: remove,
   reorder,
   getGroceryCount,
+  checkSearchAddress,
 });

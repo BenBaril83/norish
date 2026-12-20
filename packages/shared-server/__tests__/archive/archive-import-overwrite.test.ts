@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // @vitest-environment node
 
@@ -28,6 +28,28 @@ vi.mock("@norish/config/env-config-server", () => ({
   },
 }));
 
+// Resolving the lines is the resolver's concern, not the import loop's.
+vi.mock("@norish/shared-server/ingredients/recipe-lines", () => ({
+  withResolvedIngredients: vi.fn(async (payload: object) => ({
+    ...payload,
+    ingredientResolutions: new Map(),
+  })),
+  createResolvedRecipe: vi.fn(async (id: string, userId: unknown, payload: object) =>
+    mockCreateRecipeWithRefs(id, userId, { ...payload, ingredientResolutions: new Map() })
+  ),
+  updateResolvedRecipe: vi.fn(
+    async (id: string, userId: unknown, payload: object, _actor: unknown, version?: number) =>
+      version === undefined
+        ? mockUpdateRecipeWithRefs(id, userId, { ...payload, ingredientResolutions: new Map() })
+        : mockUpdateRecipeWithRefs(
+            id,
+            userId,
+            { ...payload, ingredientResolutions: new Map() },
+            version
+          )
+  ),
+}));
+
 vi.mock("@norish/db", () => ({
   findExistingRecipe: mockFindExistingRecipe,
   createRecipeWithRefs: mockCreateRecipeWithRefs,
@@ -37,6 +59,32 @@ vi.mock("@norish/db", () => ({
 
 vi.mock("@norish/db/repositories/ratings", () => ({
   rateRecipe: mockRateRecipe,
+}));
+
+vi.mock("@norish/db/repositories/favorites", () => ({
+  addFavorite: vi.fn(),
+}));
+
+vi.mock("@norish/db/repositories/cookbooks", () => ({
+  findOwnCookbookIdByTitle: vi.fn(),
+  createCookbook: vi.fn(),
+  addRecipeToCookbook: vi.fn(),
+}));
+
+vi.mock("@norish/db/repositories/categories", () => ({
+  listCategoryNamesForHousehold: vi
+    .fn()
+    .mockResolvedValue(["Breakfast", "Lunch", "Dinner", "Snack"]),
+}));
+vi.mock("@norish/db/repositories/list-entries", () => ({
+  listEntryNames: vi.fn().mockResolvedValue([]),
+  listEntryRows: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock("@norish/shared-server/media/storage", () => ({
+  saveImageBytes: vi.fn(),
+  saveStepImageBytes: vi.fn(),
+  saveVideoBytes: vi.fn(),
 }));
 
 vi.mock("@norish/shared-server/archive/mela-parser", () => ({
@@ -56,22 +104,34 @@ vi.mock("@norish/shared-server/archive/tandoor-parser", () => ({
   parseTandoorRecipeToDTO: vi.fn(),
 }));
 
+vi.mock("@norish/shared-server/archive/recipe-keeper-parser", () => ({
+  readRecipeKeeperHtml: vi.fn().mockResolvedValue(null),
+  countRecipeKeeperRecipes: vi.fn(),
+  extractRecipeKeeperRecipes: vi.fn(),
+  parseRecipeKeeperRecipeToDTO: vi.fn(),
+}));
+
 vi.mock("@norish/shared-server/archive/paprika-parser", () => ({
   extractPaprikaRecipes: mockExtractPaprikaRecipes,
   parsePaprikaRecipeToDTO: mockParsePaprikaRecipeToDTO,
 }));
 
+let parser: typeof import("@norish/shared-server/archive/parser");
+
+// Loaded once, in a hook: the parser's import graph is heavy, and loaded
+// inside a test it spent that test's 5 s budget on a busy machine.
+beforeAll(async () => {
+  parser = await import("@norish/shared-server/archive/parser");
+});
+
 describe("archive importer overwrite behavior", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-
-    mockParseMelaArchive.mockResolvedValue([{ id: "raw-1" }]);
+    mockParseMelaArchive.mockReturnValue([{ id: "raw-1" }]);
     mockParseMelaRecipeToDTO.mockImplementation(async (_raw, recipeId) => ({
       id: recipeId,
       name: "Updated Soup",
       description: "new description",
       url: "https://example.com/soup",
-      image: `/recipes/${recipeId}/cover.jpg`,
       servings: 2,
       systemUsed: "metric",
       prepMinutes: null,
@@ -89,13 +149,12 @@ describe("archive importer overwrite behavior", () => {
       videos: [],
     }));
 
-    mockExtractPaprikaRecipes.mockResolvedValue([]);
+    mockExtractPaprikaRecipes.mockReturnValue([]);
     mockParsePaprikaRecipeToDTO.mockImplementation(async (_raw, recipeId) => ({
       id: recipeId,
       name: "Paprika Soup",
       description: "paprika description",
       url: "https://example.com/paprika-soup",
-      image: null,
       servings: 2,
       systemUsed: "metric",
       prepMinutes: null,
@@ -123,8 +182,10 @@ describe("archive importer overwrite behavior", () => {
     zip.file("recipe.melarecipe", JSON.stringify({ title: "Updated Soup" }));
     const zipBytes = Buffer.from(await zip.generateAsync({ type: "uint8array" }));
 
-    const { importArchive } = await import("@norish/shared-server/archive/parser");
-    const result = await importArchive("user-1", ["user-1"], zipBytes);
+    const result = await parser.importArchive(
+      { userId: "user-1", householdId: "household-1", isServerAdmin: false },
+      zipBytes
+    );
 
     expect(mockUpdateRecipeWithRefs).toHaveBeenCalledWith(
       "existing-recipe-id",
@@ -132,13 +193,12 @@ describe("archive importer overwrite behavior", () => {
       expect.objectContaining({
         id: "existing-recipe-id",
         name: "Updated Soup",
-        image: "/recipes/existing-recipe-id/cover.jpg",
         images: [{ image: "/recipes/existing-recipe-id/gallery.jpg", order: 0 }],
       })
     );
     expect(mockCreateRecipeWithRefs).not.toHaveBeenCalled();
     expect(result.imported).toHaveLength(1);
-    expect(result.skipped).toHaveLength(0);
+    expect(result.notes).toHaveLength(0);
   });
 
   it("allocates the archive recipe ID in parser.ts and persists the same ID", async () => {
@@ -157,9 +217,10 @@ describe("archive importer overwrite behavior", () => {
     zip.file("recipe.melarecipe", JSON.stringify({ title: "Updated Soup" }));
     const zipBytes = Buffer.from(await zip.generateAsync({ type: "uint8array" }));
 
-    const { importArchive } = await import("@norish/shared-server/archive/parser");
-
-    await importArchive("user-1", ["user-1"], zipBytes);
+    await parser.importArchive(
+      { userId: "user-1", householdId: "household-1", isServerAdmin: false },
+      zipBytes
+    );
 
     const parserRecipeId = mockParseMelaRecipeToDTO.mock.calls[0]?.[1];
 
@@ -175,7 +236,7 @@ describe("archive importer overwrite behavior", () => {
     mockFindExistingRecipe.mockResolvedValue(null);
     mockCreateRecipeWithRefs.mockResolvedValue({ status: "inserted", recipeId: "new-recipe-id" });
     mockDashboardRecipe.mockResolvedValue({ id: "new-recipe-id", name: "Paprika Soup" });
-    mockExtractPaprikaRecipes.mockResolvedValue([
+    mockExtractPaprikaRecipes.mockReturnValue([
       {
         recipe: { name: "Paprika Soup", rating: 5 },
         fileName: "recipe.paprikarecipe",
@@ -188,9 +249,10 @@ describe("archive importer overwrite behavior", () => {
     zip.file("recipe.paprikarecipe", "dummy");
     const zipBytes = Buffer.from(await zip.generateAsync({ type: "uint8array" }));
 
-    const { importArchive } = await import("@norish/shared-server/archive/parser");
-
-    await importArchive("user-1", ["user-1"], zipBytes);
+    await parser.importArchive(
+      { userId: "user-1", householdId: "household-1", isServerAdmin: false },
+      zipBytes
+    );
 
     expect(mockRateRecipe).toHaveBeenCalledWith("user-1", "new-recipe-id", 5);
   });
@@ -199,7 +261,7 @@ describe("archive importer overwrite behavior", () => {
     mockFindExistingRecipe.mockResolvedValue(null);
     mockCreateRecipeWithRefs.mockResolvedValue({ status: "inserted", recipeId: "new-recipe-id" });
     mockDashboardRecipe.mockResolvedValue({ id: "new-recipe-id", name: "Paprika Soup" });
-    mockExtractPaprikaRecipes.mockResolvedValue([
+    mockExtractPaprikaRecipes.mockReturnValue([
       {
         recipe: { name: "Paprika Soup", rating: 0 },
         fileName: "recipe.paprikarecipe",
@@ -212,9 +274,10 @@ describe("archive importer overwrite behavior", () => {
     zip.file("recipe.paprikarecipe", "dummy");
     const zipBytes = Buffer.from(await zip.generateAsync({ type: "uint8array" }));
 
-    const { importArchive } = await import("@norish/shared-server/archive/parser");
-
-    await importArchive("user-1", ["user-1"], zipBytes);
+    await parser.importArchive(
+      { userId: "user-1", householdId: "household-1", isServerAdmin: false },
+      zipBytes
+    );
 
     expect(mockRateRecipe).not.toHaveBeenCalled();
   });

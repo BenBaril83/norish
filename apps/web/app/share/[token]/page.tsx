@@ -1,51 +1,14 @@
-"use client";
+import { QuerySeed } from "@/components/query-seed";
+import { SharedLinkScreen } from "@/features/recipes/shared-link-screen";
 
-import { use, useEffect } from "react";
-import AuthLanguageSelector from "@/components/shared/auth-language-selector";
-import { NotFoundView } from "@/components/shared/not-found-view";
-import RecipeSkeleton from "@/components/skeleton/recipe-skeleton";
-import { TimerTicker } from "@/components/timer-dock";
-import { sharedRecipeShareHooks } from "@/hooks/recipes/shared-recipe-hooks";
-import { TRPCClientError } from "@trpc/client";
-import { useTranslations } from "next-intl";
-
-import { SharedRecipePageDesktop } from "./components/shared-recipe-page-desktop";
-import { SharedRecipePageMobile } from "./components/shared-recipe-page-mobile";
-import { PublicRecipeProvider } from "./public/public-recipe-context";
-
-type Props = {
-  params: Promise<{
-    token: string;
-  }>;
-};
-
-function SharedRecipePageContent({ token }: { token: string }) {
-  const { recipe, isLoading, error } = sharedRecipeShareHooks.useSharedRecipeQuery(token);
-  const t = useTranslations("recipes.detail");
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-  if (isLoading) {
-    return <RecipeSkeleton />;
-  }
-  if (!recipe || (error instanceof TRPCClientError && error.data?.code === "NOT_FOUND")) {
-    return <NotFoundView message={t("notFoundMessage")} title={t("notFound")} />;
-  }
+export default async function SharedLinkPage({ params }: PageProps<"/share/[token]">) {
+  const { token } = await params;
 
   return (
-    <PublicRecipeProvider recipe={recipe} token={token}>
-      <TimerTicker />
-      <div className="hidden justify-end pt-4 md:flex md:px-6">
-        <AuthLanguageSelector />
-      </div>
-      <SharedRecipePageDesktop />
-      <SharedRecipePageMobile />
-    </PublicRecipeProvider>
+    <QuerySeed
+      reads={(trpc, client) => [client.query(trpc.shareLinks.getShared.queryOptions({ token }))]}
+    >
+      <SharedLinkScreen recipeId={null} token={token} />
+    </QuerySeed>
   );
-}
-export default function SharedRecipePage({ params }: Props) {
-  const { token } = use(params);
-
-  return <SharedRecipePageContent token={token} />;
 }

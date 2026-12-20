@@ -2,6 +2,7 @@ import { createInsertSchema, createSelectSchema, createUpdateSchema } from "driz
 import { z } from "zod";
 
 import { households, householdUsers } from "@norish/db-schema/schema";
+import { HouseholdNameSchema } from "@norish/shared/lib/household-names";
 
 export const HouseholdSelectBaseSchema = createSelectSchema(households);
 export const HouseholdInsertBaseSchema = createInsertSchema(households).omit({
@@ -81,6 +82,18 @@ export const RegenerateHouseholdJoinCodeInputSchema = z.object({
   version: z.number().int().positive(),
 });
 
+export const RenameHouseholdInputSchema = z.object({
+  householdId: z.uuid(),
+  name: HouseholdNameSchema,
+  version: z.number().int().positive(),
+});
+
+export const HouseholdRenamedEventSchema = z.object({
+  householdId: z.uuid(),
+  name: z.string(),
+  version: z.number().int().positive(),
+});
+
 export const TransferHouseholdAdminInputSchema = z.object({
   householdId: z.uuid(),
   newAdminId: z.string(),
@@ -118,6 +131,11 @@ export const HouseholdJoinCodeRegeneratedEventSchema = z.object({
 
 export const HouseholdAllergiesUpdatedEventSchema = z.object({
   allergies: z.array(z.string()),
+});
+
+export const HouseholdMemberProfileUpdatedEventSchema = z.object({
+  userId: z.string(),
+  image: z.string().nullable(),
 });
 
 export const HouseholdFailedEventSchema = z.object({

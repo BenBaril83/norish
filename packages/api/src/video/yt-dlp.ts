@@ -1,113 +1,113 @@
-import { execFile, execSync } from "node:child_process";
-import fsSync from "node:fs";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
-import YTDlpWrapModule from "yt-dlp-wrap";
+import { decode } from "html-entities";
 
 import type { SiteAuthTokenDecryptedDto } from "@norish/shared/contracts/dto/site-auth-tokens";
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
-import { getVideoConfig } from "@norish/shared-server/config/server-config-loader";
+import {
+  getMaxVideoFileSize,
+  getVideoConfig,
+} from "@norish/shared-server/config/server-config-loader";
+import { childEnv } from "@norish/shared-server/lib/child-env";
+import { signalProcessGroup } from "@norish/shared-server/lib/signal-process-group";
 import { videoLogger as log } from "@norish/shared-server/logger";
+import { getFfmpegPath } from "@norish/shared-server/media/ffmpeg";
 
 import type { VideoMetadata, VideoStream } from "./types";
 import { MediaUnavailableError } from "./errors";
 
-// Handle CJS/ESM interop - the module may be wrapped in a default property
-const YTDlpWrap =
-  (YTDlpWrapModule as unknown as { default?: typeof YTDlpWrapModule }).default ?? YTDlpWrapModule;
-
-const execFileAsync = promisify(execFile);
-
-// Resolve ffmpeg path at runtime
-// In production (Docker), uses system ffmpeg from Alpine packages
-// In development, uses ffmpeg-static npm package
-function getFfmpegPath(): string | null {
-  const binaryName = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
-
-  // Method 1: Check if system ffmpeg is available (production Docker)
-  try {
-    const systemPath = execSync("which ffmpeg", { encoding: "utf8" }).trim();
-
-    if (systemPath && fsSync.existsSync(systemPath)) {
-      log.debug({ ffmpegPath: systemPath }, "Found system ffmpeg");
-
-      return systemPath;
-    }
-  } catch (_err) {
-    // System ffmpeg not found, try npm package
-  }
-
-  // Method 2: Check standard node_modules location (development)
-  const projectRoot = process.cwd();
-  const standardPath = path.join(projectRoot, "node_modules", "ffmpeg-static", binaryName);
-
-  if (fsSync.existsSync(standardPath)) {
-    log.debug({ ffmpegPath: standardPath }, "Found ffmpeg via node_modules");
-
-    return standardPath;
-  }
-
-  // Method 3: Scan pnpm directory for any ffmpeg-static version
-  const pnpmDir = path.join(projectRoot, "node_modules", ".pnpm");
-
-  if (fsSync.existsSync(pnpmDir)) {
-    try {
-      const entries = fsSync.readdirSync(pnpmDir);
-      const ffmpegDir = entries.find((e) => e.startsWith("ffmpeg-static@"));
-
-      if (ffmpegDir) {
-        const pnpmPath = path.join(pnpmDir, ffmpegDir, "node_modules", "ffmpeg-static", binaryName);
-
-        if (fsSync.existsSync(pnpmPath)) {
-          log.debug({ ffmpegPath: pnpmPath }, "Found ffmpeg via pnpm");
-
-          return pnpmPath;
-        }
-      }
-    } catch (err) {
-      log.debug({ err }, "pnpm directory scan failed");
-    }
-  }
-
-  // Method 4: Try the default export from ffmpeg-static
-  try {
-    const ffmpegStatic = require("ffmpeg-static");
-
-    if (typeof ffmpegStatic === "string" && fsSync.existsSync(ffmpegStatic)) {
-      log.debug({ ffmpegPath: ffmpegStatic }, "Found ffmpeg via ffmpeg-static export");
-
-      return ffmpegStatic;
-    }
-  } catch (err) {
-    log.debug({ err }, "ffmpeg-static export failed");
-  }
-
-  // Method 5: Resolve package.json location
-  try {
-    const packageJsonPath = require.resolve("ffmpeg-static/package.json");
-    const packageDir = path.dirname(packageJsonPath);
-    const binaryPath = path.join(packageDir, binaryName);
-
-    if (fsSync.existsSync(binaryPath)) {
-      log.debug({ ffmpegPath: binaryPath }, "Found ffmpeg via package.json resolution");
-
-      return binaryPath;
-    }
-  } catch (err) {
-    log.debug({ err }, "ffmpeg-static package.json resolution failed");
-  }
-
-  log.error("ffmpeg binary not found - video processing will fail");
-
-  return null;
+/** A file name no other download picks, under `prefix`. */
+function uniqueName(prefix: string): string {
+  return `${prefix}-${Date.now()}-${randomUUID()}`;
 }
 
+/** What the binary is called on disk — not what the release calls it. */
 const ytDlpFilename = process.platform === "win32" ? "yt-dlp.exe" : "yt-dlp";
+
+/**
+ * The release asset named plain `yt-dlp`: a Python zipapp behind a
+ * `#!/usr/bin/env python3` line rather than a program that runs on its own.
+ * Only ever the right choice where no self-contained build exists.
+ */
+const ZIPAPP_ASSET = "yt-dlp";
+
+/**
+ * The release asset to fetch for a given host.
+ *
+ * yt-dlp publishes self-contained builds that carry their own certificates
+ * and need no Python at all. The zipapp instead borrows whichever interpreter
+ * the machine happens to put first on PATH and inherits that interpreter's
+ * TLS trust with it — a Python with no CA bundle (a python.org install whose
+ * `Install Certificates.command` was never run is the common one) turns every
+ * fetch into CERTIFICATE_VERIFY_FAILED, on sites that work fine from any
+ * other program on the same machine. The image runs yt-dlp on its own Python,
+ * with certifi's bundle (docker/Dockerfile).
+ *
+ * Pure, so every branch is testable from one machine.
+ */
+export function ytDlpAssetFor(platform: string, arch: string, libc: "glibc" | "musl"): string {
+  if (platform === "win32") {
+    if (arch === "arm64") return "yt-dlp_arm64.exe";
+    if (arch === "ia32") return "yt-dlp_x86.exe";
+
+    return "yt-dlp.exe";
+  }
+
+  // One universal2 build covers both Apple silicon and Intel.
+  if (platform === "darwin") return "yt-dlp_macos";
+
+  if (platform === "linux") {
+    if (arch === "x64") return libc === "musl" ? "yt-dlp_musllinux" : "yt-dlp_linux";
+    if (arch === "arm64") {
+      return libc === "musl" ? "yt-dlp_musllinux_aarch64" : "yt-dlp_linux_aarch64";
+    }
+  }
+
+  // 32-bit ARM is published only as a zip, and the BSDs have no build at all.
+  return ZIPAPP_ASSET;
+}
+
+/**
+ * glibc or musl, read from Node's own report: `glibcVersionRuntime` is absent
+ * on a musl build. Alpine is the case that matters — a glibc binary does not
+ * start there.
+ */
+function hostLibc(): "glibc" | "musl" {
+  if (process.platform !== "linux") return "glibc";
+
+  const report = process.report?.getReport() as
+    { header?: { glibcVersionRuntime?: string } } | undefined;
+
+  return report?.header?.glibcVersionRuntime ? "glibc" : "musl";
+}
+
+function hostYtDlpAsset(): string {
+  return ytDlpAssetFor(process.platform, process.arch, hostLibc());
+}
 
 export const DOWNLOAD_VIDEO_FORMAT_SELECTOR =
   "best[vcodec^=avc1][ext=mp4]/bestvideo[vcodec^=avc1][ext=mp4]+bestaudio[ext=m4a]/bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[ext=mp4]/best";
+
+/**
+ * Arguments for asking yt-dlp what it knows about a URL.
+ *
+ * Deliberately no `-f`. Reading a URL is not downloading it, and a format
+ * selector can only ever make the read fail: `best` matches pre-merged formats
+ * only, so a YouTube or TikTok video published as separate video and audio
+ * streams - or one whose pre-merged entry is Premium-only - answers "Requested
+ * format is not available" and the import dies before it reaches the download.
+ * With no selector yt-dlp applies its own `bv*+ba/b` default, which matches
+ * anything it can fetch, and `videoStreamOf` reads `formats[]` when the
+ * top-level `vcodec` is absent. The download keeps its selector - see
+ * DOWNLOAD_VIDEO_FORMAT_SELECTOR - because that one really is fetching bytes.
+ */
+export const METADATA_PROBE_ARGS = ["--dump-json"] as const;
+
+/** A photo post has no formats, so yt-dlp answers for one only with this; other probes still fail fast. */
+export const PHOTO_POST_PROBE_ARGS = ["--ignore-no-formats-error"] as const;
 
 export const TRANSCRIPTION_AUDIO_FORMAT = "mp3";
 export const TRANSCRIPTION_AUDIO_QUALITY = "64K";
@@ -122,29 +122,210 @@ export const TRANSCRIPTION_AUDIO_FALLBACKS = [
 const ytDlpPath = path.resolve(SERVER_CONFIG.YT_DLP_BIN_DIR, ytDlpFilename);
 const outputDir = path.join(SERVER_CONFIG.UPLOADS_DIR, "video-temp");
 
-async function execYtDlp(args: string[], cwd?: string): Promise<void> {
-  try {
-    await execFileAsync(ytDlpPath, args, {
+/**
+ * The command line for running yt-dlp on one URL.
+ *
+ * The URL comes from imported pages and pasted JSON-LD, so it goes last, behind
+ * `--`: in front of the options, a value starting with `-` was read as one
+ * (`--update-to=<repo>` swapped the binary, GHSA-732x-jh4x-wg8j). Anything but
+ * an http(s) URL never reaches the binary.
+ */
+export function ytDlpArgs(url: string, options: readonly string[]): string[] {
+  const protocol = URL.parse(url)?.protocol;
+
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new Error("Unsupported URL: yt-dlp only fetches http(s) URLs");
+  }
+
+  return [...options, "--", url];
+}
+
+/** Options whose value is a credential: a saved site header, a proxy URL that may hold a login. */
+const CREDENTIAL_OPTIONS = new Set(["--add-header", "--proxy"]);
+
+/** A header value shorter than this is masked only as its whole argument, as alone it is common text. */
+const MASKED_VALUE_LENGTH = 8;
+
+/** `text` with each credential argument in `args` masked, and a long header value on its own too. */
+function withoutCredentials(text: string, args: readonly string[]): string {
+  const credentials = args.filter((_, index) => CREDENTIAL_OPTIONS.has(args[index - 1] ?? ""));
+  // yt-dlp's info JSON shows a header's value alone, in each format's http_headers.
+  const values = args
+    .filter((_, index) => args[index - 1] === "--add-header")
+    .map((header) => header.slice(header.indexOf(":") + 1).trim())
+    .filter((value) => value.length >= MASKED_VALUE_LENGTH);
+
+  return [...credentials, ...values]
+    .filter(Boolean)
+    .reduce((masked, value) => masked.replaceAll(value, "[redacted]"), text);
+}
+
+/**
+ * Why yt-dlp failed, from its message and output with every credential masked. Node's error is
+ * left out: its message and `cmd` hold the whole command line.
+ */
+function ytDlpFailure(error: unknown, args: readonly string[]): Error {
+  const childError = error as Error & { stdout?: string | Buffer; stderr?: string | Buffer };
+  const stderr = childError.stderr?.toString().trim();
+  const stdout = childError.stdout?.toString().trim();
+  const details = [childError.message];
+
+  if (stderr) {
+    details.push(`Stderr:\n${stderr}`);
+  }
+
+  if (stdout) {
+    details.push(`Stdout:\n${stdout}`);
+  }
+
+  return new Error(withoutCredentials(details.join("\n\n"), args));
+}
+
+/**
+ * Longest one yt-dlp run may take. A download at the default 100 MB limit needs about three
+ * minutes at 4 Mbit/s and ten at 1.4 Mbit/s, with the metadata probe and a merge on top.
+ */
+export const YT_DLP_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** A run that was stopped for passing a limit, as opposed to one yt-dlp itself failed. */
+export class YtDlpLimitError extends Error {}
+
+/** How often a run's files are measured against the video size limit. */
+const SIZE_CHECK_INTERVAL_MS = 500;
+
+export interface SizeGuard {
+  /** Files in `cwd` that start with this belong to the run. */
+  prefix: string;
+  maxBytes: number;
+}
+
+// The largest file, not the sum: a merge briefly holds every stream beside the output.
+async function largestFileOnDisk(dir: string, prefix: string): Promise<number> {
+  const files = await fs.readdir(dir).catch(() => []);
+  const sizes = await Promise.all(
+    files
+      .filter((f) => f.startsWith(prefix))
+      .map((f) =>
+        fs.stat(path.join(dir, f)).then(
+          (stats) => stats.size,
+          () => 0
+        )
+      )
+  );
+
+  return Math.max(0, ...sizes);
+}
+
+export function execYtDlp(
+  url: string,
+  options: string[],
+  cwd?: string,
+  timeoutMs = YT_DLP_TIMEOUT_MS,
+  sizeGuard?: SizeGuard
+): Promise<string> {
+  const args = ytDlpArgs(url, options);
+  // --dump-json prints a whole info dict per media entry, so a long playlist
+  // answers with several megabytes on stdout.
+  const maxBuffer = 64 * 1024 * 1024;
+
+  return new Promise((resolve, reject) => {
+    // Own process group (execFile cannot do this), so a limit can end the children too.
+    const child = spawn(ytDlpPath, args, {
       cwd,
       windowsHide: true,
-      maxBuffer: 10 * 1024 * 1024,
+      env: childEnv(),
+      detached: process.platform !== "win32",
     });
-  } catch (error: unknown) {
-    const childError = error as Error & { stdout?: string | Buffer; stderr?: string | Buffer };
-    const stderr = childError.stderr?.toString().trim();
-    const stdout = childError.stdout?.toString().trim();
-    const details = [childError.message];
+    let stdout = "";
+    let stderr = "";
+    let reason: string | undefined;
+    const stop = (why: string) => {
+      reason ??= why;
+      signalProcessGroup(child, "SIGKILL");
+    };
+    const fail = (error: Error & { stdout?: string; stderr?: string }) => {
+      error.stdout = stdout;
+      error.stderr = stderr;
+      reject(ytDlpFailure(error, args));
+    };
+    const timer = setTimeout(
+      () => stop(`yt-dlp timed out after ${Math.round(timeoutMs / 1000)}s`),
+      timeoutMs
+    );
+    const sizeReason = sizeGuard
+      ? `yt-dlp download passed the size limit of ${sizeGuard.maxBytes} bytes`
+      : "";
+    const overSize = async () =>
+      !!sizeGuard && (await largestFileOnDisk(cwd ?? ".", sizeGuard.prefix)) > sizeGuard.maxBytes;
+    const watcher = sizeGuard
+      ? setInterval(() => {
+          void overSize().then((over) => over && stop(sizeReason));
+        }, SIZE_CHECK_INTERVAL_MS)
+      : undefined;
+    const done = () => {
+      clearTimeout(timer);
+      clearInterval(watcher);
+    };
+    const collect = (chunk: string, current: string) => {
+      if (reason) return current;
 
-    if (stderr) {
-      details.push(`Stderr:\n${stderr}`);
-    }
+      const next = current + chunk;
 
-    if (stdout) {
-      details.push(`Stdout:\n${stdout}`);
-    }
+      if (next.length > maxBuffer) {
+        stop(`yt-dlp output passed the bound of ${maxBuffer} bytes`);
 
-    throw new Error(details.join("\n\n"));
-  }
+        return current;
+      }
+
+      return next;
+    };
+
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      stdout = collect(chunk, stdout);
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr = collect(chunk, stderr);
+    });
+    child.once("error", (error) => {
+      done();
+      fail(error);
+    });
+    child.once("close", async (code, signal) => {
+      done();
+
+      // A download can pass the size limit after the last poll.
+      if (!reason && code === 0 && (await overSize())) reason = sizeReason;
+
+      if (reason) {
+        reject(new YtDlpLimitError(reason));
+      } else if (code === 0) {
+        resolve(stdout);
+      } else {
+        fail(new Error(`Command failed: yt-dlp exited with ${signal ?? `code ${code}`}`));
+      }
+    });
+  });
+}
+
+/**
+ * yt-dlp's size cap, plus a guard for the downloads it cannot bound: it skips the check when the
+ * site reports no length. It can also skip a too-large file and exit 0, so callers check the file.
+ */
+async function sizeLimit(prefix: string): Promise<{ args: string[]; guard: SizeGuard }> {
+  const maxBytes = await getMaxVideoFileSize();
+
+  return { args: ["--max-filesize", String(maxBytes)], guard: { prefix, maxBytes } };
+}
+
+/** Removes every file a download left under `prefix`, partial pieces included. */
+async function removeLeftovers(prefix: string): Promise<void> {
+  const files = await fs.readdir(outputDir).catch(() => []);
+
+  await Promise.all(
+    files
+      .filter((f) => f.startsWith(prefix))
+      .map((f) => fs.unlink(path.join(outputDir, f)).catch(() => {}))
+  );
 }
 
 /**
@@ -180,35 +361,83 @@ async function getProxyArgs(): Promise<string[]> {
   return proxy ? ["--proxy", proxy] : [];
 }
 
+/**
+ * Fetch a yt-dlp release binary from GitHub into `targetPath`.
+ *
+ * Only a development server gets here - production ships the binary in the
+ * image. The bytes land in a sibling temp file and are renamed into place, so
+ * an interrupted download cannot leave a half-written binary for the next boot
+ * to find and trust.
+ */
+async function downloadYtDlpBinary(targetPath: string, version: string): Promise<void> {
+  const releasePath =
+    version === "latest" ? "releases/latest/download" : `releases/download/${version}`;
+  const asset = hostYtDlpAsset();
+  const url = `https://github.com/yt-dlp/yt-dlp/${releasePath}/${asset}`;
+
+  if (asset === ZIPAPP_ASSET) {
+    log.warn(
+      { platform: process.platform, arch: process.arch },
+      "No self-contained yt-dlp build for this platform; falling back to the Python zipapp, which needs a python3 that has a CA bundle"
+    );
+  }
+
+  log.debug({ url, targetPath, asset }, "Downloading yt-dlp binary");
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`GitHub answered ${response.status} ${response.statusText} for ${url}`);
+  }
+
+  const tempPath = `${targetPath}.download`;
+
+  try {
+    await fs.writeFile(tempPath, new Uint8Array(await response.arrayBuffer()));
+    await fs.rename(tempPath, targetPath);
+  } catch (error) {
+    await fs.unlink(tempPath).catch(() => {});
+
+    throw error;
+  }
+}
+
 export async function ensureYtDlpBinary(): Promise<void> {
   log.debug({ ytDlpPath }, "Checking for binary");
   await fs.mkdir(path.dirname(ytDlpPath), { recursive: true });
 
-  try {
-    await fs.access(ytDlpPath);
+  const present = await fs
+    .access(ytDlpPath)
+    .then(() => true)
+    .catch(() => false);
+
+  if (present) {
     log.debug({ ytDlpPath }, "Binary found");
 
-    return; // Binary exists, we're good
-  } catch (_error) {
-    // Binary doesn't exist
-    log.error({ ytDlpPath }, "Binary NOT found");
-    if (process.env.NODE_ENV === "production") {
-      throw new Error(
-        `yt-dlp binary not found at ${ytDlpPath}. It should be pre-downloaded during Docker build.`
-      );
+    return;
+  }
+
+  log.error({ ytDlpPath }, "Binary NOT found");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `yt-dlp binary not found at ${ytDlpPath}. It should be pre-downloaded during Docker build.`
+    );
+  }
+
+  try {
+    const ytDlpVersion = SERVER_CONFIG.YT_DLP_VERSION;
+
+    await downloadYtDlpBinary(ytDlpPath, ytDlpVersion);
+
+    if (process.platform !== "win32") {
+      await fs.chmod(ytDlpPath, 0o700);
     }
+  } catch (downloadError) {
+    log.error({ err: downloadError, ytDlpPath }, "Could not download the yt-dlp binary");
 
-    try {
-      const ytDlpVersion = SERVER_CONFIG.YT_DLP_VERSION;
-
-      await YTDlpWrap.downloadFromGithub(ytDlpPath, ytDlpVersion, process.platform);
-
-      if (process.platform !== "win32") {
-        await fs.chmod(ytDlpPath, 0o755);
-      }
-    } catch (_downloadError) {
-      throw new Error("Failed to download yt-dlp binary. Video processing is unavailable.");
-    }
+    throw new Error("Failed to download yt-dlp binary. Video processing is unavailable.", {
+      cause: downloadError,
+    });
   }
 }
 
@@ -279,10 +508,7 @@ export async function buildAuthArgs(
       );
     }
 
-    cookieFilePath = path.join(
-      os.tmpdir(),
-      `norish-cookies-${Date.now()}-${Math.random().toString(36).substring(7)}.txt`
-    );
+    cookieFilePath = path.join(os.tmpdir(), `${uniqueName("norish-cookies")}.txt`);
     await fs.writeFile(cookieFilePath, lines.join("\n"), "utf-8");
     args.push("--cookies", cookieFilePath);
   }
@@ -315,6 +541,27 @@ export type YtDlpInfo = {
 /** Extensions yt-dlp reports for the still images of a photo or carousel post. */
 const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "heic", "gif"]);
 
+/**
+ * Ask yt-dlp for what it knows about a URL.
+ *
+ * `--dump-json` prints one info dict per media entry, so a playlist answers
+ * with newline-delimited objects rather than a single document - both shapes
+ * reach `toInfo`, which flattens them.
+ */
+async function fetchVideoInfo(url: string, options: string[]): Promise<unknown> {
+  const stdout = await execYtDlp(url, [...options, ...METADATA_PROBE_ARGS]);
+
+  try {
+    return JSON.parse(stdout) as unknown;
+  } catch {
+    return stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as unknown);
+  }
+}
+
 function toInfo(rawInfo: unknown): YtDlpInfo {
   if (Array.isArray(rawInfo)) return { entries: rawInfo as YtDlpInfo[] };
 
@@ -330,7 +577,10 @@ function toInfo(rawInfo: unknown): YtDlpInfo {
 export function videoStreamOf(info: YtDlpInfo): VideoStream {
   if (typeof info.vcodec === "string") return info.vcodec === "none" ? "absent" : "present";
 
-  if (Array.isArray(info.formats) && info.formats.length > 0) {
+  // Only a photo-post probe gets an empty list back: yt-dlp found no formats at all.
+  if (Array.isArray(info.formats) && info.formats.length === 0) return "absent";
+
+  if (Array.isArray(info.formats)) {
     const known = info.formats.filter((format) => typeof format.vcodec === "string");
 
     if (known.length > 0) {
@@ -365,16 +615,20 @@ export function selectMediaEntry(info: YtDlpInfo): YtDlpInfo {
 
 export async function getVideoMetadata(
   url: string,
-  tokens?: SiteAuthTokenDecryptedDto[]
+  tokens?: SiteAuthTokenDecryptedDto[],
+  { photoPosts = false }: { photoPosts?: boolean } = {}
 ): Promise<VideoMetadata> {
   await ensureYtDlpBinary();
-  const ytDlpWrap = new YTDlpWrap(ytDlpPath);
 
   const auth = tokens?.length ? await buildAuthArgs(tokens, url) : null;
 
   try {
     const proxyArgs = await getProxyArgs();
-    const rawInfo = await ytDlpWrap.getVideoInfo([url, ...(auth?.args ?? []), ...proxyArgs]);
+    const rawInfo = await fetchVideoInfo(url, [
+      ...(auth?.args ?? []),
+      ...proxyArgs,
+      ...(photoPosts ? PHOTO_POST_PROBE_ARGS : []),
+    ]);
     const container = toInfo(rawInfo);
     const primary = selectMediaEntry(container);
 
@@ -405,16 +659,16 @@ export async function getVideoMetadata(
 
     // Provide more specific error messages
     if (errorMessage.includes("Unsupported URL")) {
-      throw new Error("Video platform not supported or URL is invalid.");
+      throw new Error("Video platform not supported or URL is invalid.", { cause: error });
     }
     if (errorMessage.includes("Video unavailable") || errorMessage.includes("private")) {
-      throw new Error("Video is unavailable or private.");
+      throw new Error("Video is unavailable or private.", { cause: error });
     }
     if (errorMessage.includes("Sign in to confirm")) {
-      throw new Error("Video requires authentication or age verification.");
+      throw new Error("Video requires authentication or age verification.", { cause: error });
     }
 
-    throw new Error(`Failed to fetch video information: ${errorMessage}`);
+    throw new Error(`Failed to fetch video information: ${errorMessage}`, { cause: error });
   } finally {
     await auth?.cleanup();
   }
@@ -427,12 +681,7 @@ export async function downloadVideoAudio(
   await ensureYtDlpBinary();
   await fs.mkdir(outputDir, { recursive: true });
 
-  const timestamp = Date.now();
-  const randomId = Math.random().toString(36).substring(7);
-  const outputBase = `audio-${timestamp}-${randomId}`;
-  const outputFiles = TRANSCRIPTION_AUDIO_FALLBACKS.map(({ format }) =>
-    path.join(outputDir, `${outputBase}.${format}`)
-  );
+  const outputBase = uniqueName("audio");
 
   const auth = tokens?.length ? await buildAuthArgs(tokens, url) : null;
 
@@ -443,6 +692,7 @@ export async function downloadVideoAudio(
 
     log.debug({ ffmpegDir, ffmpegBinary }, "Using ffmpeg for audio extraction");
     const proxyArgs = await getProxyArgs();
+    const limit = await sizeLimit(outputBase);
 
     let lastError: unknown = null;
 
@@ -450,7 +700,6 @@ export async function downloadVideoAudio(
       const outputFilename = `${outputBase}.${attempt.format}`;
       const outputFile = path.join(outputDir, outputFilename);
       const args = [
-        url,
         "-x", // Extract audio
         "--audio-format",
         attempt.format,
@@ -462,6 +711,7 @@ export async function downloadVideoAudio(
         "youtube:player_client=default", // Suppress JS runtime warning
         ...(auth?.args ?? []),
         ...proxyArgs,
+        ...limit.args,
       ];
 
       // Add ffmpeg location if available
@@ -470,7 +720,7 @@ export async function downloadVideoAudio(
       }
 
       try {
-        await execYtDlp(args, outputDir);
+        await execYtDlp(url, args, outputDir, undefined, limit.guard);
 
         const stats = await fs.stat(outputFile);
 
@@ -481,6 +731,9 @@ export async function downloadVideoAudio(
 
         return outputFile;
       } catch (error: unknown) {
+        // Another format would only spend another full limit.
+        if (error instanceof YtDlpLimitError) throw error;
+
         lastError = error;
         await fs.unlink(outputFile).catch(() => {});
 
@@ -499,12 +752,7 @@ export async function downloadVideoAudio(
   } catch (error: unknown) {
     log.error({ err: error }, "Failed to download video audio");
 
-    // Cleanup on failure
-    try {
-      await Promise.all(outputFiles.map((outputFile) => fs.unlink(outputFile).catch(() => {})));
-    } catch (cleanupErr) {
-      log.error({ err: cleanupErr }, "Failed to cleanup temp file");
-    }
+    await removeLeftovers(outputBase);
 
     throw asMediaUnavailable(error);
   } finally {
@@ -512,13 +760,19 @@ export async function downloadVideoAudio(
   }
 }
 
+export async function getMaxVideoLengthSeconds(): Promise<number> {
+  const videoConfig = await getVideoConfig();
+
+  return videoConfig?.maxLengthSeconds ?? SERVER_CONFIG.VIDEO_MAX_LENGTH_SECONDS;
+}
+
 export async function validateVideoLength(
   url: string,
-  tokens?: SiteAuthTokenDecryptedDto[]
+  tokens?: SiteAuthTokenDecryptedDto[],
+  options?: { photoPosts?: boolean }
 ): Promise<void> {
-  const metadata = await getVideoMetadata(url, tokens);
-  const videoConfig = await getVideoConfig();
-  const maxLength = videoConfig?.maxLengthSeconds ?? SERVER_CONFIG.VIDEO_MAX_LENGTH_SECONDS;
+  const metadata = await getVideoMetadata(url, tokens, options);
+  const maxLength = await getMaxVideoLengthSeconds();
 
   if (metadata.duration > maxLength) {
     const actualMinutes = Math.floor(metadata.duration / 60);
@@ -558,9 +812,7 @@ export async function downloadCaptions(
   await ensureYtDlpBinary();
   await fs.mkdir(outputDir, { recursive: true });
 
-  const timestamp = Date.now();
-  const randomId = Math.random().toString(36).substring(7);
-  const outputTemplate = `caption-${timestamp}-${randomId}`;
+  const outputTemplate = uniqueName("caption");
 
   const auth = tokens?.length ? await buildAuthArgs(tokens, url) : null;
 
@@ -570,7 +822,6 @@ export async function downloadCaptions(
 
   try {
     const args = [
-      url,
       "--write-auto-sub", // Download auto-generated subtitles
       "--skip-download", // Don't download the video itself
       "--sub-langs",
@@ -585,13 +836,11 @@ export async function downloadCaptions(
       ...(await getProxyArgs()),
     ];
 
-    await execYtDlp(args, outputDir);
+    await execYtDlp(url, args, outputDir);
 
     // Find the downloaded VTT file (yt-dlp adds language suffix)
     const files = await fs.readdir(outputDir);
-    const captionFile = files.find(
-      (f) => f.startsWith(`caption-${timestamp}-${randomId}`) && f.endsWith(".vtt")
-    );
+    const captionFile = files.find((f) => f.startsWith(outputTemplate) && f.endsWith(".vtt"));
 
     if (captionFile) {
       const filePath = path.join(outputDir, captionFile);
@@ -622,6 +871,19 @@ export async function parseVttFile(filePath: string): Promise<string> {
   const content = await fs.readFile(filePath, "utf-8");
 
   return parseVttContent(content);
+}
+
+/** VTT tags removed until none is left, so a nested one (`<<b>b>`) leaves no tag behind. */
+function stripTags(text: string): string {
+  let stripped = text;
+  let previous: string;
+
+  do {
+    previous = stripped;
+    stripped = stripped.replace(/<[^<>]+>/g, "");
+  } while (stripped !== previous);
+
+  return stripped;
 }
 
 /**
@@ -655,12 +917,8 @@ export function parseVttContent(content: string): string {
     // If we're in a cue, this is caption text
     if (inCue) {
       // Remove VTT formatting tags like <c>, </c>, <b>, etc.
-      const cleanText = trimmed
-        .replace(/<[^>]+>/g, "") // Remove HTML-like tags
-        .replace(/&nbsp;/g, " ") // Replace non-breaking spaces
-        .replace(/&amp;/g, "&")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
+      const cleanText = decode(stripTags(trimmed))
+        .replace(/\u00a0/g, " ") // Non-breaking spaces
         .trim();
 
       if (cleanText && !textLines.includes(cleanText)) {
@@ -691,10 +949,9 @@ export async function downloadVideo(
   await ensureYtDlpBinary();
   await fs.mkdir(outputDir, { recursive: true });
 
-  const timestamp = Date.now();
-  const randomId = Math.random().toString(36).substring(7);
+  const basePattern = uniqueName("video");
   // Use a template that yt-dlp will fill in with the actual extension
-  const outputTemplate = `video-${timestamp}-${randomId}.%(ext)s`;
+  const outputTemplate = `${basePattern}.%(ext)s`;
 
   const auth = tokens?.length ? await buildAuthArgs(tokens, url) : null;
 
@@ -704,8 +961,8 @@ export async function downloadVideo(
 
     log.debug({ ffmpegDir, ffmpegBinary }, "Using ffmpeg for video download");
 
+    const limit = await sizeLimit(basePattern);
     const args = [
-      url,
       "-o",
       outputTemplate,
       // Prefer progressive MP4 first, then H.264 MP4 DASH, then generic MP4
@@ -715,6 +972,7 @@ export async function downloadVideo(
       "youtube:player_client=default",
       ...(auth?.args ?? []),
       ...(await getProxyArgs()),
+      ...limit.args,
     ];
 
     // Add ffmpeg location if available
@@ -722,12 +980,13 @@ export async function downloadVideo(
       args.push("--ffmpeg-location", ffmpegDir);
     }
 
-    await execYtDlp(args, outputDir);
+    await execYtDlp(url, args, outputDir, undefined, limit.guard);
 
-    // Find the actual output file (yt-dlp fills in the extension)
-    const basePattern = `video-${timestamp}-${randomId}`;
+    // The final file is `<name>.<ext>`; `<name>.f137.mp4` is one stream and `.part` is unfinished.
     const files = await fs.readdir(outputDir);
-    const downloadedFile = files.find((f) => f.startsWith(basePattern));
+    const downloadedFile = files.find(
+      (f) => f.startsWith(`${basePattern}.`) && !f.slice(basePattern.length + 1).includes(".")
+    );
 
     if (!downloadedFile) {
       throw new Error("Video file not found after download");
@@ -749,6 +1008,7 @@ export async function downloadVideo(
     return { filePath, extension };
   } catch (error: unknown) {
     log.error({ err: error }, "Failed to download video");
+    await removeLeftovers(basePattern);
 
     throw asMediaUnavailable(error);
   } finally {

@@ -13,6 +13,7 @@
       "description": "Gérez votre compte"
     },
     "logout": "Se déconnecter",
+    "signOutOffline": "Vous êtes hors ligne. Déconnectez-vous une fois de retour en ligne.",
     "signOutConfirm": {
       "title": "Abandonner les modifications non synchronisées ?",
       "description": "{count, plural, one {# modification effectuée hors ligne n'a pas encore atteint le serveur.} other {# modifications effectuées hors ligne n'ont pas encore atteint le serveur.}} En vous déconnectant, ce travail en attente sera définitivement abandonné et les données hors ligne de votre compte seront supprimées de cet appareil."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "v{version} disponible"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Tous les réglages",
+    "offlineLabel": "{name}, hors ligne"
   },
   "theme": {
     "title": "Thème",
@@ -33,22 +38,28 @@
     "calendar": "Calendrier",
     "groceries": "Courses"
   },
-  "mobile": {
-    "searchPlaceholder": "Rechercher des recettes…",
-    "toggleSearch": "Afficher/masquer la recherche",
-    "goBack": "Retour"
-  },
   "archiveImporter": {
     "uploading": "Téléversement…",
     "uploadFile": "Téléverser un fichier",
     "dragDrop": "ou glisser-déposer",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (export Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (export Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Téléverser un fichier d'archive de recettes",
     "uploadingFile": "Téléversement du fichier…",
     "processing": "Traitement : {details}",
     "complete": "Terminé : {details}",
     "imported": "{count} importés",
-    "skipped": "{count} ignorés",
-    "errors": "{count} erreurs",
-    "ofTotal": "{current} sur {total}"
+    "errors": "{count, plural, one {# erreur} other {# erreurs}}",
+    "ofTotal": "{current} sur {total}",
+    "progressLabel": "Progression de l'import",
+    "showNotes": "Afficher {count, plural, one {# note d'import} other {# notes d'import}}",
+    "hideNotes": "Masquer {count, plural, one {# note d'import} other {# notes d'import}}",
+    "toasts": {
+      "startTitle": "Import de recettes démarré",
+      "startDescription": "{count, plural, one {Import de # recette…} other {Import de # recettes…}}",
+      "tooLargeTitle": "Archive trop volumineuse",
+      "tooLargeDescription": "Cette archive contient trop de fichiers ou est trop volumineuse pour être importée.",
+      "completeTitle": "Import de recettes terminé",
+      "completeDescription": "{imported, plural, one {# recette importée} other {# recettes importées}}{notes, plural, =0 {} one {, # avec une note} other {, # avec notes}}{errors, plural, =0 {} one {, # erreur} other {, # erreurs}}"
+    }
   }
 }

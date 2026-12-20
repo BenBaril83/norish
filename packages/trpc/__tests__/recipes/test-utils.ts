@@ -46,17 +46,24 @@ export function createMockHousehold(
  */
 export function createMockAuthedContext(
   user: User = createMockUser(),
+  // null: the user's own household of one, which every account has at least.
   household: HouseholdWithUsersNamesDto | null = createMockHousehold()
 ) {
-  const householdUserIds = household?.users.map((u) => u.id) ?? [];
-  const allUserIds = [user.id, ...householdUserIds].filter((id, i, arr) => arr.indexOf(id) === i);
+  household ??= createMockHousehold({
+    id: `household-of-${user.id}`,
+    adminUserId: user.id,
+    users: [{ id: user.id, name: user.name ?? "" }],
+  });
+
+  const allUserIds = [user.id, ...household.users.map((u) => u.id)].filter(
+    (id, i, arr) => arr.indexOf(id) === i
+  );
 
   return {
     user,
     household,
-    householdKey: household?.id ?? user.id,
+    householdId: household.id,
     userIds: allUserIds,
-    householdUserIds: householdUserIds.length > 0 ? householdUserIds : null,
     isServerAdmin: user.isServerAdmin ?? false,
   };
 }
@@ -72,6 +79,7 @@ export function createMockRecipeDashboard(
   return {
     id: `recipe-${crypto.randomUUID()}`,
     userId: "test-user-id",
+    householdId: "99999999-9999-4999-8999-999999999999",
     name: "Test Recipe",
     description: "A test recipe description",
     url: "https://example.com/recipe",
@@ -81,11 +89,17 @@ export function createMockRecipeDashboard(
     cookMinutes: 30,
     totalMinutes: 45,
     calories: null,
+    notes: null,
+    originCountry: null,
+    version: 1,
     createdAt: now,
     updatedAt: now,
-    tags: [{ name: "dinner" }, { name: "easy" }],
+    tags: [
+      { name: "dinner", version: 1 },
+      { name: "easy", version: 1 },
+    ],
     categories: ["Dinner"],
-    author: { id: "test-user-id", name: "Test User", image: null },
+    author: { id: "test-user-id", name: "Test User", image: null, version: 1 },
     ...overrides,
   };
 }
@@ -99,10 +113,11 @@ export function createMockFullRecipe(overrides: Partial<FullRecipeDTO> = {}): Fu
   return {
     id: `recipe-${crypto.randomUUID()}`,
     userId: "test-user-id",
+    householdId: "99999999-9999-4999-8999-999999999999",
     name: "Test Recipe",
     description: "A test recipe description",
     url: "https://example.com/recipe",
-    image: "/recipes/images/test.jpg",
+    dishColor: null,
     servings: 4,
     prepMinutes: 15,
     cookMinutes: 30,
@@ -116,6 +131,7 @@ export function createMockFullRecipe(overrides: Partial<FullRecipeDTO> = {}): Fu
     originRegion: null,
     provenanceNote: null,
     systemUsed: "metric",
+    originalSystem: null,
     createdAt: now,
     updatedAt: now,
     tags: [{ name: "dinner" }],

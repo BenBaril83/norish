@@ -26,11 +26,37 @@ jobs:
     uses: ./.github/workflows/_node-ci.yml
     secrets: inherit
 
+  # The tag and the image are named after the root package.json version, so a
+  # branch that was cut without bumping it would publish the new release's code
+  # under the previous release's tag. Fails in seconds, well before quality.
+  version:
+    name: Version matches branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+
+      # Every workspace package that carries a version is at the branch's.
+      - name: Check versions against the rc branch
+        run: |
+          stale="$(pnpm ls -r --depth -1 --json | jq -r --arg v "${GITHUB_REF_NAME#rc/}" \
+            '.[] | select(.version and .version != $v) | "\(.name) \(.version)"')"
+          test -z "$stale" || { echo "Not at ${GITHUB_REF_NAME#rc/}, run pnpm version:sync:"; echo "$stale"; exit 1; }
+
   prepare-release:
     name: Create RC tag
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: quality
+    needs: [quality, version]
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
@@ -41,7 +67,7 @@ jobs:
 
       # Tag computation only needs Node itself, not the workspace install.
       - name: Setup Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: ".nvmrc"
 

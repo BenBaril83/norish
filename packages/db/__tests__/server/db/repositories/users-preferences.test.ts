@@ -20,7 +20,7 @@ vi.mock("@norish/db/drizzle", () => ({
 describe("user preferences repository", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mockReturning.mockResolvedValue([{ id: "user-1" }]);
+    mockReturning.mockResolvedValue([{ version: 2 }]);
   });
 
   it("returns empty object when preferences row missing", async () => {
@@ -33,10 +33,10 @@ describe("user preferences repository", () => {
   });
 
   it("updates the user row to merge preferences", async () => {
-    await expect(updateUserPreferences("user-1", { timersEnabled: false })).resolves.toEqual({
+    await expect(updateUserPreferences("user-1", { locale: "en" })).resolves.toEqual({
       applied: true,
       stale: false,
-      value: undefined,
+      value: 2,
     });
 
     expect(mockUpdate).toHaveBeenCalled();
@@ -48,8 +48,6 @@ describe("user preferences repository", () => {
   it("rethrows if the update fails", async () => {
     mockReturning.mockRejectedValue(new Error("boom"));
 
-    await expect(updateUserPreferences("user-1", { showConversionButton: true })).rejects.toThrow(
-      "boom"
-    );
+    await expect(updateUserPreferences("user-1", { locale: "fr" })).rejects.toThrow("boom");
   });
 });

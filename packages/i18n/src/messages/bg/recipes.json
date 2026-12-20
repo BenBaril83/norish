@@ -1,9 +1,12 @@
 {
   "dashboard": {
-    "title": "Всички рецепти",
+    "libraryTitle": "Вашата библиотека",
+    "recipesTitle": "Вашите рецепти",
+    "cookbooksTitle": "Вашите готварски книги",
     "searchPlaceholder": "Търсене или добавяне на рецепта...",
     "searchRecipesPlaceholder": "Търсене на рецепти...",
-    "recipeCount": "{count, plural, one {# рецепта} other {# рецепти}}",
+    "clearSearch": "Изчисти търсенето",
+    "libraryCount": "{count, plural, one {# запис} other {# записа}}",
     "addRecipe": "Добави рецепта",
     "importFromUrl": "URL",
     "importFromPaste": "Поставяне",
@@ -19,39 +22,65 @@
       "label": "Изглед на рецептите",
       "grid": "Мрежа",
       "list": "Списък"
-    }
+    },
+    "libraryType": {
+      "label": "Показване",
+      "all": "Всичко",
+      "recipes": "Рецепти",
+      "cookbooks": "Готварски книги"
+    },
+    "importingCard": "Импортиране…",
+    "favourited": "В любими"
+  },
+  "back": {
+    "all": "Обратно към библиотеката",
+    "recipes": "Обратно към рецептите",
+    "cookbooks": "Обратно към готварските книги",
+    "named": "Обратно към {name}",
+    "cookbook": "Обратно към готварската книга",
+    "generic": "Назад"
   },
   "empty": {
-    "title": "Колекцията ти от рецепти те очаква",
-    "description": "Постави URL адрес на рецепта в полето за търсене по-горе и наблюдавай магията.",
+    "title": "Още няма рецепти",
     "noResults": "Няма намерени рецепти",
-    "noResultsHint": "Опитай да коригираш или изчистиш филтрите си."
+    "noCookbooks": "Още няма готварски книги"
   },
   "card": {
     "noImage": "Няма налично изображение",
     "viewGroceries": "Виж продуктите",
     "addToCalendar": "Добави в календара",
     "deleteRecipe": "Изтрий рецептата",
-    "recipeOptions": "Опции за рецептата"
+    "recipeOptions": "Опции за рецептата",
+    "pantryCoverage": "{percent} от съставките са вкъщи"
   },
   "detail": {
-    "backToRecipes": "Обратно към рецептите",
     "viewOriginal": "Виж оригиналната рецепта",
     "ingredients": "Съставки",
+    "ingredientOptions": "Опции за съставките",
+    "showMore": "Покажи повече",
+    "showLess": "Покажи по-малко",
     "steps": "Стъпки",
     "notes": "Бележки",
     "addToGroceries": "Добави в продуктите",
     "ratingPrompt": "Какво мислиш за тази рецепта?",
     "notFound": "Рецептата не е намерена",
+    "offline": "Тази рецепта изисква връзка",
     "notFoundMessage": "Тази рецепта не съществува или нямаш права да я преглеждаш.",
     "prep": "подготовка",
     "total": "общо",
-    "planMeal": "Планирай хранене",
     "recipeActions": "Действия за рецептата",
     "instructions": "Инструкции",
     "cook": "Готви",
     "switchToDecimal": "Покажи десетични числа",
-    "switchToFraction": "Покажи дроби"
+    "switchToFraction": "Покажи дроби",
+    "servingsCount": "{count, plural, one {# порция} other {# порции}}",
+    "source": "Източник",
+    "addedBy": "Добавено от {name}",
+    "decreaseServings": "По-малко порции",
+    "increaseServings": "Повече порции",
+    "multiplier": "Множител",
+    "rateStars": "Оценка {count} от 5",
+    "stepPhoto": "Снимка на стъпката"
   },
   "actions": {
     "plan": "Планирай",
@@ -59,7 +88,6 @@
     "edit": "Редактирай",
     "delete": "Изтрий",
     "share": "Сподели",
-    "visitOriginal": "Посети оригиналната рецепта",
     "addToCalendar": "Добави в календара",
     "autoTag": "Авто-етикетиране",
     "autoTagging": "Генериране на етикети...",
@@ -76,18 +104,26 @@
     "inferringProvenance": "Определяне на произхода…",
     "linkIngredients": "Свържи съставките със стъпките",
     "linkingIngredients": "Свързване на съставките…",
-    "enrichmentFailed": "Последното изпълнение е неуспешно"
+    "generateImage": "Генерирай изображение",
+    "generatingImage": "Генериране на изображение…",
+    "cookbooks": "Готварски книги",
+    "favourite": "Любима",
+    "unfavourite": "Премахни от любимите",
+    "ai": "ИИ",
+    "shareLink": "Сподели връзка"
   },
   "sharePanel": {
     "title": "Сподели рецепта",
-    "description": "Създай и управлявай публични връзки за {recipeName}.",
+    "cookbookTitle": "Сподели готварската книга",
+    "plannedRecipeTitle": "Сподели планираната рецепта",
+    "description": "Създай и управлявай публични връзки за {name}.",
     "expiryLabel": "Изтичане на връзката",
     "createLink": "Създай връзка",
-    "latestLink": "Последна връзка",
     "currentLinks": "Текущи връзки",
     "empty": "Все още няма създадени връзки.",
     "createSuccess": "Връзката е създадена",
     "copySuccess": "Връзката е копирана",
+    "copyFailed": "Връзката не е копирана",
     "copyLink": "Копирай",
     "openLink": "Отвори",
     "createdAt": "Създадена: {value}",
@@ -108,36 +144,56 @@
     },
     "revokeModal": {
       "title": "Отмени връзката",
-      "message": "Тази връзка за {recipeName} ще спре да работи, докато не я активираш отново.",
+      "message": "Тази връзка за {name} ще спре да работи, докато не я активираш отново.",
       "confirm": "Отмени"
     },
     "reactivateModal": {
       "title": "Активирай отново връзката",
-      "message": "Тази връзка за {recipeName} ще стане отново активна.",
+      "message": "Тази връзка за {name} ще стане отново активна.",
       "confirm": "Активирай отново"
     },
     "deleteModal": {
       "title": "Изтрий връзката",
-      "message": "Да се изтрие ли тази връзка за споделяне на {recipeName}? Това действие не може да бъде отменено.",
+      "message": "Да се изтрие ли тази връзка за споделяне на {name}? Това действие не може да бъде отменено.",
       "confirm": "Изтрий връзката"
-    }
+    },
+    "expiresAfter": "Изтича след",
+    "expiresOn": "Изтича на {date}",
+    "expiredOn": "Изтекла на {date}",
+    "revokedOn": "Отменена на {date}",
+    "lastOpenedOn": "Последно отворена {date}",
+    "neverExpires": "Не изтича",
+    "linkCreated": "Създадена на {date}",
+    "kinds": {
+      "recipe": "Рецепта",
+      "cookbook": "Готварска книга",
+      "plannedRecipe": "Планирана рецепта"
+    },
+    "earlierLinks": "По-ранни връзки",
+    "copyLinkButton": "Копирай връзката"
   },
   "convert": {
     "ariaLabel": "Преобразуване на мерна система",
     "toMetric": "Преобразувай в метрична",
-    "toUS": "Преобразувай в американска"
+    "toUS": "Преобразувай в американска",
+    "toMetricWithAI": "Преобразувай в метрична с AI",
+    "toUSWithAI": "Преобразувай в американска с AI",
+    "converting": "Преобразуване…",
+    "original": "Оригинал"
   },
   "deleteModal": {
     "title": "Изтриване на рецепта",
     "confirmMessage": "Наистина ли искаш да изтриеш „{recipeName}“?",
-    "warning": "Това действие не може да бъде отменено."
+    "warning": "Това действие не може да бъде отменено.",
+    "confirmCount": "Изтриване на {count, plural, one {# рецепта} other {# рецепти}}?",
+    "keptCount": "{count, plural, one {# рецепта остава} other {# рецепти остават}}, защото нямате право да {count, plural, one {я} other {ги}} изтриете.",
+    "alertTitle": "Да се изтрие ли {name}?"
   },
   "form": {
     "createTitle": "Създаване на рецепта",
     "editTitle": "Редактиране на рецепта",
     "createDescription": "Добави нова рецепта в колекцията си",
     "editDescription": "Обнови детайлите на рецептата си",
-    "initializingForm": "Инициализиране на формуляра...",
     "photo": "Снимка",
     "basicInfo": "Основна информация",
     "ingredients": "Съставки",
@@ -155,9 +211,10 @@
     "notesPlaceholder": "Добави бележки за подготовка, корекции или съвети за поднасяне на тази рецепта...",
     "ingredientsHelp": "Въведи съставки като „2 чаши брашно“ - количествата и мерните единици се разпознават автоматично.",
     "instructionsHelp": "Напиши ясни, стъпка по стъпка инструкции. Натисни Enter за преминаване към следващата стъпка.",
-    "tagsHelp": "Въведи етикети и щракни върху предложенията, за да ги добавиш. Избраните етикети са сини, новите имат прекъсната рамка.",
+    "tagsHelp": "Изберете таг или създайте нов.",
     "tagsAndCategories": "Етикети и категории",
     "categoriesHelp": "Избери категории хранене за тази рецепта.",
+    "addCategory": "Нова категория",
     "category": {
       "breakfast": "Закуска",
       "lunch": "Обяд",
@@ -175,7 +232,7 @@
     "originRegion": "Регион",
     "originRegionPlaceholder": "напр. Сицилия",
     "cuisines": "Кухни",
-    "cuisinesHelp": "Избери от списъка на сървъра си. За фюжън ястие може да са подходящи няколко.",
+    "cuisinesHelp": "Изберете от списъка или създайте собствена. За фюжън ястие подхождат няколко.",
     "provenanceNote": "Бележка",
     "provenanceNotePlaceholder": "Няколко изречения за произхода на това ястие…",
     "servings": "Порции",
@@ -188,19 +245,12 @@
     "createRecipe": "Създай рецепта",
     "saveChanges": "Запази промените",
     "uploading": "Качване...",
-    "clickToUpload": "Щракни, за да качиш, или плъзни и пусни",
-    "pasteToUpload": "за поставяне",
-    "imageFormats": "PNG, JPG, WEBP до 5MB",
     "discardChangesConfirm": "Имаш незапазени промени. Да се отхвърлят ли и да напуснеш страницата?"
   },
   "gallery": {
-    "addImage": "Добави изображение",
     "uploading": "Качване...",
     "uploadFailed": "Качването не бе успешно",
-    "dragToReorder": "Плъзни, за да пренаредиш",
-    "maxImagesReached": "Разрешени са максимум {max} изображения",
-    "maxVideosReached": "Разрешени са максимум {max} видеоклипа",
-    "invalidFileType": "Невалиден тип файл"
+    "dragToReorder": "Плъзни, за да пренаредиш"
   },
   "carousel": {
     "noImageAvailable": "Няма налично изображение",
@@ -209,8 +259,14 @@
       "mute": "Заглуши",
       "unmute": "Включи звука",
       "fullscreen": "Цял екран",
-      "exitFullscreen": "Изход от цял екран"
-    }
+      "exitFullscreen": "Изход от цял екран",
+      "progress": "Напредък на видеото",
+      "play": "Пусни",
+      "pause": "Пауза"
+    },
+    "recipeImage": "Изображение на рецептата",
+    "closeViewer": "Затваряне на прегледа на изображението",
+    "photoOf": "Снимка {current} от {total}"
   },
   "validation": {
     "nameRequired": "Името на рецептата е задължително",
@@ -224,9 +280,34 @@
     "fat": "Мазнини",
     "carbs": "Въглехидрати",
     "protein": "Протеини",
+    "fiber": "Фибри",
+    "saturatedFat": "от които наситени мастни киселини",
+    "sugars": "от които захари",
+    "sodium": "Натрий",
+    "moreNutrients": "Още хранителни вещества",
+    "fewerNutrients": "По-малко хранителни вещества",
+    "starredMayBeHigher": "Не всяка съставка има тази стойност, затова стойностите с * може да са по-високи",
+    "referenceIntake": "% от дневния референтен прием за възрастен ({calories} kcal)",
     "showingPortions": "Показани стойности за {count} {count, plural, one {порция} other {порции}}",
-    "noInfo": "Няма налична информация за хранителните стойности",
-    "estimateWithAI": "Изчисли с AI"
+    "estimated": "Приблизително",
+    "leftOut": "{count, plural, one {# ред не е отчетен} other {# реда не са отчетени}}",
+    "leftOutStarred": "{count, plural, one {# ред не е отчетен} other {# реда не са отчетени}}, затова стойностите с * може да са по-високи",
+    "estimatedByAI": "изчислено от ИИ",
+    "reasons": {
+      "seasoning": "подправка",
+      "noAmount": "няма количество",
+      "noSize": "няма тегло за тази мярка",
+      "noNumbers": "все още няма хранителни стойности",
+      "noSpoonWeight": "все още няма тегло на лъжица",
+      "noPieceWeight": "все още няма тегло на брой"
+    },
+    "workedOutFrom": "Изчислено от съставките, по данни от {sources}.",
+    "householdNumbers": "стойностите на вашето домакинство",
+    "decreasePortions": "По-малко порции",
+    "increasePortions": "Повече порции",
+    "portions": "{count, plural, one {# порция} other {# порции}}",
+    "percentOfReference": "{percent}% от {amount}",
+    "percentOfDailyReference": "{percent}% от дневната референция {amount}"
   },
   "measurementSystem": {
     "label": "Мерна система",
@@ -241,7 +322,9 @@
   },
   "stepInput": {
     "stepPlaceholder": "Стъпка {number}: Опиши стъпката...",
-    "stepPlaceholderShort": "Стъпка {number}"
+    "stepPlaceholderShort": "Стъпка {number}",
+    "recipeSuggestions": "Предложения за рецепти",
+    "ingredientSuggestions": "Предложения за съставки"
   },
   "stepIngredients": {
     "rowLabel": "Свързани съставки",
@@ -272,14 +355,15 @@
   },
   "toasts": {
     "imported": "Рецептата е импортирана",
-    "converted": "Мерните единици са преобразувани",
-    "convertedDescription": "Рецептата е преобразувана в {system} мерни единици",
-    "failed": "Операцията с рецептата не бе успешна",
     "failedDescription": "Нещо се обърка при обработката на рецептата. Провери конзолата на браузъра за технически подробности.",
-    "batchImported": "Рецептите са импортирани",
-    "batchImportedDescription": "{count} рецепти импортирани от архив",
+    "incomplete": "Тази рецепта може да е непълна. Сравнете я с източника.",
+    "notARecipe": "Тази страница не прилича на рецепта.",
+    "privateAddress": "Импортирането от адреси в частна мрежа не е разрешено на този сървър.",
     "view": "Виж",
-    "open": "Отвори"
+    "open": "Отвори",
+    "deleteKept": "{count, plural, one {# рецепта е променена} other {# рецепти са променени}} от някой друг и {count, plural, one {запазена} other {запазени}}.",
+    "deleted": "Рецептата е изтрита",
+    "deletedDescription": "Тази рецепта беше премахната."
   },
   "tags": {
     "panel": {
@@ -294,9 +378,23 @@
     "servings": "Порции",
     "serving": "{count, plural, one {# порция} other {# порции}}",
     "stepCounter": "{current} / {total}",
-    "swipeSteps": "Плъзни, за да преминеш между стъпките",
-    "swipeIngredients": "Плъзни наляво за съставките",
-    "swipeBackToSteps": "Плъзни надясно за стъпките"
+    "readyAt": "Готово около {time}",
+    "timers": "Таймери",
+    "nextStep": "Следваща стъпка",
+    "stepLabel": "Стъпка {number}",
+    "previousStep": "Предишна стъпка",
+    "startTimer": "Пусни таймер за {duration}",
+    "pauseTimer": "Пауза на таймера, остават {time}",
+    "resumeTimer": "Продължи таймера, остават {time}",
+    "dismissTimer": "Затвори таймера",
+    "restartTimer": "Рестартирай таймера",
+    "notificationsOff": "Известията за Norish са изключени, затова таймерите звънят само докато приложението е отворено.",
+    "decreaseTimer": "Извади {time}",
+    "increaseTimer": "Добави {time}",
+    "openTimer": "{timer}, отвори {recipe} в режим на готвене",
+    "openTimerAtStep": "{timer}, отвори {recipe} в режим на готвене на стъпка {number}",
+    "timersLeft": "Таймери, остават {time}",
+    "spokenTime": "{hours, plural, =0 {} one {# час } other {# часа }}{minutes, plural, =0 {} one {# минута } other {# минути }}{seconds, plural, =0 {} one {# секунда } other {# секунди }}"
   },
   "enrichment": {
     "failed": "Обогатяването е неуспешно",
@@ -312,19 +410,214 @@
       "auto-categorization": "Автоматично категоризиране",
       "nutrition-estimation": "Оценка на хранителните стойности",
       "recipe-provenance": "Произход на рецептата",
-      "ingredient-linking": "Свързване на съставките"
+      "ingredient-linking": "Свързване на съставките",
+      "image-generation": "Генериране на изображения"
     }
   },
   "provenance": {
     "title": "Произход",
     "region": "Регион",
-    "cuisines": "Кухни",
-    "inferring": "Определя се откъде произхожда тази рецепта…",
-    "noInfo": "Все още няма информация за произхода",
-    "inferWithAI": "Определи с AI"
+    "cuisines": "Кухни"
   },
   "import": {
     "alreadyExists": "Вече имаш тази рецепта",
     "openExisting": "Отвори"
+  },
+  "glanceBar": {
+    "totalTime": "Общо време",
+    "servings": "{count, plural, one {порция} other {порции}}"
+  },
+  "cookingTime": {
+    "title": "Време за приготвяне",
+    "prep": "Подготовка",
+    "cook": "Готвене",
+    "other": "Друго време",
+    "total": "Общо"
+  },
+  "cookbooks": {
+    "addCookbook": "Добави готварска книга",
+    "createTitle": "Нова готварска книга",
+    "editTitle": "Редактирай готварската книга",
+    "titleLabel": "Заглавие",
+    "titlePlaceholder": "напр. Вечери през седмицата",
+    "options": "Опции на готварската книга",
+    "deleteTitle": "Изтриване на готварска книга",
+    "deleteConfirm": "Сигурни ли сте, че искате да изтриете „{title}“?",
+    "deleteKeepsRecipes": "Рецептите в нея остават в библиотеката ви.",
+    "recipeCount": "{count, plural, one {# рецепта} other {# рецепти}}",
+    "empty": "Още няма рецепти",
+    "singular": "Готварска книга",
+    "notFound": "Готварската книга не е намерена",
+    "notFoundHint": "Може да е изтрита или да не е видима за вас.",
+    "panelTitle": "Добави в готварска книга",
+    "newWithRecipe": "Нова готварска книга с тази рецепта",
+    "noneEditable": "Няма готварски книги, които можете да редактирате.",
+    "cardTitle": "В готварски книги",
+    "removeFromCookbook": "Премахни от готварската книга",
+    "noMatchingMembers": "Няма рецепти, отговарящи на филтрите ви, в тази готварска книга.",
+    "membersLabel": "Рецепти в тази готварска книга",
+    "showMore": "Покажи още",
+    "willBeCreated": "Ще бъде създадена при запазване",
+    "manage": "Управление",
+    "addRecipes": "Добави рецепти",
+    "addRecipesTitle": "Добави рецепти в {title}",
+    "searchRecipes": "Търси рецепти",
+    "noRecipesToAdd": "Няма намерени рецепти.",
+    "addCount": "{count, plural, one {Добави # рецепта} other {Добави # рецепти}}",
+    "everythingAlreadyIn": "Всички рецепти вече са в тази готварска книга.",
+    "coverLabel": "Корица",
+    "chooseImage": "Избор на изображение",
+    "changeImage": "Смяна на изображението",
+    "removeImage": "Премахване на изображението",
+    "imageUploadFailed": "Изображението не можа да бъде качено.",
+    "imageNeedsConnection": "Изображенията могат да се сменят, когато отново сте онлайн.",
+    "rename": "Преименуване",
+    "deleteAlertTitle": "Да се изтрие ли {title}?",
+    "changeCover": "Смяна на корицата",
+    "renameTitle": "Преименуване на готварската книга",
+    "coverFromLibrary": "Избор от библиотеката",
+    "coverFromCamera": "Правене на снимка"
+  },
+  "print": {
+    "title": "Печат на рецептата",
+    "includePhoto": "Включване на снимка",
+    "textSize": "Размер на текста",
+    "print": "Печат / Запазване като PDF",
+    "continued": "продължение",
+    "perServing": "На порция"
+  },
+  "selection": {
+    "toolbar": "Избрани рецепти",
+    "count": "{count} избрани",
+    "clear": "Изчисти избора",
+    "addToCookbook": "Добави в готварска книга",
+    "remove": "Премахни",
+    "newCookbook": "Нова готварска книга",
+    "filedInto": "{count, plural, one {# рецепта е добавена} other {# рецепти са добавени}} в {title}",
+    "filedIntoMany": "{count, plural, one {# рецепта е добавена} other {# рецепти са добавени}} в {cookbooks} готварски книги"
+  },
+  "addRecipe": {
+    "fromLink": "От линк",
+    "fromLinkHint": "Всеки сайт с рецепти или видео",
+    "fromPhotos": "От снимки",
+    "fromPhotosHint": "Страници от готварска книга или екранна снимка",
+    "fromText": "От текст",
+    "fromTextHint": "Поставете рецепта или JSON-LD",
+    "writeYourself": "Напишете я сами",
+    "writeYourselfHint": "Започнете с празна рецепта",
+    "fromClipboard": "От клипборда",
+    "linkTitle": "Импортиране от линк",
+    "textTitle": "Импортиране от текст",
+    "photosTitle": "Импортиране от снимки",
+    "camera": "Камера",
+    "photoLibrary": "Фотобиблиотека",
+    "photoCount": "{count, plural, one {# снимка, импортирана като една рецепта} other {# снимки, импортирани като една рецепта}}",
+    "photoLimits": "До {max} снимки, JPEG, PNG или WebP",
+    "removePhoto": "Премахване на снимка {number}"
+  },
+  "shareExtension": {
+    "sending": "Изпращане към Norish…",
+    "sentTitle": "Импортиране в Norish",
+    "sentBody": "След малко ще се появи във вашата библиотека.",
+    "savedTitle": "Запазено за по-късно",
+    "savedBody": "Norish ще го импортира, когато сървърът ви е достъпен.",
+    "signedOut": "Първо отворете Norish и влезте.",
+    "tooOld": "Първо трябва да обновите сървъра си на Norish.",
+    "noAi": "Импортирането на снимки изисква ИИ, който е изключен на сървъра ви.",
+    "failed": "Norish не успя да импортира това.",
+    "close": "Затвори",
+    "photoCount": "{count, plural, one {# снимка} other {# снимки}}",
+    "text": "Текст"
+  },
+  "editor": {
+    "newTitle": "Нова рецепта",
+    "editTitle": "Редактиране на рецепта",
+    "recipeName": "Име на рецептата",
+    "ingredient": "Съставка",
+    "sectionHeading": "Заглавие на раздел",
+    "step": "Стъпка",
+    "steps": "Стъпки",
+    "notesHint": "Започнете ред с # за заглавие; оградете думи с **двойни звездички** за удебеляване.",
+    "ingredientsHint": "Въвеждайте съставки като 2 чаши брашно; количествата и мерните единици се разпознават вместо вас. Започнете ред с # за раздел.",
+    "stepsHint": "Натиснете Enter за следващата стъпка. Въведете @, за да свържете съставка, # за раздел.",
+    "addIngredient": "Добавяне на съставка",
+    "removeIngredient": "Премахване на съставка",
+    "addStep": "Добавяне на стъпка",
+    "removeStep": "Премахване на стъпка",
+    "addPhoto": "Добавяне на снимка",
+    "addStepPhoto": "Добавяне на снимка към стъпка",
+    "removePhoto": "Премахване на снимка",
+    "mediaCount": "Снимки: {images}/{maxImages} · видеа: {videos}/{maxVideos}",
+    "photosOffline": "Снимки можете да добавите, когато сте онлайн.",
+    "tagsAndCategories": "Етикети и категории",
+    "categories": "Категории",
+    "tags": "Етикети",
+    "tagsHint": "Изберете таг от списъка или създайте нов.",
+    "addTag": "Добавяне на етикет",
+    "removeNamed": "Премахване на {name}",
+    "servingsAndTime": "Порции и време",
+    "minutes": "мин",
+    "perServing": "на порция, по избор",
+    "kcal": "ккал",
+    "grams": "г",
+    "source": "Източник",
+    "sourceUrl": "URL на източника",
+    "measurementSystem": "Мерна система",
+    "measurementHint": "Разпозната от съставките ви. Промяната само преименува и не преизчислява; след запазване използвайте Конвертиране.",
+    "discardTitle": "Отхвърляне на промените?",
+    "discardMessage": "Имате незапазени промени.",
+    "keepEditing": "Продължаване",
+    "discard": "Отхвърляне"
+  },
+  "picker": {
+    "create": "Създай \"{name}\"",
+    "createOffline": "Можете да създадете \"{name}\", когато сте онлайн.",
+    "tooLong": "Имената могат да имат най-много {max} знака.",
+    "createFailed": "\"{name}\" не можа да се създаде. Опитайте отново.",
+    "loadFailed": "Списъкът не можа да се зареди."
+  },
+  "search": {
+    "sortBestMatch": "Най-добро съвпадение",
+    "sortNewest": "Най-нови",
+    "sortOldest": "Най-стари",
+    "sortAZ": "А–Я",
+    "sortZA": "Я–А",
+    "sortLabel": "Подредба: {sort}",
+    "ratingChip": "{count}+ звезди",
+    "removeFilter": "Премахни {filter}",
+    "ingredientFilter": "филтър по съставка",
+    "count": "{count, plural, one {# рецепта} other {# рецепти}}",
+    "noMatch": "Няма рецепти за „{text}“",
+    "searchAllFields": "Търсене във всички полета",
+    "filtersOn": "Филтри, включени: {count}",
+    "matchTitle": "В заглавието",
+    "matchTag": "Таг:",
+    "matchIngredient": "Съставка:",
+    "matchStep": "Стъпка {number}:",
+    "searchFor": "Търсене на „{text}“",
+    "recipes": "Рецепти",
+    "narrowTo": "Стесни до",
+    "typeIngredient": "Съставка",
+    "typeTag": "Таг",
+    "typeCategory": "Категория",
+    "recent": "Скорошни",
+    "quickFilters": "Бързи филтри",
+    "underThirty": "Под 30 мин",
+    "fourAndUp": "4 и нагоре",
+    "editRecent": "Редактиране на „{text}“",
+    "offline": "Търсенето изисква връзка"
+  },
+  "savedCopy": {
+    "save": "Запази",
+    "saveCookbook": "Запази готварската книга",
+    "open": "Отвори копието",
+    "openRecipe": "Отвори рецептата",
+    "openCookbook": "Отвори готварската книга",
+    "notSaved": "Рецептата не беше запазена.",
+    "cookbookNotSaved": "Готварската книга не беше запазена.",
+    "plan": "Планирай",
+    "openPlan": "Отвори плана",
+    "notPlanned": "Рецептата не беше добавена към плана.",
+    "sharedBy": "Споделено от {name}"
   }
 }

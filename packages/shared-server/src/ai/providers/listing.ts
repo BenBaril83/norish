@@ -8,13 +8,64 @@ import type { TranscriptionProvider } from "@norish/config/zod/server-config";
 import { aiLogger } from "@norish/shared-server/logger";
 
 import type { AIProvider, AvailableModel } from "../runtime/types";
+import { normalizeOllamaEndpoint, normalizeOpenAICompatibleEndpoint } from "../runtime/endpoints";
 
 // ============================================================================
 // Constants
 // ============================================================================
 
 /** Keywords for identifying audio/transcription models. */
-const AUDIO_MODEL_KEYWORDS = ["whisper", "audio", "speech", "transcri", "voice"];
+const AUDIO_MODEL_KEYWORDS = ["whisper", "audio", "speech", "transcri", "voice", "voxtral"];
+
+/** How each provider is named back to the administrator who configured it. */
+const PROVIDER_LABELS: Record<string, string> = {
+  openai: "OpenAI",
+  azure: "Azure OpenAI",
+  anthropic: "Anthropic",
+  google: "Google",
+  mistral: "Mistral",
+  deepseek: "DeepSeek",
+  perplexity: "Perplexity",
+  groq: "Groq",
+  ollama: "Ollama",
+  "lm-studio": "LM Studio",
+  "generic-openai": "The endpoint",
+};
+
+function providerLabel(provider: string): string {
+  return PROVIDER_LABELS[provider] ?? provider;
+}
+
+/**
+ * A provider that was asked and refused, or could not be reached at all.
+ *
+ * Distinct from the empty list, which means "there is nothing to ask with yet".
+ * Collapsing the two is how a rejected API key came to look identical to a
+ * broken feature: the administrator sees an empty dropdown either way and has
+ * nothing to act on.
+ *
+ * Carries the parts as well as a sentence, because the sentence the reader sees
+ * is the UI's to write in their language.
+ */
+export class ModelListingError extends Error {
+  readonly provider: string;
+
+  constructor(
+    provider: string,
+    readonly status?: number,
+    readonly statusText?: string
+  ) {
+    const label = providerLabel(provider);
+
+    super(
+      status
+        ? `${label} refused the model list request (${status}${statusText ? ` ${statusText}` : ""})`
+        : `Could not reach ${label} to list models`
+    );
+    this.provider = label;
+    this.name = "ModelListingError";
+  }
+}
 
 /**
  * Check if a model ID/name matches audio model keywords.
@@ -22,7 +73,8 @@ const AUDIO_MODEL_KEYWORDS = ["whisper", "audio", "speech", "transcri", "voice"]
 function isAudioModel(modelId: string): boolean {
   const lower = modelId.toLowerCase();
 
-  return AUDIO_MODEL_KEYWORDS.some((kw) => lower.includes(kw));
+  // Text-to-speech models speak, they do not transcribe: Mistral's are named voxtral-*-tts.
+  return AUDIO_MODEL_KEYWORDS.some((kw) => lower.includes(kw)) && !lower.includes("tts");
 }
 
 // ============================================================================
@@ -69,7 +121,7 @@ async function fetchModelsRaw(options: FetchModelsOptions): Promise<RawModel[]> 
     if (!response.ok) {
       aiLogger.debug({ status: response.status, provider }, `${provider} models request failed`);
 
-      return [];
+      throw new ModelListingError(provider, response.status, response.statusText);
     }
 
     const data = await response.json();
@@ -82,9 +134,13 @@ async function fetchModelsRaw(options: FetchModelsOptions): Promise<RawModel[]> 
 
     return Array.isArray(models) ? (models as RawModel[]) : [];
   } catch (error) {
+    if (error instanceof ModelListingError) {
+      throw error;
+    }
+
     aiLogger.debug({ err: error, provider }, `Failed to list ${provider} models`);
 
-    return [];
+    throw new ModelListingError(provider);
   }
 }
 
@@ -99,11 +155,21 @@ type ModelMapper = (m: RawModel) => AvailableModel;
 // Provider Configurations
 // ============================================================================
 
+/** What a model is listed for: the AI settings' text models, or Image Generation's. */
+export type ModelPurpose = "text" | "image";
+
 interface ProviderConfig {
   url: string | ((apiKey: string) => string);
   headers: (apiKey: string) => Record<string, string>;
   dataPath?: "data" | "models";
   filter?: ModelFilter;
+  /**
+   * Which of the provider's models can draw, by the names its image models
+   * go by. A suggestion only (ADR-0014): the field still takes any name, so a
+   * new image model this does not know is typed rather than refused. A
+   * provider with none lists nothing for Image Generation.
+   */
+  imageFilter?: ModelFilter;
   mapper: ModelMapper;
 }
 
@@ -126,10 +192,16 @@ const providerConfigs: Record<string, ProviderConfig> = {
         !id.startsWith("ft:")
       );
     },
+    // The names @ai-sdk/openai itself reads as image models.
+    imageFilter: (m) => /^(dall-e-|gpt-image-|chatgpt-image-)/.test(m.id.toLowerCase()),
     mapper: (m) => ({
       id: m.id,
       name: m.id,
-      supportsVision: m.id.includes("gpt-4") || m.id.includes("gpt-5") || m.id.includes("o1"),
+      supportsVision:
+        m.id.includes("gpt-4") ||
+        m.id.includes("gpt-5") ||
+        m.id.includes("gpt-6") ||
+        m.id.includes("o1"),
     }),
   },
 
@@ -174,6 +246,8 @@ const providerConfigs: Record<string, ProviderConfig> = {
     headers: () => ({}),
     dataPath: "models",
     filter: (m) => m.supportedGenerationMethods?.includes("generateContent") ?? false,
+    // @ai-sdk/google draws with Gemini image models only ("gemini-2.5-flash-image"), not Imagen.
+    imageFilter: (m) => /^(models\/)?gemini-.*-image/.test((m.name || m.id).toLowerCase()),
     mapper: (m) => {
       // name format is "models/gemini-1.5-flash" - extract just the model ID
       const id = (m.name || m.id).replace("models/", "");
@@ -200,10 +274,17 @@ const providerConfigs: Record<string, ProviderConfig> = {
 /**
  * List models using provider config.
  */
-async function listModelsWithConfig(provider: string, apiKey: string): Promise<AvailableModel[]> {
+async function listModelsWithConfig(
+  provider: string,
+  apiKey: string,
+  purpose: ModelPurpose
+): Promise<AvailableModel[]> {
   const config = providerConfigs[provider];
 
   if (!config) return [];
+  const filter = purpose === "image" ? config.imageFilter : config.filter;
+
+  if (purpose === "image" && !filter) return [];
 
   const url = typeof config.url === "function" ? config.url(apiKey) : config.url;
   const models = await fetchModelsRaw({
@@ -215,8 +296,8 @@ async function listModelsWithConfig(provider: string, apiKey: string): Promise<A
 
   let result = models;
 
-  if (config.filter) {
-    result = result.filter(config.filter);
+  if (filter) {
+    result = result.filter(filter);
   }
 
   const mapped = result.map(config.mapper).sort((a, b) => a.id.localeCompare(b.id));
@@ -252,8 +333,7 @@ function isVisionModel(name: string, families?: string[]): boolean {
  */
 export async function listOllamaModels(endpoint: string): Promise<AvailableModel[]> {
   try {
-    const host = endpoint.replace(/\/+$/, "").replace(/\/api$/, "");
-    const client = new Ollama({ host });
+    const client = new Ollama({ host: normalizeOllamaEndpoint(endpoint) });
     const response = await client.list();
 
     return response.models.map((m) => ({
@@ -261,8 +341,10 @@ export async function listOllamaModels(endpoint: string): Promise<AvailableModel
       name: m.name,
       supportsVision: isVisionModel(m.name, m.details?.families),
     }));
-  } catch {
-    return [];
+  } catch (error) {
+    aiLogger.debug({ err: error }, "Failed to list Ollama models");
+
+    throw new ModelListingError("ollama");
   }
 }
 
@@ -277,12 +359,6 @@ export async function listOpenAICompatibleModels(
   endpoint: string,
   apiKey?: string
 ): Promise<AvailableModel[]> {
-  let baseUrl = endpoint.replace(/\/+$/, "");
-
-  if (baseUrl.endsWith("/v1")) {
-    baseUrl = baseUrl.slice(0, -3);
-  }
-
   const headers: Record<string, string> = {};
 
   if (apiKey) {
@@ -290,10 +366,10 @@ export async function listOpenAICompatibleModels(
   }
 
   const models = await fetchModelsRaw({
-    url: `${baseUrl}/v1/models`,
+    url: `${normalizeOpenAICompatibleEndpoint(endpoint)}/models`,
     headers,
     timeout: 5000,
-    provider: "OpenAI-compatible",
+    provider: "generic-openai",
   });
 
   return models.map((m) => ({
@@ -313,9 +389,9 @@ export async function listOpenAICompatibleModels(
  */
 export async function listModels(
   provider: AIProvider,
-  options: { endpoint?: string; apiKey?: string }
+  options: { endpoint?: string; apiKey?: string; purpose?: ModelPurpose }
 ): Promise<AvailableModel[]> {
-  const { endpoint, apiKey } = options;
+  const { endpoint, apiKey, purpose = "text" } = options;
 
   // Providers with standard config-based listing
   if (providerConfigs[provider]) {
@@ -325,7 +401,7 @@ export async function listModels(
       return [];
     }
 
-    return listModelsWithConfig(provider, apiKey);
+    return listModelsWithConfig(provider, apiKey, purpose);
   }
 
   // Special cases
@@ -350,13 +426,14 @@ export async function listModels(
       return listOpenAICompatibleModels(endpoint, apiKey);
 
     case "perplexity":
-      // Perplexity doesn't have a models list endpoint
+      // Perplexity has no models list endpoint; these are its Agent API
+      // presets, from quickest to most thorough. Images are sent as input_image.
       return [
-        { id: "sonar", name: "Sonar", supportsVision: true },
-        { id: "sonar-pro", name: "Sonar Pro", supportsVision: true },
-        { id: "sonar-reasoning", name: "Sonar Reasoning", supportsVision: true },
-        { id: "sonar-reasoning-pro", name: "Sonar Reasoning Pro", supportsVision: true },
-        { id: "sonar-deep-research", name: "Sonar Deep Research", supportsVision: true },
+        { id: "fast", name: "Fast", supportsVision: true },
+        { id: "low", name: "Low", supportsVision: true },
+        { id: "medium", name: "Medium", supportsVision: true },
+        { id: "high", name: "High", supportsVision: true },
+        { id: "xhigh", name: "Extra high", supportsVision: true },
       ];
 
     case "azure":
@@ -376,30 +453,24 @@ export async function listModels(
 // Transcription Models
 // ============================================================================
 
-/**
- * List available transcription (Whisper) models from OpenAI.
- */
-export async function listOpenAITranscriptionModels(apiKey: string): Promise<AvailableModel[]> {
-  const models = await fetchModelsRaw({
-    url: "https://api.openai.com/v1/models",
-    headers: { Authorization: `Bearer ${apiKey}` },
-    provider: "OpenAI",
-  });
-
-  return models
-    .filter((m) => isAudioModel(m.id))
-    .map((m) => ({ id: m.id, name: m.id, supportsVision: false }))
-    .sort((a, b) => a.id.localeCompare(b.id));
-}
+/** Cloud transcription providers' model lists, all OpenAI-shaped and keyed by bearer token. */
+const TRANSCRIPTION_MODEL_LISTS = {
+  openai: "https://api.openai.com/v1/models",
+  groq: "https://api.groq.com/openai/v1/models",
+  mistral: "https://api.mistral.ai/v1/models",
+} as const;
 
 /**
- * List available transcription models from Groq.
+ * List a cloud provider's transcription models: the audio models in its model list.
  */
-export async function listGroqTranscriptionModels(apiKey: string): Promise<AvailableModel[]> {
+async function listCloudTranscriptionModels(
+  provider: keyof typeof TRANSCRIPTION_MODEL_LISTS,
+  apiKey: string
+): Promise<AvailableModel[]> {
   const models = await fetchModelsRaw({
-    url: "https://api.groq.com/openai/v1/models",
+    url: TRANSCRIPTION_MODEL_LISTS[provider],
     headers: { Authorization: `Bearer ${apiKey}` },
-    provider: "Groq",
+    provider,
   });
 
   return models
@@ -415,12 +486,6 @@ export async function listOpenAICompatibleTranscriptionModels(
   endpoint: string,
   apiKey?: string
 ): Promise<AvailableModel[]> {
-  let baseUrl = endpoint.replace(/\/+$/, "");
-
-  if (baseUrl.endsWith("/v1")) {
-    baseUrl = baseUrl.slice(0, -3);
-  }
-
   const headers: Record<string, string> = {};
 
   if (apiKey) {
@@ -428,10 +493,10 @@ export async function listOpenAICompatibleTranscriptionModels(
   }
 
   const models = await fetchModelsRaw({
-    url: `${baseUrl}/v1/models`,
+    url: `${normalizeOpenAICompatibleEndpoint(endpoint)}/models`,
     headers,
     timeout: 5000,
-    provider: "OpenAI-compatible",
+    provider: "generic-openai",
   });
 
   // Prefer audio models, but return all if none found
@@ -475,22 +540,15 @@ export async function listTranscriptionModels(
 
   switch (provider) {
     case "openai":
-      if (!apiKey) {
-        aiLogger.debug("Cannot list OpenAI transcription models without API key");
-
-        return [];
-      }
-
-      return listOpenAITranscriptionModels(apiKey);
-
     case "groq":
+    case "mistral":
       if (!apiKey) {
-        aiLogger.debug("Cannot list Groq transcription models without API key");
+        aiLogger.debug({ provider }, "Cannot list transcription models without API key");
 
         return [];
       }
 
-      return listGroqTranscriptionModels(apiKey);
+      return listCloudTranscriptionModels(provider, apiKey);
 
     case "azure":
       // Azure uses deployment names - return common whisper models as suggestions

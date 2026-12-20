@@ -1,8 +1,14 @@
+import type JSZip from "jszip";
+
+import type { CookbookFiling, ImportProgressListener } from "@norish/shared-server/archive/parser";
 import type {
   ArchiveImportError,
-  ArchiveSkippedItem,
+  ArchiveImportNote,
   RecipeDashboardDTO,
 } from "@norish/shared/contracts";
+import { getRecipeHouseholdIds } from "@norish/db/repositories/recipes";
+import { announceUsableRecipe } from "@norish/queue/enrichment/announce";
+import { ArchiveLimitError, loadArchive } from "@norish/shared-server/archive/limits";
 import {
   ArchiveFormat,
   calculateBatchSize,
@@ -10,16 +16,26 @@ import {
   importArchive as runArchiveImport,
 } from "@norish/shared-server/archive/parser";
 import { trpcLogger as log } from "@norish/shared-server/logger";
+import { archive } from "@norish/shared-server/realtime/archive";
+import {
+  acrossShares,
+  cookbookAudience,
+  policyAudience,
+  shareAudiences,
+  sharedCard,
+} from "@norish/shared-server/realtime/audience";
+import { cookbooks } from "@norish/shared-server/realtime/cookbooks";
+import { recipes } from "@norish/shared-server/realtime/recipes";
+import { ARCHIVE_LIMIT_CODE } from "@norish/shared/contracts/uploads";
 
+import type { AuthedProcedureContext } from "../../middleware";
 import { formDataInputSchema, getUploadedFile } from "../../form-data";
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
-import { recipeEmitter } from "../recipes/emitter";
 
 /**
- * Import recipes from an archive (Mela .melarecipes or Mealie/Tandoor .zip export).
- * Progress is streamed via onArchiveProgress subscription
- * Recipe data is emitted via recipeBatchCreated subscription
+ * Import recipes from an archive (Norish .norishrecipes, Mela .melarecipes,
+ * Paprika .paprikarecipes, or Mealie/Tandoor/Recipe Keeper .zip export).
  */
 const importArchive = authedProcedure
   .input(formDataInputSchema)
@@ -34,8 +50,9 @@ const importArchive = authedProcedure
       return { success: false, error: "No file provided" };
     }
 
-    // Validate file name - accept .melarecipes, .paprikarecipes, and .zip
+    // Validate file name - accept .norishrecipes, .melarecipes, .paprikarecipes, and .zip
     const fileName = file.name.toLowerCase();
+    const isNorish = fileName.endsWith(".norishrecipes");
     const isMela = fileName.endsWith(".melarecipes");
     const isPaprikaRecipes = fileName.endsWith(".paprikarecipes");
     const isZip = fileName.endsWith(".zip");
@@ -45,12 +62,13 @@ const importArchive = authedProcedure
       "Archive file received"
     );
 
-    if (!isMela && !isPaprikaRecipes && !isZip) {
+    if (!isNorish && !isMela && !isPaprikaRecipes && !isZip) {
       log.warn({ userId: ctx.user.id, fileName: file.name }, "Archive import: invalid file type");
 
       return {
         success: false,
-        error: "Invalid file type. Expected .melarecipes, .paprikarecipes, or .zip file.",
+        error:
+          "Invalid file type. Expected .norishrecipes, .melarecipes, .paprikarecipes, or .zip file.",
       };
     }
 
@@ -58,12 +76,7 @@ const importArchive = authedProcedure
       // Parse archive and detect format + count using shared function
       const buffer = Buffer.from(await file.arrayBuffer());
 
-      const JSZip = (await import("jszip")).default;
-      const arrayBuffer = buffer.buffer.slice(
-        buffer.byteOffset,
-        buffer.byteOffset + buffer.byteLength
-      ) as ArrayBuffer;
-      const zip = await JSZip.loadAsync(arrayBuffer);
+      const zip = await loadArchive(buffer);
 
       const { format, count: total } = await getArchiveInfo(zip);
 
@@ -75,7 +88,7 @@ const importArchive = authedProcedure
         return {
           success: false,
           error:
-            "Unknown archive format. Expected .melarecipes, .paprikarecipes, Mealie .zip, or Tandoor .zip export",
+            "Unknown archive format. Expected .norishrecipes, .melarecipes, .paprikarecipes, or a Mealie, Tandoor or Recipe Keeper .zip export",
         };
       }
 
@@ -91,20 +104,23 @@ const importArchive = authedProcedure
       );
 
       // Run import in background (fire-and-forget)
-      runArchiveImportAsync(ctx.user.id, ctx.userIds, ctx.householdKey, buffer, total).catch(
-        (err) => {
-          log.error({ err, userId: ctx.user.id }, "Archive import failed");
-          recipeEmitter.emitToUser(ctx.user.id, "archiveCompleted", {
-            imported: 0,
-            skipped: 0,
-            skippedItems: [],
-            errors: [{ file: "archive", error: String(err) }],
-          });
-        }
-      );
+      runArchiveImportAsync(ctx, zip, total).catch((err) => {
+        log.error({ err, userId: ctx.user.id }, "Archive import failed");
+        void archive.publish(
+          "archiveCompleted",
+          { imported: 0, notes: [], errors: [{ file: "archive", error: String(err) }] },
+          { userId: ctx.user.id }
+        );
+      });
 
       return { success: true, total };
     } catch (error) {
+      if (error instanceof ArchiveLimitError) {
+        log.warn({ userId: ctx.user.id, fileName: file.name }, "Archive import: over the limits");
+
+        return { success: false, error: error.message, code: ARCHIVE_LIMIT_CODE };
+      }
+
       const message = error instanceof Error ? error.message : "Failed to parse archive";
 
       log.error({ userId: ctx.user.id, error }, "Failed to parse archive");
@@ -115,39 +131,89 @@ const importArchive = authedProcedure
 
 /**
  * Run the archive import asynchronously, emitting progress events.
- * Automatically detects Mela, Mealie or Tandoor format and uses appropriate parser.
+ * The parser detects the format and picks the reader for it.
  */
 async function runArchiveImportAsync(
-  userId: string,
-  userIds: string[],
-  householdKey: string,
-  buffer: Buffer,
+  ctx: Pick<AuthedProcedureContext, "user" | "householdId" | "isServerAdmin">,
+  zip: JSZip,
   total: number
 ): Promise<void> {
+  const { householdId, isServerAdmin } = ctx;
+  const userId = ctx.user.id;
   const allImported: RecipeDashboardDTO[] = [];
   const allErrors: ArchiveImportError[] = [];
-  const allSkipped: ArchiveSkippedItem[] = [];
-
+  const allNotes: ArchiveImportNote[] = [];
   // Calculate dynamic batch size based on total
   const batchSize = Math.max(1, calculateBatchSize(total));
 
   // Batch accumulators
   let batchRecipes: RecipeDashboardDTO[] = [];
   let batchErrors: ArchiveImportError[] = [];
+  let batchFilings: Array<{ recipeId: string; filing: CookbookFiling }> = [];
+
+  // Landed recipes reach the household a batch at a time, and so do the
+  // cookbooks the import filed them into: a cookbook it made appears, and
+  // each filing refreshes what it touched, as for a recipe filed by hand.
+  // Each reaches whoever may see it when it is published, from its row's household then.
+  const publishBatch = async () => {
+    const landed = batchRecipes;
+    const filings = batchFilings;
+
+    batchRecipes = [];
+    batchFilings = [];
+
+    const households = await getRecipeHouseholdIds(landed.map(({ id }) => id));
+
+    for (const household of new Set(households.values())) {
+      const batch = landed.filter(({ id }) => households.get(id) === household);
+
+      void recipes.publish(
+        "recipeBatchCreated",
+        { recipes: batch },
+        await policyAudience(household)
+      );
+      // The imported ratings are the household's own: a receiving household's cards carry none.
+      for (const shared of await shareAudiences(household)) {
+        void recipes.publish("recipeBatchCreated", { recipes: batch.map(sharedCard) }, shared);
+      }
+    }
+
+    for (const { recipeId, filing } of filings) {
+      const audience = await acrossShares(await cookbookAudience(filing.cookbookId));
+
+      if (!audience) continue;
+      if (filing.created) void cookbooks.publish("created", { cookbook: filing.created }, audience);
+      void cookbooks.publish(
+        "membershipChanged",
+        { cookbookId: filing.cookbookId, recipeIds: [recipeId], isMember: true },
+        audience
+      );
+    }
+  };
 
   let current = 0;
 
-  const onProgress = (
-    currentCount: number,
-    recipe?: RecipeDashboardDTO,
-    error?: ArchiveImportError,
-    skipped?: ArchiveSkippedItem
-  ) => {
+  const onProgress: ImportProgressListener = (currentCount, recipe, error, note, landed) => {
     current = currentCount;
+
+    // An archive recipe enters the same automatic flow as one from any other
+    // import path, as soon as it lands; what it overwrote was announced when
+    // it was first made. A failed announcement never fails the import.
+    const inserted = landed?.inserted;
+
+    if (inserted) {
+      announceUsableRecipe(inserted, { userId, householdId }).catch((err) =>
+        log.warn({ err, recipeId: inserted.recipeId }, "Failed to announce archive recipe")
+      );
+    }
 
     if (recipe) {
       batchRecipes.push(recipe);
       allImported.push(recipe);
+
+      for (const filing of landed?.cookbooks ?? []) {
+        batchFilings.push({ recipeId: recipe.id, filing });
+      }
     }
 
     if (error) {
@@ -155,58 +221,63 @@ async function runArchiveImportAsync(
       allErrors.push(error);
     }
 
-    if (skipped) {
-      allSkipped.push(skipped);
+    if (note) {
+      allNotes.push(note);
     }
 
     // Emit on batch boundaries or completion
-    // Always emit progress, even if all recipes were skipped
+    // Always emit progress, even when nothing landed in this batch
     const shouldEmit = current % batchSize === 0 || current === total;
 
     if (shouldEmit) {
+      const batchLanded = batchRecipes.length;
+
       // Emit recipe batch to household (so all members see new recipes)
-      if (batchRecipes.length > 0) {
-        recipeEmitter.emitToHousehold(householdKey, "recipeBatchCreated", {
-          recipes: batchRecipes,
-        });
-      }
+      void publishBatch();
 
       // Always emit progress to importing user
-      recipeEmitter.emitToUser(userId, "archiveProgress", {
-        current,
-        total,
-        imported: allImported.length,
-        errors: batchErrors,
-      });
+      void archive.publish(
+        "archiveProgress",
+        {
+          current,
+          total,
+          imported: allImported.length,
+          errors: batchErrors,
+        },
+        { userId }
+      );
 
       log.debug(
         {
           current,
           total,
           imported: allImported.length,
-          skipped: allSkipped.length,
-          batchSize: batchRecipes.length,
+          notes: allNotes.length,
+          batchSize: batchLanded,
           errors: batchErrors.length,
         },
         "Archive import progress"
       );
 
       // Reset batch accumulators
-      batchRecipes = [];
       batchErrors = [];
     }
   };
 
   try {
     // Import archive (auto-detects format)
-    const result = await runArchiveImport(userId, userIds, buffer, onProgress);
+    const result = await runArchiveImport({ userId, householdId, isServerAdmin }, zip, onProgress);
+
+    // An archive whose entries outnumber or fall short of its count never
+    // reaches the last boundary, so whatever landed since is sent now.
+    await publishBatch();
 
     log.info(
       {
         total,
         batchSize,
         imported: result.imported.length,
-        skipped: allSkipped.length,
+        notes: allNotes.length,
         errors: result.errors.length,
       },
       "Archive import complete"
@@ -217,15 +288,18 @@ async function runArchiveImportAsync(
   }
 
   // Emit completion to importing user only
-  recipeEmitter.emitToUser(userId, "archiveCompleted", {
-    imported: allImported.length,
-    skipped: allSkipped.length,
-    skippedItems: allSkipped,
-    errors: allErrors,
-  });
+  void archive.publish(
+    "archiveCompleted",
+    {
+      imported: allImported.length,
+      notes: allNotes,
+      errors: allErrors,
+    },
+    { userId }
+  );
 
   log.info(
-    { imported: allImported.length, skipped: allSkipped.length, errors: allErrors.length },
+    { imported: allImported.length, notes: allNotes.length, errors: allErrors.length },
     "Archive import completed"
   );
 }

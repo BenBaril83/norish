@@ -7,12 +7,21 @@
 import type { Page } from "@playwright/test";
 
 import type { OfflineHarness } from "./fixture";
+import { readDevicePreferences, setDevicePreferences } from "../harness/device-preferences";
+import { readOfflineStore } from "../harness/offline-store";
+import { callTrpc } from "../harness/trpc";
 import {
   expect,
+  persistedReadsHold,
+  readOutbox,
+  SEEDED_COOKBOOK_ID,
+  SEEDED_COOKBOOK_TITLE,
   SEEDED_GROCERY_NAME,
   SEEDED_NOTE_TITLE,
+  SEEDED_PANTRY_FOOD,
   SEEDED_RECIPE_ID,
   SEEDED_RECIPE_IMAGE,
+  SEEDED_RECIPE_LINE,
   SEEDED_RECIPE_NAME,
   test,
   UNWARMED_RECIPE_ID,
@@ -23,37 +32,32 @@ test.describe.configure({ mode: "serial" });
 let offline: OfflineHarness;
 let page: Page;
 
-/** All Outbox entries in the page's IndexedDB, FIFO. */
-function readOutbox(target: Page) {
-  return target.evaluate(
-    () =>
-      new Promise<Array<{ ownerId: string; path: string; status: string }>>((resolve) => {
-        const open = indexedDB.open("norish-offline");
+/**
+ * A ticked row folds into its section's done row, which is closed on every
+ * load; open every closed one so a done row can be looked at.
+ */
+async function openDoneRows(target: Page): Promise<void> {
+  await expect(target.getByTestId("done-heading").first()).toBeVisible();
+  for (const doneRow of await target
+    .locator('[data-testid="done-heading"][data-state="closed"]')
+    .all()) {
+    await doneRow.getByRole("button").first().click();
+  }
+  await expect(target.locator('[data-testid="done-heading"][data-state="closed"]')).toHaveCount(0);
+}
 
-        open.onsuccess = () => {
-          const db = open.result;
+/** Whether the saved copy of the reads holds `name` ticked: saves are throttled behind the Outbox. */
+async function persistedGroceryDone(target: Page, name: string): Promise<boolean> {
+  const found = (value: unknown): boolean =>
+    Array.isArray(value)
+      ? value.some(found)
+      : value !== null &&
+        typeof value === "object" &&
+        (((value as { name?: unknown }).name === name &&
+          (value as { isDone?: unknown }).isDone === true) ||
+          Object.values(value).some(found));
 
-          if (!db.objectStoreNames.contains("outbox")) {
-            db.close();
-            resolve([]);
-
-            return;
-          }
-
-          const req = db.transaction("outbox", "readonly").objectStore("outbox").getAll();
-
-          req.onsuccess = () => {
-            db.close();
-            resolve(req.result as Array<{ ownerId: string; path: string; status: string }>);
-          };
-          req.onerror = () => {
-            db.close();
-            resolve([]);
-          };
-        };
-        open.onerror = () => resolve([]);
-      })
-  );
+  return found(await readOfflineStore(target, "keyval"));
 }
 
 async function addGroceryViaUi(target: Page, name: string) {
@@ -68,10 +72,11 @@ test.beforeAll(async ({ offlineHarness }) => {
   page = offline.page;
 });
 
+// eslint-disable-next-line sonarjs/assertions-in-tests -- the expect.poll below asserts the warm image landed
 test("a Live visit installs the app shell and warms the Warm Set", async () => {
   // /settings is deliberately NOT a Warm Set surface: every later offline
   // navigation below is a genuinely unseen route in this browser profile.
-  await page.goto("/settings");
+  await page.goto("/settings/account");
 
   await page.waitForFunction(() => navigator.serviceWorker?.controller != null, undefined, {
     timeout: 60_000,
@@ -90,6 +95,8 @@ test("a Live visit installs the app shell and warms the Warm Set", async () => {
       { timeout: 60_000 }
     )
     .toBe(true);
+  // Reads save on a throttle after the warm; going offline before then finds no saved copy.
+  await expect.poll(() => persistedReadsHold(page, SEEDED_RECIPE_NAME)).toBe(true);
 });
 
 test("backend-down unseen navigation boots every Warm Set surface", async () => {
@@ -97,13 +104,13 @@ test("backend-down unseen navigation boots every Warm Set surface", async () => 
 
   // Dashboard.
   await page.goto("/");
-  await expect(page.getByText(SEEDED_RECIPE_NAME).first()).toBeVisible();
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(SEEDED_NOTE_TITLE).first()).toBeVisible();
 
   // Warmed recipe detail, with its primary image served from Cache Storage.
   await page.goto(`/recipes/${SEEDED_RECIPE_ID}`);
-  await expect(page.getByText(SEEDED_RECIPE_NAME).first()).toBeVisible();
-  const image = page.locator(`img[src*="${SEEDED_RECIPE_ID}"]`).first();
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+  const image = page.locator(`img[src*="${SEEDED_RECIPE_ID}"]`).filter({ visible: true }).first();
 
   await expect(image).toBeVisible();
   await expect
@@ -120,6 +127,11 @@ test("backend-down unseen navigation boots every Warm Set surface", async () => 
   await page.goto("/calendar");
   await expect(page.getByText(SEEDED_NOTE_TITLE).first()).toBeVisible();
 
+  // A cookbook, with the members it held under the page's default filters.
+  await page.goto(`/cookbooks/${SEEDED_COOKBOOK_ID}`);
+  await expect(page.getByRole("heading", { name: SEEDED_COOKBOOK_TITLE })).toBeVisible();
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+
   // Unwarmed recipe id and unsupported route: the explicit unavailable state.
   await page.goto(`/recipes/${UNWARMED_RECIPE_ID}`);
   await expect(page.getByTestId("offline-unavailable")).toBeVisible();
@@ -130,7 +142,75 @@ test("backend-down unseen navigation boots every Warm Set surface", async () => 
   // restores Live, that component intentionally reloads its own URL and can
   // race the next scenario's navigation. Park on a cached Warm Set surface.
   await page.goto("/");
-  await expect(page.getByText(SEEDED_RECIPE_NAME).first()).toBeVisible();
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("the Dish Colour tint is present while Offline (ADR-0023)", async () => {
+  // Still backend-down from the previous scenario. The colour travelled
+  // with the warmed recipe data, so the page tints before — and without —
+  // any network.
+  await page.goto(`/recipes/${SEEDED_RECIPE_ID}`);
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+
+  const scope = page.locator("[data-dish-tint]");
+
+  await expect(scope).toHaveCount(1);
+  await expect(scope).toHaveAttribute("style", /--dish-h/);
+});
+
+test("a reader who declined the tint never renders a tinted frame offline", async () => {
+  // The choice is made on another desktop; this browser's copy of the
+  // profile learns it on its next Live visit.
+  await offline.transition("live");
+  await setDevicePreferences(offline.baseURL, await offline.context.cookies(), "desktop", {
+    recipePageColor: "theme",
+  });
+  await page.goto("/");
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+  await expect
+    .poll(() => persistedReadsHold(page, '"recipePageColor":"theme"'), { timeout: 15_000 })
+    .toBe(true);
+  await offline.transition("stopped");
+
+  // The observer records the tint attribute ever attaching, so a
+  // tinted-then-corrected frame fails this test even though the corrected
+  // state would look right.
+  await offline.context.addInitScript(() => {
+    (window as unknown as { __dishTintSeen: boolean }).__dishTintSeen = false;
+    const record = () => {
+      (window as unknown as { __dishTintSeen: boolean }).__dishTintSeen ||=
+        document.querySelector("[data-dish-tint]") != null;
+    };
+
+    // The document itself: an init script runs before <html> exists.
+    new MutationObserver(record).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-dish-tint"],
+    });
+  });
+
+  await page.goto(`/recipes/${SEEDED_RECIPE_ID}`);
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator("[data-dish-tint]")).toHaveCount(0);
+  expect(
+    await page.evaluate(() => (window as unknown as { __dishTintSeen: boolean }).__dishTintSeen)
+  ).toBe(false);
+
+  // A second document load through the bootstrap surface behaves the same.
+  await page.goto("/");
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+  await page.goto(`/recipes/${SEEDED_RECIPE_ID}`);
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator("[data-dish-tint]")).toHaveCount(0);
+  expect(
+    await page.evaluate(() => (window as unknown as { __dishTintSeen: boolean }).__dishTintSeen)
+  ).toBe(false);
+
+  // Hand the next scenario a cached surface to start from.
+  await page.goto("/");
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("a hanging network observes the Reachability Deadline (ADR-0013)", async () => {
@@ -142,7 +222,7 @@ test("a hanging network observes the Reachability Deadline (ADR-0013)", async ()
   // initial Live visit predates the worker claiming the page, so the pages
   // cache is still empty.
   await offline.transition("live");
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   await offline.transition("unresponsive");
 
   // An uncached route must fail over to the offline shell at the deadline.
@@ -155,7 +235,7 @@ test("a hanging network observes the Reachability Deadline (ADR-0013)", async ()
   // A route visited while Live serves its cached document at the deadline
   // instead of the shell.
   startedAt = Date.now();
-  await page.goto("/settings");
+  await page.goto("/settings/account");
   expect(Date.now() - startedAt).toBeLessThan(20_000);
   await expect(page.getByTestId("offline-unavailable")).not.toBeVisible();
 
@@ -207,14 +287,21 @@ test("an offline grocery toggle survives navigation and a document cold launch",
 
   await expect(groceryCheckbox).not.toBeChecked();
   await groceryCheckbox.press("Space");
-  await expect(groceryCheckbox).toBeChecked();
+  // A ticked row folds into its section's done row, closed on every load;
+  // open it to look at the row.
+  await openDoneRows(page);
+  await expect(page.getByRole("checkbox", { name: SEEDED_GROCERY_NAME })).toBeChecked();
   await expect.poll(() => readOutbox(page)).toHaveLength(1);
+  // A load before the throttled save lands would read the pre-tick copy.
+  await expect.poll(() => persistedGroceryDone(page, SEEDED_GROCERY_NAME)).toBe(true);
 
   await page.goto("/calendar");
   await page.goto("/groceries");
+  await openDoneRows(page);
   await expect(page.getByRole("checkbox", { name: SEEDED_GROCERY_NAME })).toBeChecked();
 
   await page.reload();
+  await openDoneRows(page);
   await expect(page.getByRole("checkbox", { name: SEEDED_GROCERY_NAME })).toBeChecked();
 
   const [entry] = await readOutbox(page);
@@ -320,7 +407,278 @@ test("the dormant queue replays only once its owner signs in again", async () =>
   await expect(page.getByText("E2E Dormant Milk").first()).toBeVisible();
   // Same for the queued toggle: the row is done because the server says so, so
   // the Offline check-off survived the whole round trip and applied once.
+  await openDoneRows(page);
   await expect(page.getByRole("checkbox", { name: SEEDED_GROCERY_NAME })).toBeChecked();
+});
+
+test("a recipe page the service worker kept is gone once another account signs in", async () => {
+  // A full load of a recipe page carries the recipe, and the worker keeps the document.
+  const keptRecipePage = () =>
+    page.evaluate(
+      async ({ path, name }) => {
+        const kept = await (await caches.open("pages")).match(path);
+
+        return kept ? (await kept.text()).includes(name) : false;
+      },
+      { path: `/recipes/${SEEDED_RECIPE_ID}`, name: SEEDED_RECIPE_NAME }
+    );
+
+  await page.goto(`/recipes/${SEEDED_RECIPE_ID}`);
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
+  await expect.poll(keptRecipePage).toBe(true);
+
+  await offline.selectIdentity("b");
+  await page.goto("/groceries");
+  await expect(page.getByRole("button", { name: "Open user menu" })).toBeVisible();
+  await expect.poll(keptRecipePage).toBe(false);
+
+  // Back to A for the tests after this one.
+  await offline.selectIdentity("a");
+  await page.goto("/groceries");
+  await expect(page.getByRole("button", { name: "Open user menu" })).toBeVisible();
+});
+
+test("a link copied while the backend is down is offered, and Import is Queued", async () => {
+  // Chromium hands the clipboard over without a gesture once allowed; the
+  // link is copied from inside the page and the focus event is the return.
+  await offline.context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/groceries");
+  await expect(page.getByRole("button", { name: "Add Item" })).toBeVisible();
+  await offline.transition("stopped");
+
+  await page.evaluate(async (text) => {
+    await navigator.clipboard.writeText(text);
+    window.dispatchEvent(new Event("focus"));
+  }, "https://norish-test.invalid/recipes/offline-soup");
+
+  const ask = page.getByText("Import a recipe from the link you copied?");
+
+  await expect(ask).toBeVisible();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(ask).toBeHidden();
+
+  // Queued, not lost: the import sits in the Outbox for its owner…
+  await expect.poll(() => readOutbox(page)).toHaveLength(1);
+  expect((await readOutbox(page))[0]).toMatchObject({
+    path: "recipes.importFromUrl",
+    status: "pending",
+  });
+
+  // …and drains once the server is back, leaving the queue as it was found.
+  await offline.transition("live");
+  await page.goto("/");
+  await expect.poll(() => readOutbox(page), { timeout: 30_000 }).toHaveLength(0);
+});
+
+test("the Pantry boots from a cold offline start, and Put on the list is Queued", async () => {
+  // The account switch above dropped A's saved reads: wait for the Live re-warm to save what the
+  // offline scenarios below read, the Pantry, the list and the warmed recipe.
+  await expect
+    .poll(() =>
+      persistedReadsHold(page, SEEDED_PANTRY_FOOD, SEEDED_GROCERY_NAME, SEEDED_RECIPE_LINE)
+    )
+    .toBe(true);
+  await offline.transition("stopped");
+
+  // An address never visited in this profile: the offline shell boots it.
+  await page.goto("/groceries/pantry");
+  const row = page.locator(`[data-pantry-ingredient="${SEEDED_PANTRY_FOOD}"]`);
+
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "Add to groceries" }).click();
+  // The kept food is handled on this screen before the server has heard of it.
+  await expect(row.getByTestId("on-the-list")).toBeVisible();
+  await expect.poll(() => readOutbox(page)).toHaveLength(1);
+  expect((await readOutbox(page))[0]).toMatchObject({
+    path: "groceries.create",
+    status: "pending",
+  });
+
+  // Drained once the server is back, leaving the queue as it was found.
+  await offline.transition("live");
+  await page.goto("/");
+  await expect.poll(() => readOutbox(page), { timeout: 30_000 }).toHaveLength(0);
+});
+
+test("offline, typed foods and Add to pantry join the Pantry queued, and sync when back", async () => {
+  await offline.transition("stopped");
+  await page.goto("/groceries/pantry");
+
+  // The pantry panel needs only the cached Pantry and groceries, so a row opens offline.
+  const honey = page.locator(`[data-pantry-ingredient="${SEEDED_PANTRY_FOOD}"]`);
+
+  await expect(honey).toBeVisible();
+  await honey.getByRole("button", { name: SEEDED_PANTRY_FOOD, exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: SEEDED_PANTRY_FOOD }).getByTestId("pantry-food-keep")
+  ).toContainText("In your pantry");
+  await page.getByRole("button", { name: "Close panel" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Typed text joins the Pantry at once and is resolved once synced.
+  await page.getByTestId("pantry-name").fill("warm set oats");
+  await page.getByTestId("pantry-name").press("Enter");
+  await expect(page.locator('[data-pantry-ingredient="warm set oats"]')).toBeVisible();
+  // Queued before anything navigates, or the navigation can abort the add.
+  await expect
+    .poll(async () => (await readOutbox(page)).map(({ path }) => path))
+    .toEqual(["pantry.add"]);
+
+  // Add to pantry, while adding the warmed recipe: the line moves under In your pantry.
+  await page.goto(`/recipes/${SEEDED_RECIPE_ID}`);
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  const panel = page.getByRole("dialog", { name: "Add to Groceries" });
+
+  await panel.getByRole("button", { name: "Add to pantry", exact: true }).click();
+  await expect(
+    panel.getByTestId("pantry-section").getByRole("checkbox", { name: SEEDED_RECIPE_LINE })
+  ).not.toBeChecked();
+  await expect
+    .poll(async () => (await readOutbox(page)).map(({ path }) => path))
+    .toEqual(["pantry.add", "pantry.add"]);
+
+  // Unsynced, neither row opens anything yet.
+  await page.goto("/groceries/pantry");
+  await expect(page.locator('[data-pantry-ingredient="warm set oats"]')).toBeVisible();
+  await expect(page.locator(`[data-pantry-ingredient="${SEEDED_RECIPE_LINE}"]`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "warm set oats", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: SEEDED_RECIPE_LINE, exact: true })).toHaveCount(0);
+
+  // Both reach the server once it is back, and the rows open their panels.
+  await offline.transition("live");
+  await page.goto("/");
+  await expect.poll(() => readOutbox(page), { timeout: 30_000 }).toHaveLength(0);
+  await page.goto("/groceries/pantry");
+  await page.getByRole("button", { name: "warm set oats", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "warm set oats" })).toBeVisible();
+  await page.getByRole("button", { name: "Close panel" }).click();
+  await expect(page.getByRole("button", { name: SEEDED_RECIPE_LINE, exact: true })).toBeVisible();
+});
+
+test("offline, Remove from the Pantry and Save leaves it at once, and syncs when back", async () => {
+  const name = "warm set oats";
+  const serverNames = async () =>
+    (
+      await callTrpc<{ name: string }[]>(
+        offline.baseURL,
+        await offline.context.cookies(),
+        "pantry.list"
+      )
+    ).map((food) => food.name);
+
+  expect(await serverNames()).toContain(name);
+  await offline.transition("stopped");
+  await page.goto("/groceries/pantry");
+  await page.getByRole("button", { name, exact: true }).click();
+  const panel = page.getByRole("dialog", { name });
+
+  await panel.getByTestId("pantry-food-keep").getByRole("button", { name: "Remove" }).click();
+  await panel.getByTestId("pantry-food-save").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(`[data-pantry-ingredient="${name}"]`)).toHaveCount(0);
+  await expect
+    .poll(async () => (await readOutbox(page)).map(({ path }) => path))
+    .toEqual(["pantry.remove"]);
+
+  await offline.transition("live");
+  await page.goto("/");
+  await expect.poll(() => readOutbox(page), { timeout: 30_000 }).toHaveLength(0);
+  await expect.poll(serverNames).not.toContain(name);
+});
+
+/**
+ * Record every grocery view the page draws from the moment it starts, so a
+ * frame drawn with the wrong view fails a test even once it is corrected.
+ */
+async function watchGroceryViews(): Promise<void> {
+  await offline.context.addInitScript(() => {
+    const seen: string[] = [];
+
+    (window as unknown as { __groceryViews: string[] }).__groceryViews = seen;
+    new MutationObserver(() => {
+      const view = document.querySelector("[data-grocery-view]")?.getAttribute("data-grocery-view");
+
+      if (view && seen[seen.length - 1] !== view) seen.push(view);
+      // The document itself: an init script runs before <html> exists.
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-grocery-view"],
+    });
+  });
+}
+
+function groceryViewsSeen(target: Page): Promise<string[]> {
+  return target.evaluate(() => (window as unknown as { __groceryViews: string[] }).__groceryViews);
+}
+
+test("a grocery view changed Offline applies at once, and is on the profile once Live", async () => {
+  // A Live visit caches this document as it is now, by store; the next
+  // scenario is served that copy.
+  await offline.transition("live");
+  await page.goto("/groceries");
+  await expect(page.getByRole("button", { name: "View Mode" })).toBeVisible();
+  await expect(page.locator('[data-grocery-view="store"]').first()).toBeAttached();
+  await offline.transition("stopped");
+
+  await page.goto("/groceries");
+  await page.getByRole("button", { name: "View Mode" }).click();
+  await page.getByRole("menuitem", { name: "By Recipe" }).click();
+  await expect(page.locator('[data-grocery-view="recipe"]').first()).toBeAttached();
+  await expect
+    .poll(async () => (await readOutbox(page)).map(({ path }) => path))
+    .toEqual(["user.setDevicePreferences"]);
+
+  // A reload while the change still waits in the Outbox settles on it.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "View Mode" })).toBeVisible();
+  await expect(page.locator('[data-grocery-view="recipe"]').first()).toBeAttached();
+
+  await offline.transition("live");
+  await expect.poll(() => readOutbox(page), { timeout: 30_000 }).toHaveLength(0);
+  // The suite's browser is a desktop.
+  const preferences = await readDevicePreferences(offline.baseURL, await offline.context.cookies());
+
+  expect(preferences.desktop).toMatchObject({ groceryViewMode: "recipe" });
+  expect(preferences.phone).toMatchObject({ groceryViewMode: "store" });
+});
+
+test("a page the service worker cached before the change settles on the profile's view", async () => {
+  await watchGroceryViews();
+  await offline.transition("stopped");
+
+  await page.goto("/groceries");
+  await expect(page.locator('[data-grocery-view="recipe"]').first()).toBeAttached();
+  // Arming check: the copy served was the one drawn by store.
+  expect(await groceryViewsSeen(page)).toEqual(["store", "recipe"]);
+});
+
+test("Offline start-up on a page it never saved draws the stored view from the first frame", async () => {
+  // Forget the saved copy, so the offline shell boots the page itself.
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+
+      for (const request of await cache.keys()) {
+        if (new URL(request.url).pathname === "/groceries") await cache.delete(request);
+      }
+    }
+  });
+
+  await page.goto("/groceries");
+  await expect(page.getByRole("button", { name: "View Mode" })).toBeVisible();
+  await expect(page.locator('[data-grocery-view="recipe"]').first()).toBeAttached();
+  expect(await groceryViewsSeen(page)).toEqual(["recipe"]);
+
+  // Hand the next scenario what it inherited: Live, the view by store,
+  // parked on a cached surface.
+  await offline.transition("live");
+  await setDevicePreferences(offline.baseURL, await offline.context.cookies(), "desktop", {
+    groceryViewMode: "store",
+  });
+  await page.goto("/");
+  await expect(page.getByText(SEEDED_RECIPE_NAME).filter({ visible: true }).first()).toBeVisible();
 });
 
 /**
@@ -377,7 +735,7 @@ test("sign-out with unsynced work asks first; Cancel preserves everything", asyn
   await expect.poll(() => readOutbox(page)).toHaveLength(1);
 
   await page.getByRole("button", { name: "Open user menu" }).click();
-  await page.getByRole("menuitem", { name: "Logout" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByText("Discard unsynced changes?")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText("Discard unsynced changes?")).toHaveCount(0);
@@ -389,11 +747,11 @@ test("sign-out with unsynced work asks first; Cancel preserves everything", asyn
 
 test("a confirmed sign-out discards the queue and completes", async () => {
   await page.getByRole("button", { name: "Open user menu" }).click();
-  await page.getByRole("menuitem", { name: "Logout" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByText("Discard unsynced changes?")).toBeVisible();
-  await page.getByRole("button", { name: "Logout", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
 
-  await page.waitForURL("**/login**", { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/login\?logout=true$/, { timeout: 30_000 });
 
   // The queue was discarded and the personalized caches are gone.
   await expect.poll(() => readOutbox(page)).toHaveLength(0);

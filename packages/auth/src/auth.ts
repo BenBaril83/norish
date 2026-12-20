@@ -1,32 +1,43 @@
-import type { BetterAuthOptions, Where } from "better-auth";
+import type { BetterAuthOptions, GenericEndpointContext, Where } from "better-auth";
 import type { DBAdapter } from "better-auth/adapters";
 import { apiKey } from "@better-auth/api-key";
 import { expo } from "@better-auth/expo";
-import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { genericOAuth } from "better-auth/plugins";
 
 import type { ApiKeyAuthService } from "@norish/shared/contracts/dto/auth";
-import { AUTH_SECRET, encrypt, hmacIndex, safeDecrypt } from "@norish/config/crypto";
+import { authSecret, decrypt, encrypt, hmacIndex } from "@norish/config/crypto";
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
 import { ServerConfigKeys } from "@norish/config/zod/server-config";
 import { db } from "@norish/db/drizzle";
 import { setApiKeyAuthService } from "@norish/db/repositories/api-keys";
+import { renameHouseholdOfOne } from "@norish/db/repositories/households";
 import { setConfig } from "@norish/db/repositories/server-config";
-import { countUsers } from "@norish/db/repositories/users";
+import { countUsers, getAdapterUserById } from "@norish/db/repositories/users";
 import * as schema from "@norish/db/schema/auth";
 import { isRegistrationEnabled } from "@norish/shared-server/config/server-config-loader";
+import { DEMO_REFUSAL_MESSAGE, isDemoRefused } from "@norish/shared-server/demo-mode";
 import { authLogger } from "@norish/shared-server/logger";
-import { getPublisherClient } from "@norish/shared-server/redis/client";
+import { DEMO_REFUSAL } from "@norish/shared/contracts/demo";
+import { keepsOfferedSignInMethod, LAST_SIGN_IN_METHOD } from "@norish/shared/contracts/dto/auth";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@norish/shared/lib/auth/password";
+import { addBasePath } from "@norish/shared/lib/base-path";
+import { randomHouseholdName } from "@norish/shared/lib/household-names";
 
+import { consumeApiKeyRequest } from "./api-key-rate-limit";
 import {
   getPendingOIDCProfile,
   mergeOIDCTokenClaims,
   processClaimsForUser,
   storeOIDCProfile,
 } from "./claim-processor";
+import { ipAddressOptions } from "./client-ip";
+import { API_KEY_HEADERS } from "./credentials";
+import { claimsNameHouseholds } from "./household-name";
+import { oidcDiscoveryUrl } from "./oidc-discovery";
 import {
   getCachedGitHubProvider,
   getCachedGoogleProvider,
@@ -34,14 +45,12 @@ import {
   getCachedOIDCProvider,
   getCachedPasswordAuthEnabled,
 } from "./provider-cache";
+import { getAvailableProviders } from "./providers";
+import { valkeySecondaryStorage } from "./secondary-storage";
 
 /**
- * Creates a wrapped adapter factory that intercepts user email lookups
- * and converts them to use emailHmac for encrypted email lookup.
- *
- * Better Auth queries users with WHERE email = 'plain@email.com',
- * but we store encrypted emails. This wrapper converts email lookups
- * to use the deterministic emailHmac field instead.
+ * Finds users by emailHmac, as emails are stored encrypted. Rows stay encrypted but for the emails
+ * Better Auth compares: the address searched for, and the decrypted email of an account's user.
  */
 function createEncryptedEmailAdapter<T extends BetterAuthOptions>(
   baseAdapterFactory: (options: T) => DBAdapter<T>
@@ -51,42 +60,153 @@ function createEncryptedEmailAdapter<T extends BetterAuthOptions>(
 
     return {
       ...baseAdapter,
-      findOne: async (params) => {
+      findOne: async <R>(params: Parameters<DBAdapter<T>["findOne"]>[0]) => {
         if (params.model === "user" && params.where) {
-          const emailWhere = params.where.find(
-            (w: Where) => w.field === "email" && w.value && typeof w.value === "string"
-          );
+          const email = params.where.find((w: Where) => w.field === "email")?.value;
 
-          if (emailWhere) {
-            // Lookup by email - convert to emailHmac
-            const emailHmacValue = hmacIndex(emailWhere.value as string);
+          if (typeof email === "string" && email) {
             const modifiedWhere = params.where.map((w: Where) =>
-              w.field === "email" ? { ...w, field: "emailHmac", value: emailHmacValue } : w
+              w.field === "email" ? { ...w, field: "emailHmac", value: hmacIndex(email) } : w
             );
+            const user = await baseAdapter.findOne<R>({ ...params, where: modifiedWhere });
 
-            return baseAdapter.findOne({
-              ...params,
-              where: modifiedWhere,
-            });
+            // The HMAC matched this address, and Better Auth drops a user whose email differs.
+            return user && { ...user, email };
           }
         }
 
-        return baseAdapter.findOne(params);
+        return baseAdapter.findOne<R>(params);
+      },
+      // Better Auth finds the owner of an OAuth account with a findMany joined
+      // onto the user.
+      findMany: async <R>(params: Parameters<DBAdapter<T>["findMany"]>[0]) => {
+        const results = await baseAdapter.findMany<R>(params);
+
+        return params.model === "account" ? results.map(withJoinedUserEmail) : results;
       },
     };
   };
 }
 
-// Helper to decrypt user object fields
-function decryptUser(user: any): any {
-  if (!user) return user;
+function withJoinedUserEmail<R>(row: R): R {
+  if (row && typeof row === "object" && "user" in row && isStoredUser(row.user)) {
+    return { ...row, user: { ...row.user, email: decrypt(row.user.email) } };
+  }
 
-  return {
-    ...user,
-    email: safeDecrypt(user.email),
-    name: safeDecrypt(user.name),
-    image: safeDecrypt(user.image),
-  };
+  return row;
+}
+
+type StoredUser = { id: string; email: string; name?: string | null; image?: string | null };
+
+const isNullableString = (value: unknown) =>
+  value === null || value === undefined || typeof value === "string";
+
+function isStoredUser(user: unknown): user is StoredUser {
+  return (
+    typeof user === "object" &&
+    user !== null &&
+    "id" in user &&
+    typeof user.id === "string" &&
+    "email" in user &&
+    typeof user.email === "string" &&
+    (!("name" in user) || isNullableString(user.name)) &&
+    (!("image" in user) || isNullableString(user.image))
+  );
+}
+
+// Nothing stored is empty encrypted, as the user hooks below write it.
+const decryptStored = (value: string | null | undefined) => (value ? decrypt(value) : value);
+
+/**
+ * The user's email, name and image in plain text, read from ciphertext only: a session fetch's
+ * user is the session store's copy, still encrypted, and any other response's is read again.
+ */
+async function plainUserFields(path: string, user: StoredUser) {
+  if (path === "/get-session") {
+    return {
+      email: decryptStored(user.email),
+      name: decryptStored(user.name),
+      image: decryptStored(user.image),
+    };
+  }
+
+  const stored = await getAdapterUserById(user.id);
+
+  if (!stored) throw new Error("The user this response names is gone");
+
+  return { email: stored.email, name: stored.name, image: stored.image };
+}
+
+// Norish reads a provider's tokens while signing in and never calls the provider after, so
+// none are stored: Better Auth needs them only for endpoints Norish does not use.
+const NO_PROVIDER_TOKENS = { accessToken: null, refreshToken: null, idToken: null };
+
+/**
+ * An add asks the provider which account rather than reusing its session: its account picker
+ * where it lists one, a fresh sign-in otherwise (Authentik and Pocket ID before 2.7 list none).
+ */
+async function addPrompt(provider: string): Promise<string | undefined> {
+  if (provider === "google" || provider === "github") return "select_account";
+
+  const oidc = getCachedOIDCProvider();
+
+  if (provider !== "oidc" || !oidc) return undefined;
+
+  const discovery = await fetch(oidcDiscoveryUrl(oidc), { signal: AbortSignal.timeout(5000) })
+    .then((response) => response.json() as Promise<{ prompt_values_supported?: unknown }>)
+    .catch(() => null);
+  const supported = discovery?.prompt_values_supported;
+
+  return Array.isArray(supported) && supported.includes("select_account")
+    ? "select_account"
+    : "login";
+}
+
+// For any client: an add picks its account, and removing never leaves no method the server offers.
+async function guardSignInMethods(ctx: GenericEndpointContext) {
+  if (ctx.path === "/link-social") {
+    const prompt = await addPrompt(ctx.body?.provider);
+
+    return prompt
+      ? {
+          context: {
+            body: { ...ctx.body, additionalParams: { ...ctx.body.additionalParams, prompt } },
+          },
+        }
+      : undefined;
+  }
+
+  if (ctx.path !== "/unlink-account") return;
+
+  const session = await getSessionFromCtx(ctx);
+
+  // The endpoint refuses a request without a session itself.
+  if (!session) return;
+
+  const accounts = await ctx.context.internalAdapter.findAccounts(session.user.id);
+  const offered = new Set((await getAvailableProviders()).map((provider) => provider.id));
+
+  if (!keepsOfferedSignInMethod(accounts, ctx.body?.accountId, offered)) {
+    throw new APIError("BAD_REQUEST", {
+      code: LAST_SIGN_IN_METHOD,
+      message: "This is the last way to sign in",
+    });
+  }
+}
+
+// Only HTTP requests carry `request`; the server's own `auth.api` calls, such as tRPC's API key
+// writes, don't. Over HTTP only a server admin's session gets through, so an API key never does.
+// The session is read only for an endpoint a member would be refused.
+async function guardDemoAuthEndpoint(ctx: GenericEndpointContext) {
+  if (!ctx.request || !isDemoRefused(ctx.path, false)) return;
+
+  const session = await getSessionFromCtx(ctx);
+  const isServerAdmin =
+    !!session && "isServerAdmin" in session.user && session.user.isServerAdmin === true;
+
+  if (isDemoRefused(ctx.path, isServerAdmin)) {
+    throw new APIError("FORBIDDEN", { code: DEMO_REFUSAL, message: DEMO_REFUSAL_MESSAGE });
+  }
 }
 
 // Build social providers configuration from cached DB values
@@ -114,12 +234,18 @@ function buildSocialProviders() {
   return providers;
 }
 
+function isOIDCConfigured(): boolean {
+  const oidcProvider = getCachedOIDCProvider();
+
+  return Boolean(oidcProvider?.clientId && oidcProvider.clientSecret && oidcProvider.issuer);
+}
+
 function buildOIDCProviders() {
   const providers: any[] = [];
 
   const oidcProvider = getCachedOIDCProvider();
 
-  if (oidcProvider?.clientId && oidcProvider?.clientSecret && oidcProvider?.issuer) {
+  if (oidcProvider && isOIDCConfigured()) {
     // Build scopes: base scopes + any additional configured scopes
     const baseScopes = ["openid", "profile", "email"];
     const additionalScopes = oidcProvider.claimConfig?.scopes ?? [];
@@ -127,21 +253,17 @@ function buildOIDCProviders() {
 
     providers.push({
       providerId: "oidc",
-      discoveryUrl:
-        oidcProvider.wellknown ||
-        new URL(".well-known/openid-configuration", oidcProvider.issuer).toString(),
+      discoveryUrl: oidcDiscoveryUrl(oidcProvider),
       clientId: oidcProvider.clientId,
       clientSecret: oidcProvider.clientSecret,
       scopes: allScopes,
       pkce: true,
+      // Signing out of Norish leaves the identity provider's session alone.
+      disableProviderLogout: true,
       // Store full profile for claim processing after session creation
       // Merges claims from ID token and userinfo endpoint (ID token takes precedence for groups)
       getUserInfo: async (tokens: { accessToken: string; idToken?: string }) => {
-        const discoveryUrl =
-          oidcProvider.wellknown ||
-          new URL(".well-known/openid-configuration", oidcProvider.issuer).toString();
-
-        const result = await mergeOIDCTokenClaims(tokens, discoveryUrl);
+        const result = await mergeOIDCTokenClaims(tokens, oidcDiscoveryUrl(oidcProvider));
 
         if (!result) {
           return null;
@@ -150,15 +272,17 @@ function buildOIDCProviders() {
         const { profile, groupsSource } = result;
         const sub = profile.sub as string;
 
-        // Store the merged profile in Redis for claim processing
+        // Store the merged profile in Valkey for claim processing
         await storeOIDCProfile(sub, profile);
         authLogger.debug(
           { sub, hasGroups: "groups" in profile, groupsSource },
-          "Stored merged OIDC profile in Redis for claim processing"
+          "Stored merged OIDC profile in Valkey for claim processing"
         );
 
         return {
           id: sub,
+          // Better Auth keys an OIDC account on the subject.
+          sub,
           email: (profile.email as string) || undefined,
           name: (profile.name as string) || (profile.preferred_username as string) || undefined,
           image: (profile.picture as string) || undefined,
@@ -183,8 +307,8 @@ function buildEmailAndPasswordConfig() {
     enabled: true,
     requireEmailVerification: false,
     autoSignIn: true,
-    minPasswordLength: 8,
-    maxPasswordLength: 128,
+    minPasswordLength: MIN_PASSWORD_LENGTH,
+    maxPasswordLength: MAX_PASSWORD_LENGTH,
   };
 }
 
@@ -208,51 +332,39 @@ function createBetterAuth() {
 
   return betterAuth({
     database: encryptedEmailAdapter,
-    secret: AUTH_SECRET,
-    baseURL: SERVER_CONFIG.AUTH_URL,
+    secret: authSecret(),
+    // Given, so Better Auth never reads BETTER_AUTH_SECRETS, which would replace the secret above.
+    secrets: [{ version: 1, value: authSecret() }],
+    // A path in `baseURL` would replace `basePath`, so the prefix rides on `basePath` alone.
+    baseURL: new URL(SERVER_CONFIG.AUTH_URL).origin,
+    basePath: addBasePath("/api/auth"),
     trustedOrigins: [
       SERVER_CONFIG.AUTH_URL,
+      // The Norish app's scheme lives here, not in TRUSTED_ORIGINS, which the WebSocket check also reads.
+      "norish://",
       ...SERVER_CONFIG.TRUSTED_ORIGINS,
-      "mobile://",
       ...(process.env.NODE_ENV === "development"
         ? [
+            /* eslint-disable sonarjs/no-clear-text-protocols -- development only: a phone on the LAN reaches the dev server over plain http */
             "http://*/*",
             "http://10.0.0.*:*/*",
             "http://192.168.*.*:*/*",
             "http://172.*.*.*:*/*",
             "http://localhost:*/*",
-            "exp://", // Trust all Expo URLs (prefix matching)
-            "exp://**", // Trust all Expo URLs (wildcard matching)
-            "exp://192.168.*.*:*/**", // Trust 192.168.x.x IP range with any port and path
+            /* eslint-enable sonarjs/no-clear-text-protocols */
           ]
         : []),
     ],
-    secondaryStorage: {
-      get: async (key: string) => {
-        const redis = await getPublisherClient();
-
-        return redis.get(key);
-      },
-      set: async (key: string, value: string, ttl?: number) => {
-        const redis = await getPublisherClient();
-
-        if (ttl) {
-          await redis.setex(key, ttl, value);
-        } else {
-          await redis.set(key, value);
-        }
-      },
-      delete: async (key: string) => {
-        const redis = await getPublisherClient();
-
-        await redis.del(key);
-      },
+    secondaryStorage: valkeySecondaryStorage,
+    advanced: {
+      ipAddress: ipAddressOptions(),
     },
-    // Rate limiting configuration
+    // Rate limiting configuration. Values come from the environment so a test
+    // harness can lift the ceiling; the defaults are the production ones.
     rateLimit: {
-      enabled: true,
-      window: 60, // 60 seconds
-      max: 20, // 20 requests per window
+      enabled: SERVER_CONFIG.AUTH_RATE_LIMIT_ENABLED,
+      window: SERVER_CONFIG.AUTH_RATE_LIMIT_WINDOW, // seconds
+      max: SERVER_CONFIG.AUTH_RATE_LIMIT_MAX, // requests per window
       storage: "secondary-storage",
     },
     // Email and password authentication (conditionally enabled)
@@ -292,7 +404,11 @@ function createBetterAuth() {
       }),
       accountLinking: {
         enabled: true,
+        // Signing in never links, even on a matching email: that is how accounts are taken
+        // over. A signed-in add proves both sides, so it needs no verified or matching email.
+        disableImplicitLinking: true,
         trustedProviders: ["oidc", "google", "github"],
+        allowDifferentEmails: true,
       },
     },
     socialProviders: buildSocialProviders(),
@@ -306,7 +422,10 @@ function createBetterAuth() {
             const isFirstUser = userCount === 0;
 
             if (!registrationEnabled && !isFirstUser) {
+              // The OAuth callback sends an error to the auth-error page only
+              // when it carries a code; without one the browser gets bare JSON.
               throw new APIError("FORBIDDEN", {
+                code: "REGISTRATION_IS_CURRENTLY_DISABLED",
                 message: "Registration is currently disabled",
               });
             }
@@ -332,6 +451,11 @@ function createBetterAuth() {
             return result;
           },
           after: async (user) => {
+            // The sign-up trigger names the household the default; only a claim may name it then.
+            if (!claimsNameHouseholds()) {
+              await renameHouseholdOfOne(user.id, randomHouseholdName());
+            }
+
             // If this was the first user, disable registration
             const userCount = await countUsers();
 
@@ -366,8 +490,15 @@ function createBetterAuth() {
       },
       account: {
         create: {
-          before: async (account) => {
-            return { data: account };
+          before: async (account, ctx) => {
+            // One identity per provider, also when two adds started together both finish.
+            const accounts = await ctx?.context.internalAdapter.findAccounts(account.userId);
+
+            if (accounts?.some((existing) => existing.providerId === account.providerId)) {
+              return false;
+            }
+
+            return { data: { ...account, ...NO_PROVIDER_TOKENS } };
           },
           after: async (account) => {
             // Process OIDC claims after account is created/updated
@@ -395,6 +526,7 @@ function createBetterAuth() {
           },
         },
         update: {
+          before: async (account) => ({ data: { ...account, ...NO_PROVIDER_TOKENS } }),
           after: async (account) => {
             // Also process on account update (subsequent logins update tokens)
             if (account.providerId === "oidc" && account.accountId) {
@@ -428,12 +560,9 @@ function createBetterAuth() {
 
       apiKey({
         enableSessionForAPIKeys: true,
-        rateLimit: {
-          enabled: true,
-          timeWindow: 1000 * 60 * 60 * 1,
-          maxRequests: 500,
-        },
-        apiKeyHeaders: ["x-api-key", "bearer"],
+        rateLimit: { enabled: false },
+        customAPIKeyValidator: ({ key }) => consumeApiKeyRequest(key),
+        apiKeyHeaders: [...API_KEY_HEADERS],
       }),
 
       expo(),
@@ -442,36 +571,28 @@ function createBetterAuth() {
     ],
 
     hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        await guardDemoAuthEndpoint(ctx);
+
+        return guardSignInMethods(ctx);
+      }),
       after: createAuthMiddleware(async (ctx) => {
         const returned = ctx.context.returned;
 
-        if (!returned || typeof returned !== "object") return;
+        if (returned && typeof returned === "object" && "user" in returned) {
+          const { user } = returned;
 
-        if ("user" in returned && returned.user) {
-          (returned as any).user = decryptUser(returned.user);
-        }
-
-        if (
-          "session" in returned &&
-          returned.session &&
-          typeof returned.session === "object" &&
-          "user" in returned.session
-        ) {
-          (returned.session as any).user = decryptUser((returned.session as any).user);
+          if (isStoredUser(user)) {
+            returned.user = { ...user, ...(await plainUserFields(ctx.path, user)) };
+          }
         }
       }),
     },
   });
 }
 
-// Type for the auth instance including plugin API methods used by this package.
-type AuthInstance = ReturnType<typeof betterAuth> & {
-  api: ReturnType<typeof betterAuth>["api"] & ApiKeyAuthService;
-};
-
-function createAuth(): AuthInstance {
-  return createBetterAuth() as AuthInstance;
-}
+// The configured instance's own type, so plugin API methods are included.
+type AuthInstance = ReturnType<typeof createBetterAuth>;
 
 // Lazy-initialized auth instance
 let _auth: AuthInstance | null = null;
@@ -482,11 +603,9 @@ let _auth: AuthInstance | null = null;
  */
 export const auth = new Proxy({} as AuthInstance, {
   get(_target, prop) {
-    if (!_auth) {
-      _auth = createAuth();
-    }
+    _auth ??= createBetterAuth();
 
-    return (_auth as any)[prop];
+    return Reflect.get(_auth, prop);
   },
 });
 

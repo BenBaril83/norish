@@ -5,39 +5,41 @@ import type {
   HouseholdAdminSettingsDto,
   HouseholdSettingsDto,
 } from "@norish/shared/contracts/dto/household";
+import { claimsNameHouseholds, newHouseholdName } from "@norish/auth/household-name";
+import { consumeJoinCodeTry, returnJoinCodeTry } from "@norish/auth/join-code-rate-limit";
 import {
-  addUserToHousehold,
-  createHousehold,
-  findHouseholdByJoinCode,
-  getAllergiesForUsers,
+  getHouseholdAllergyNames,
   getHouseholdForUser,
-  getUsersByHouseholdId,
   isUserHouseholdAdmin,
+  joinHousehold,
   kickUserFromHousehold,
+  moveToHouseholdOfOne,
   regenerateJoinCode,
-  removeUserFromHousehold,
+  renameHousehold,
   transferHouseholdAdmin,
 } from "@norish/db";
-import {
-  invalidateHouseholdCache,
-  invalidateHouseholdCacheForUsers,
-} from "@norish/shared-server/cache/household";
-import { getRecipePermissionPolicy } from "@norish/shared-server/config/server-config-loader";
 import { trpcLogger as log } from "@norish/shared-server/logger";
+import {
+  announceHouseholdJoin,
+  announceMembershipChange,
+} from "@norish/shared-server/realtime/household-membership";
+import { announceHouseholdRenamed } from "@norish/shared-server/realtime/household-shares";
+import { households } from "@norish/shared-server/realtime/households";
 import {
   KickHouseholdUserInputSchema,
   LeaveHouseholdInputSchema,
   RegenerateHouseholdJoinCodeInputSchema,
+  RenameHouseholdInputSchema,
   TransferHouseholdAdminInputSchema,
 } from "@norish/shared/contracts/zod";
-import { HouseholdNameSchema, JoinCodeSchema } from "@norish/shared/lib/validation/schemas";
+import { JOIN_REFUSALS } from "@norish/shared/lib/join-refusals";
+import { JoinCodeSchema } from "@norish/shared/lib/validation/schemas";
 
-import type { HouseholdUserInfo } from "./types";
-import { emitConnectionInvalidation } from "../../connection-manager";
+import { afterCommit } from "../../after-commit";
 import { authedProcedure } from "../../middleware";
+import { refusedError } from "../../refusal";
 import { router } from "../../trpc";
-import { permissionsEmitter } from "../permissions/emitter";
-import { householdEmitter } from "./emitter";
+import { chaseLeftBehindEvents } from "../caldav/sync-service";
 
 /**
  * Transforms household data to DTO based on admin status
@@ -93,73 +95,33 @@ function toHouseholdDto(
   } as HouseholdSettingsDto;
 }
 
+/** The household as `userId` sees it in settings, allergies included. */
+async function householdSettingsFor(userId: string) {
+  const household = await getHouseholdForUser(userId);
+  const allergies = household ? await getHouseholdAllergyNames(household.id) : [];
+
+  return toHouseholdDto(household, userId, allergies);
+}
+
+/** Sends `userId` their household as settings show it, ahead of their Scope Change. */
+async function publishHouseholdTo(userId: string): Promise<void> {
+  const dto = await householdSettingsFor(userId);
+
+  if (dto) await households.publish("created", { household: dto }, { userId });
+}
+
 const get = authedProcedure.query(async ({ ctx }) => {
   log.debug({ userId: ctx.user.id }, "Getting household settings");
 
-  const household = await getHouseholdForUser(ctx.user.id);
-  const userIds = household?.users.map((u) => u.id) ?? [];
-  const allergiesRows = await getAllergiesForUsers(userIds);
-  const allergies = [...new Set(allergiesRows.map((a) => a.tagName))];
-  const dto = toHouseholdDto(household, ctx.user.id, allergies);
+  const household = await householdSettingsFor(ctx.user.id);
 
-  log.debug({ userId: ctx.user.id, hasHousehold: !!dto }, "Household settings retrieved");
+  // Every account has a household; none means the account is gone.
+  if (!household) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Household not found" });
+  }
 
-  return { household: dto, currentUserId: ctx.user.id };
+  return { household, currentUserId: ctx.user.id, claimsNameHouseholds: claimsNameHouseholds() };
 });
-
-const create = authedProcedure
-  .input(z.object({ name: HouseholdNameSchema }))
-  .mutation(async ({ ctx, input }) => {
-    const name = (input.name ?? "My Household").trim();
-    const id = crypto.randomUUID();
-
-    log.info({ userId: ctx.user.id, name }, "Creating household");
-
-    // Check if user is already in a household
-    const existingHousehold = await getHouseholdForUser(ctx.user.id);
-
-    if (existingHousehold) {
-      throw new TRPCError({
-        code: "CONFLICT",
-        message: "You are already in a household. Leave it first to create a new one.",
-      });
-    }
-
-    // Create household async and emit events
-    createHousehold({ name, adminUserId: ctx.user.id })
-      .then(async (household) => {
-        await addUserToHousehold({ householdId: household.id, userId: ctx.user.id });
-
-        // Auto-generate join code for new household
-        await regenerateJoinCode(household.id);
-
-        log.info({ userId: ctx.user.id, householdId: household.id }, "Household created");
-
-        // Get full household data with users (after join code generated)
-        const fullHousehold = await getHouseholdForUser(ctx.user.id);
-        const userIds = fullHousehold?.users.map((u) => u.id) ?? [];
-        const allergiesRows = await getAllergiesForUsers(userIds);
-        const allergies = [...new Set(allergiesRows.map((a) => a.tagName))];
-        const dto = toHouseholdDto(fullHousehold, ctx.user.id, allergies);
-
-        // Emit to the user who created the household
-        // This MUST happen before connection invalidation so client receives it
-        householdEmitter.emitToUser(ctx.user.id, "created", { household: dto! });
-
-        // Invalidate cache and terminate connection to rebind subscriptions
-        // The client already has the household data from the event above
-        await invalidateHouseholdCache(ctx.user.id);
-        await emitConnectionInvalidation(ctx.user.id, "household-created");
-      })
-      .catch((err) => {
-        log.error({ err, userId: ctx.user.id }, "Failed to create household");
-        householdEmitter.emitToUser(ctx.user.id, "failed", {
-          reason: "Failed to create household",
-        });
-      });
-
-    return { id };
-  });
 
 const join = authedProcedure
   .input(z.object({ code: z.string() }))
@@ -169,79 +131,60 @@ const join = authedProcedure
 
     log.info({ userId: ctx.user.id }, "Joining household by code");
 
-    // Validate cleaned code format
-    JoinCodeSchema.parse(cleaned);
+    // Counted before the code is compared, so past the limit every code is refused alike.
+    const tryKey = await consumeJoinCodeTry(ctx.user.id);
 
-    // Check if user is already in a household
-    const existingHousehold = await getHouseholdForUser(ctx.user.id);
-
-    if (existingHousehold) {
-      throw new TRPCError({
-        code: "CONFLICT",
-        message: "You are already in a household. Leave it first to join another one.",
-      });
+    if (!tryKey) {
+      throw refusedError("TOO_MANY_REQUESTS", "limited", JOIN_REFUSALS.limited);
     }
 
-    // Find household by code
-    const household = await findHouseholdByJoinCode(cleaned);
+    // A malformed code is refused like an unknown one; a real one is checked under the lock.
+    const outcome = JoinCodeSchema.safeParse(cleaned).success
+      ? await joinHousehold(ctx.user.id, { joinCode: cleaned })
+      : ({ refused: "gone" } as const);
 
-    if (!household) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Invalid join code",
+    const badCode =
+      "refused" in outcome && (outcome.refused === "gone" || outcome.refused === "expired");
+
+    // Only a wrong code keeps its try; the up-front count is what stops parallel guesses.
+    const giveBack = () =>
+      void returnJoinCodeTry(tryKey).catch((err: unknown) => {
+        log.warn({ err, userId: ctx.user.id }, "Could not give a join try back");
       });
+
+    if ("refused" in outcome) {
+      if (!badCode) giveBack();
+      throw refusedError(
+        badCode ? "BAD_REQUEST" : "CONFLICT",
+        outcome.refused,
+        JOIN_REFUSALS[outcome.refused]
+      );
     }
 
-    // Check if code is expired
-    if (household.joinCodeExpiresAt && new Date(household.joinCodeExpiresAt) < new Date()) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "This join code has expired",
-      });
-    }
+    const { householdId } = outcome.joined;
 
-    const householdId = household.id;
+    log.info({ userId: ctx.user.id, householdId }, "User joined household");
 
-    // Fetch existing member IDs for cache invalidation
-    const existingMembers = await getUsersByHouseholdId(householdId);
-    const existingMemberIds = existingMembers.map((u) => u.userId);
-
-    // Add user async and emit events
-    addUserToHousehold({ householdId, userId: ctx.user.id })
-      .then(async (membership) => {
-        log.info({ userId: ctx.user.id, householdId }, "User joined household");
-        const versionedMembership = membership as typeof membership & { version: number };
-
-        // Get full household for the joining user
-        const fullHousehold = await getHouseholdForUser(ctx.user.id);
-        const userIds = fullHousehold?.users.map((u) => u.id) ?? [];
-        const allergiesRows = await getAllergiesForUsers(userIds);
-        const allergies = [...new Set(allergiesRows.map((a) => a.tagName))];
-        const dto = toHouseholdDto(fullHousehold, ctx.user.id, allergies);
-
-        // Emit to the joining user FIRST (before connection invalidation)
-        householdEmitter.emitToUser(ctx.user.id, "created", { household: dto! });
-
-        // Emit to existing household members
-        const userInfo = {
+    void announceHouseholdJoin(
+      {
+        householdId,
+        user: {
           id: ctx.user.id,
-          name: ctx.user.name ?? null,
-          isAdmin: false,
-          version: versionedMembership.version,
-        } as HouseholdUserInfo;
-
-        householdEmitter.emitToHousehold(householdId, "userJoined", { user: userInfo });
-
-        // Invalidate cache and terminate connection AFTER events are sent
-        await invalidateHouseholdCacheForUsers([ctx.user.id, ...existingMemberIds]);
-        await emitConnectionInvalidation(ctx.user.id, "household-joined");
-      })
-      .catch((err) => {
-        log.error({ err, userId: ctx.user.id }, "Failed to join household");
-        householdEmitter.emitToUser(ctx.user.id, "failed", {
-          reason: "Failed to join household",
-        });
-      });
+          name: async () => ctx.user.name ?? null,
+          version: outcome.joined.version,
+        },
+        memberIds: outcome.memberIds,
+        reason: "household-joined",
+        leftHouseholdId: outcome.leftHouseholdId,
+        removedShares: outcome.removedShares,
+        moved: outcome.moved,
+      },
+      // The joiner's view receives the household before its socket closes.
+      () => publishHouseholdTo(ctx.user.id)
+    ).catch((err) => {
+      log.error({ err, userId: ctx.user.id }, "Failed to announce household join");
+    });
+    giveBack();
 
     return { householdId };
   });
@@ -260,8 +203,15 @@ const leave = authedProcedure.input(LeaveHouseholdInputSchema).mutation(async ({
     });
   }
 
+  if (household.users.length === 1) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "You are the only member of this household.",
+    });
+  }
+
   // Check if user is admin with other members
-  if (household.adminUserId === ctx.user.id && household.users.length > 1) {
+  if (household.adminUserId === ctx.user.id) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message:
@@ -269,11 +219,8 @@ const leave = authedProcedure.input(LeaveHouseholdInputSchema).mutation(async ({
     });
   }
 
-  // Store remaining member IDs from the already-fetched household data
-  const remainingMemberIds = household.users.filter((u) => u.id !== ctx.user.id).map((u) => u.id);
-
   // Remove user async and emit events - fire and forget
-  removeUserFromHousehold(householdId, ctx.user.id, version)
+  void moveToHouseholdOfOne(householdId, ctx.user.id, newHouseholdName(), { version })
     .then(async (result) => {
       if (result.stale) {
         log.info(
@@ -286,22 +233,39 @@ const leave = authedProcedure.input(LeaveHouseholdInputSchema).mutation(async ({
 
       log.info({ userId: ctx.user.id, householdId }, "User left household");
 
-      // Invalidate cache for leaving user AND remaining members (their user list changed)
-      await invalidateHouseholdCacheForUsers([ctx.user.id, ...remainingMemberIds]);
+      const { memberIds, moved } = result.value;
 
-      // Terminate connection to rebind subscriptions (now user-only channels)
-      await emitConnectionInvalidation(ctx.user.id, "household-left");
-
-      // Emit to remaining members
-      for (const memberId of remainingMemberIds) {
-        householdEmitter.emitToUser(memberId, "userLeft", { userId: ctx.user.id });
+      try {
+        await announceMembershipChange(
+          { userId: ctx.user.id, reason: "household-left", affectedUserIds: memberIds, moved },
+          {
+            // The leaver's view gets its household of one before its socket restarts.
+            toMover: () => publishHouseholdTo(ctx.user.id),
+            toOthers: async () => {
+              for (const memberId of memberIds) {
+                await households.publish("userLeft", { userId: ctx.user.id }, { userId: memberId });
+              }
+            },
+          }
+        );
+      } finally {
+        await chaseLeftBehindEvents(ctx.user.id).catch((err) =>
+          log.error(
+            { err, userId: ctx.user.id },
+            "Failed to take a left household's plan off CalDAV"
+          )
+        );
       }
     })
     .catch((err) => {
       log.error({ err, userId: ctx.user.id }, "Failed to leave household");
-      householdEmitter.emitToUser(ctx.user.id, "failed", {
-        reason: "Failed to leave household",
-      });
+      void households.publish(
+        "failed",
+        {
+          reason: "Failed to leave household",
+        },
+        { userId: ctx.user.id }
+      );
     });
 
   return { success: true };
@@ -342,12 +306,10 @@ const kick = authedProcedure
       });
     }
 
-    // Get remaining member IDs for cache invalidation
-    const remainingMemberIds =
-      household?.users.filter((u) => u.id !== userIdToKick).map((u) => u.id) ?? [];
-
     // Kick user async and emit events
-    kickUserFromHousehold(householdId, userIdToKick, ctx.user.id, version)
+    void kickUserFromHousehold(householdId, userIdToKick, ctx.user.id, newHouseholdName(), {
+      version,
+    })
       .then(async (result) => {
         if (result.stale) {
           log.info(
@@ -360,30 +322,47 @@ const kick = authedProcedure
 
         log.info({ userId: ctx.user.id, householdId, userIdToKick }, "User kicked from household");
 
-        // Emit to the kicked user FIRST (before their connection is terminated)
-        householdEmitter.emitToUser(userIdToKick, "userKicked", {
-          householdId,
-          kickedBy: ctx.user.id,
-        });
-
-        // Emit policyUpdated to kicked user so their recipe view refreshes
-        // (they lose access to household recipes)
-        const recipePolicy = await getRecipePermissionPolicy();
-
-        permissionsEmitter.emitToUser(userIdToKick, "policyUpdated", { recipePolicy });
-
-        // Emit to remaining household members (household-scoped)
-        householdEmitter.emitToHousehold(householdId, "memberRemoved", { userId: userIdToKick });
-
-        // Invalidate cache and terminate connection AFTER events are sent
-        await invalidateHouseholdCacheForUsers([userIdToKick, ...remainingMemberIds]);
-        await emitConnectionInvalidation(userIdToKick, "household-kicked");
+        try {
+          await announceMembershipChange(
+            {
+              userId: userIdToKick,
+              reason: "household-kicked",
+              affectedUserIds: result.value.memberIds,
+              moved: result.value.moved,
+            },
+            {
+              // The kicked user gets their household of one and hears why before the socket
+              // closes; the reconnect refetches under the new identity (ADR-0011).
+              toMover: async () => {
+                await publishHouseholdTo(userIdToKick);
+                await households.publish(
+                  "userKicked",
+                  { householdId, kickedBy: ctx.user.id },
+                  { userId: userIdToKick }
+                );
+              },
+              toOthers: () =>
+                households.publish("memberRemoved", { userId: userIdToKick }, { householdId }),
+            }
+          );
+        } finally {
+          await chaseLeftBehindEvents(userIdToKick).catch((err) =>
+            log.error(
+              { err, userId: userIdToKick },
+              "Failed to take a left household's plan off CalDAV"
+            )
+          );
+        }
       })
       .catch((err) => {
         log.error({ err, userId: ctx.user.id }, "Failed to kick user");
-        householdEmitter.emitToUser(ctx.user.id, "failed", {
-          reason: "Failed to kick user from household",
-        });
+        void households.publish(
+          "failed",
+          {
+            reason: "Failed to kick user from household",
+          },
+          { userId: ctx.user.id }
+        );
       });
 
     return { success: true };
@@ -407,7 +386,7 @@ const regenerateCode = authedProcedure
     }
 
     // Regenerate code async and emit events
-    regenerateJoinCode(householdId, version)
+    void regenerateJoinCode(householdId, version)
       .then((result) => {
         if (result.stale || !result.value) {
           log.info(
@@ -423,18 +402,61 @@ const regenerateCode = authedProcedure
         log.info({ userId: ctx.user.id, householdId }, "Join code regenerated");
 
         // Emit to all household members
-        householdEmitter.emitToHousehold(householdId, "joinCodeRegenerated", {
-          joinCode: household.joinCode!,
-          joinCodeExpiresAt: household.joinCodeExpiresAt!.toISOString(),
-          version: household.version,
-        });
+        void households.publish(
+          "joinCodeRegenerated",
+          {
+            joinCode: household.joinCode!,
+            joinCodeExpiresAt: household.joinCodeExpiresAt!.toISOString(),
+            version: household.version,
+          },
+          { householdId }
+        );
       })
       .catch((err) => {
         log.error({ err, userId: ctx.user.id }, "Failed to regenerate join code");
-        householdEmitter.emitToUser(ctx.user.id, "failed", {
-          reason: "Failed to regenerate join code",
-        });
+        void households.publish(
+          "failed",
+          {
+            reason: "Failed to regenerate join code",
+          },
+          { userId: ctx.user.id }
+        );
       });
+
+    return { success: true };
+  });
+
+const rename = authedProcedure
+  .input(RenameHouseholdInputSchema)
+  .mutation(async ({ ctx, input }) => {
+    const { householdId, name, version } = input;
+
+    if (claimsNameHouseholds()) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Sign-in claims name the households" });
+    }
+    if (!(await isUserHouseholdAdmin(householdId, ctx.user.id))) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Only the household admin can rename the household",
+      });
+    }
+
+    const result = await renameHousehold(householdId, ctx.user.id, name, version);
+
+    if (result.stale || !result.value) {
+      log.info({ userId: ctx.user.id, householdId, version }, "Refused a stale household rename");
+      throw new TRPCError({ code: "CONFLICT", message: "Household not renamed" });
+    }
+
+    log.info({ userId: ctx.user.id, householdId }, "Household renamed");
+    void households.publish(
+      "renamed",
+      { householdId, name: result.value.name, version: result.value.version },
+      { householdId }
+    );
+    void afterCommit(ctx, "announcing the rename to share partners", () =>
+      announceHouseholdRenamed(householdId)
+    );
 
     return { success: true };
   });
@@ -464,7 +486,7 @@ const transferAdmin = authedProcedure
     }
 
     // Transfer admin async and emit events
-    transferHouseholdAdmin(householdId, ctx.user.id, newAdminId, version)
+    void transferHouseholdAdmin(householdId, ctx.user.id, newAdminId, version)
       .then((result) => {
         if (result.stale || !result.value) {
           log.info(
@@ -480,17 +502,25 @@ const transferAdmin = authedProcedure
         log.info({ userId: ctx.user.id, householdId, newAdminId }, "Admin transferred");
 
         // Emit to all household members
-        householdEmitter.emitToHousehold(householdId, "adminTransferred", {
-          oldAdminId: ctx.user.id,
-          newAdminId,
-          version: household.version,
-        });
+        void households.publish(
+          "adminTransferred",
+          {
+            oldAdminId: ctx.user.id,
+            newAdminId,
+            version: household.version,
+          },
+          { householdId }
+        );
       })
       .catch((err) => {
         log.error({ err, userId: ctx.user.id }, "Failed to transfer admin");
-        householdEmitter.emitToUser(ctx.user.id, "failed", {
-          reason: "Failed to transfer admin privileges",
-        });
+        void households.publish(
+          "failed",
+          {
+            reason: "Failed to transfer admin privileges",
+          },
+          { userId: ctx.user.id }
+        );
       });
 
     return { success: true };
@@ -498,10 +528,10 @@ const transferAdmin = authedProcedure
 
 export const householdsRouter = router({
   get,
-  create,
   join,
   leave,
   kick,
   regenerateCode,
+  rename,
   transferAdmin,
 });

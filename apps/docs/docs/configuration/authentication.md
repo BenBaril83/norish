@@ -1,50 +1,50 @@
 ---
 sidebar_position: 1
 title: Authentication
-description: Configure how users sign in to Norish — password, OIDC, GitHub, and Google.
+description: Sign in with a password, OIDC, GitHub or Google.
 ---
 
 # Authentication
 
-Norish supports password auth, OIDC, and the GitHub and Google OAuth providers.
-You configure **one** provider to bootstrap the first sign-in; everything else
-can be managed later from **Settings → Admin**.
-
-## First user
-
-The first user to sign in becomes the **server owner** and **server admin**.
-After that first sign-in:
-
-- User registration is disabled automatically.
-- Ongoing auth providers and policies are managed in **Settings → Admin**.
-
-So before starting Norish, configure exactly one of the providers below.
+Configure a sign-in method before the first sign-in. Then manage providers in
+admin settings. The first account owns the server. Registration is closed after the initial sign up.
 
 ## Callback URLs
 
-When registering an OAuth/OIDC application, use these callback URLs (replace the
-host with your `AUTH_URL`):
+Register the callback URL for your provider. Replace the example address
+with your public `AUTH_URL`.
 
-| Provider | Callback URL                                                      |
-| -------- | ----------------------------------------------------------------- |
-| OIDC     | `https://example.norish-domain.com/api/auth/oauth2/callback/oidc` |
-| GitHub   | `https://example.norish-domain.com/api/auth/callback/github`      |
-| Google   | `https://example.norish-domain.com/api/auth/callback/google`      |
+| Provider | Callback URL                                                 |
+| -------- | ------------------------------------------------------------ |
+| OIDC     | `https://example.norish-domain.com/api/auth/callback/oidc`   |
+| GitHub   | `https://example.norish-domain.com/api/auth/callback/github` |
+| Google   | `https://example.norish-domain.com/api/auth/callback/google` |
 
-## Password auth
+## Linking accounts
 
-Email & password sign-in, no external identity provider required. It's a safe,
-fully supported option for production — not just local testing. It is enabled
-automatically when no other provider is configured; set `PASSWORD_AUTH_ENABLED`
-explicitly to force it on or off.
+In account settings, open **Sign-in methods** and select **Connect** to link
+a provider. The email addresses may differ.
 
-| Variable                | Description                          | Default |
-| ----------------------- | ------------------------------------ | ------- |
-| `PASSWORD_AUTH_ENABLED` | Enable email/password auth bootstrap | Auto    |
+![The Sign-in methods card in user settings](/img/screenshots/settings-sign-in-methods.png)
+
+- You can't disconnect your last sign-in method.
+- **Change password** signs out your other devices by default.
+
+![The Change password dialog](/img/screenshots/settings-change-password.png)
+
+## Password
+
+Set `PASSWORD_AUTH_ENABLED` to override the admin setting on startup. Norish
+enables password sign-in if no other method is available.
+
+| Variable                | Description                     | Default |
+| ----------------------- | ------------------------------- | ------- |
+| `PASSWORD_AUTH_ENABLED` | Enable email and password login | Auto    |
 
 ## OIDC
 
-Connect any OpenID Connect provider (Authentik, Keycloak, Auth0, Zitadel, …).
+Use an OpenID Connect provider such as Authentik, Pocket ID or Keycloak. Set it
+to sign ID tokens with an RS or ES key.
 
 ```yaml title="docker-compose.yml (environment)"
 OIDC_NAME: NoraId
@@ -64,8 +64,8 @@ OIDC_WELLKNOWN: https://auth.example.com/.well-known/openid-configuration
 
 ### OIDC claim mapping
 
-Optionally map OIDC group claims to the server admin role and to household
-auto-join. These are only used when claim mapping is enabled.
+Map OIDC groups to the server admin role, and to households that members join
+automatically. With claim mapping enabled at OIDC sign-in, a household claim merges a household of one into the household with that name. If none matches, it renames. An account in a shared household is not reassigned. The name `My household` is ignored.
 
 | Variable                      | Description                                      | Default             |
 | ----------------------------- | ------------------------------------------------ | ------------------- |
@@ -77,8 +77,8 @@ auto-join. These are only used when claim mapping is enabled.
 
 ## GitHub
 
-Create an OAuth app at **GitHub → Settings → Developer settings → OAuth Apps**
-and use the GitHub callback URL above.
+[Register a new OAuth app on GitHub](https://github.com/settings/applications/new)
+under **OAuth Apps** in GitHub developer settings. Use the GitHub callback URL above.
 
 | Variable               | Description                | Default |
 | ---------------------- | -------------------------- | ------- |
@@ -87,15 +87,12 @@ and use the GitHub callback URL above.
 
 ## Google
 
-Create an OAuth client in the Google Cloud console and use the Google callback
-URL above.
+In the Google Cloud console, open
+[Credentials](https://console.cloud.google.com/apis/credentials), choose
+**Create credentials**, then **OAuth client ID**. Pick **Web application**
+and use the Google callback URL above.
 
 | Variable               | Description                | Default |
 | ---------------------- | -------------------------- | ------- |
 | `GOOGLE_CLIENT_ID`     | Google OAuth client id     | (empty) |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | (empty) |
-
-:::info Public URL
-OAuth callbacks need Norish to know its public URL. Make sure `AUTH_URL` is set
-correctly — see [Server & runtime](./server-runtime.md).
-:::

@@ -22,11 +22,11 @@ services:
     networks:
       - norish-devcontainer-network
 
-  chrome-headless:
+  obscura:
     networks:
       - norish-devcontainer-network
 
-  redis:
+  valkey:
     networks:
       - norish-devcontainer-network
 

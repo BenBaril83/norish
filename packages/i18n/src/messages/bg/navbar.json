@@ -13,6 +13,7 @@
       "description": "Управлявай акаунта си"
     },
     "logout": "Изход",
+    "signOutOffline": "Нямате връзка. Излезте, когато връзката се възстанови.",
     "signOutConfirm": {
       "title": "Да се отхвърлят ли несинхронизираните промени?",
       "description": "{count, plural, one {# промяна, направена офлайн, все още не е достигнала сървъра.} other {# промени, направени офлайн, все още не са достигнали сървъра.}} Излизането ще отхвърли окончателно тези промени от опашката и ще премахне офлайн данните на акаунта ти от това устройство."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "Налична е v{version}"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Всички настройки",
+    "offlineLabel": "{name}, офлайн"
   },
   "theme": {
     "title": "Тема",
@@ -33,22 +38,28 @@
     "calendar": "Календар",
     "groceries": "Продукти"
   },
-  "mobile": {
-    "searchPlaceholder": "Търсене на рецепти...",
-    "toggleSearch": "Превключи търсенето",
-    "goBack": "Назад"
-  },
   "archiveImporter": {
     "uploading": "Качване…",
     "uploadFile": "Качи файл",
     "dragDrop": "или плъзни и пусни",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Качване на архивен файл с рецепти",
     "uploadingFile": "Качване на файл…",
     "processing": "Обработка: {details}",
     "complete": "Завършено: {details}",
     "imported": "{count} импортирани",
-    "skipped": "{count} пропуснати",
-    "errors": "{count} грешки",
-    "ofTotal": "{current} от {total}"
+    "errors": "{count, plural, one {# грешка} other {# грешки}}",
+    "ofTotal": "{current} от {total}",
+    "progressLabel": "Напредък на импортирането",
+    "showNotes": "Показване на {count, plural, one {# бележка от импортирането} other {# бележки от импортирането}}",
+    "hideNotes": "Скриване на {count, plural, one {# бележка от импортирането} other {# бележки от импортирането}}",
+    "toasts": {
+      "startTitle": "Импортирането на рецепти започна",
+      "startDescription": "{count, plural, one {Импортиране на # рецепта…} other {Импортиране на # рецепти…}}",
+      "tooLargeTitle": "Архивът е твърде голям",
+      "tooLargeDescription": "Този архив съдържа твърде много файлове или е твърде голям за импортиране.",
+      "completeTitle": "Импортирането на рецепти завърши",
+      "completeDescription": "{imported, plural, one {Импортирана # рецепта} other {Импортирани # рецепти}}{notes, plural, =0 {} one {, # с бележка} other {, # с бележки}}{errors, plural, =0 {} one {, # грешка} other {, # грешки}}"
+    }
   }
 }

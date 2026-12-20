@@ -2,7 +2,6 @@
  * Paste Import Worker
  *
  * Processes pasted recipe text or pasted JSON-LD.
- * Uses lazy worker pattern - starts on-demand and pauses when idle.
  */
 
 import type { Job } from "bullmq";
@@ -13,26 +12,27 @@ import type {
   PasteImportJobResult,
   StructuredPasteImportRecipe,
 } from "@norish/queue/contracts/job-types";
-import type { PolicyEmitContext } from "@norish/shared-server/realtime/policy";
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts";
-import { createRecipeWithRefs, dashboardRecipe } from "@norish/db";
+import { dashboardRecipe } from "@norish/db";
+import { listCategoryNamesForHousehold } from "@norish/db/repositories/categories";
 import { getAverageRating, rateRecipe } from "@norish/db/repositories/ratings";
 import { requireQueueApiHandler } from "@norish/queue/api-handlers";
-import {
-  getRecipePermissionPolicy,
-  isAIEnabled,
-} from "@norish/shared-server/config/server-config-loader";
+import { isAIEnabled } from "@norish/shared-server/config/server-config-loader";
 import { createLogger } from "@norish/shared-server/logger";
-import { deleteRecipeImagesDir } from "@norish/shared-server/media/storage";
-import { emitByPolicy } from "@norish/shared-server/realtime/policy";
-import { recipeEmitter } from "@norish/shared-server/realtime/recipes";
+import { accountAudience } from "@norish/shared-server/realtime/audience";
+import { recipes } from "@norish/shared-server/realtime/recipes";
+import { createImportedRecipe } from "@norish/shared-server/recipes/imported-recipe";
 import { MAX_RECIPE_PASTE_CHARS } from "@norish/shared/contracts/uploads";
 import { FullRecipeInsertSchema } from "@norish/shared/contracts/zod";
 import { hasRecipeNameIngredientsAndSteps } from "@norish/shared/lib/helpers";
 
-import { defineLazyWorker, QUEUE_NAMES } from "../config";
+import { publishImported } from "../announce-import";
+import { createWorker, isFinalFailure } from "../create-worker";
 import { announceUsableRecipe } from "../enrichment/announce";
+import { deleteUnstoredRecipeMedia } from "../import-cleanup";
+import { importerHouseholdId } from "../importer-household";
 import { completeStep, reportStep } from "../job-steps";
+import { QUEUE_NAMES } from "../queue-names";
 
 const log = createLogger("worker:paste-import");
 
@@ -53,7 +53,8 @@ interface ParseResult {
 async function parseFromPastedText(
   text: string,
   recipeId: string,
-  forceAI?: boolean
+  forceAI: boolean | undefined,
+  householdCategories: readonly string[]
 ): Promise<ParseResult> {
   const extractRecipeWithAI = requireQueueApiHandler("extractRecipeWithAI");
   const trimmed = text.trim();
@@ -76,7 +77,7 @@ async function parseFromPastedText(
   const html = `<html><body><main><h1>Pasted recipe</h1><p>${escapeHtml(trimmed)}</p></main></body></html>`;
 
   try {
-    const recipe = await extractRecipeWithAI(html, recipeId);
+    const recipe = await extractRecipeWithAI(html, recipeId, { householdCategories });
 
     if (hasRecipeNameIngredientsAndSteps(recipe)) {
       return { recipe, usedAI: true };
@@ -116,7 +117,7 @@ async function persistImportedRating(
 async function createStructuredRecipe(
   structuredRecipe: StructuredPasteImportRecipe,
   userId: string,
-  _householdKey: string
+  householdId: string
 ): Promise<CreateRecipeResult | null> {
   const parsed = FullRecipeInsertSchema.safeParse(structuredRecipe.recipe);
 
@@ -124,7 +125,12 @@ async function createStructuredRecipe(
     return null;
   }
 
-  const created = await createRecipeWithRefs(structuredRecipe.recipeId, userId, parsed.data);
+  const created = await createImportedRecipe(
+    structuredRecipe.recipeId,
+    userId,
+    householdId,
+    parsed.data
+  );
 
   if (!created) {
     return null;
@@ -138,24 +144,19 @@ async function createStructuredRecipe(
 export async function processPasteImportJob(
   job: Job<PasteImportJobData>
 ): Promise<PasteImportJobResult> {
-  const { recipeIds, structuredRecipes, userId, householdKey, householdUserIds, text, forceAI } =
-    job.data;
+  const { recipeIds, structuredRecipes, userId, text, forceAI } = job.data;
+  const householdId = await importerHouseholdId(userId);
 
   log.info(
     { jobId: job.id, recipeIds, attempt: job.attemptsMade + 1 },
     "Processing paste import job"
   );
 
-  const policy = await getRecipePermissionPolicy();
-  const viewPolicy = policy.view;
-  const ctx: PolicyEmitContext = { userId, householdKey };
+  const started = await accountAudience(userId);
 
-  recipeIds.forEach((recipeId) => {
-    emitByPolicy(recipeEmitter, viewPolicy, ctx, "importStarted", {
-      recipeId,
-      url: "[pasted]",
-    });
-  });
+  for (const recipeId of recipeIds) {
+    if (started) void recipes.publish("importStarted", { recipeId, url: "[pasted]" }, started);
+  }
 
   const created: CreateRecipeResult[] = [];
 
@@ -165,7 +166,7 @@ export async function processPasteImportJob(
     for (const structuredRecipe of structuredRecipes) {
       index++;
       await reportStep(job, `creating-recipes:${index}/${structuredRecipes.length}`);
-      const structuredResult = await createStructuredRecipe(structuredRecipe, userId, householdKey);
+      const structuredResult = await createStructuredRecipe(structuredRecipe, userId, householdId);
 
       if (!structuredResult) {
         continue;
@@ -185,10 +186,20 @@ export async function processPasteImportJob(
     }
 
     await reportStep(job, "parsing-text");
-    const parseResult = await parseFromPastedText(text, recipeId, forceAI);
+    const parseResult = await parseFromPastedText(
+      text,
+      recipeId,
+      forceAI,
+      await listCategoryNamesForHousehold(householdId)
+    );
 
     await reportStep(job, "saving");
-    const textResult = await createRecipeWithRefs(recipeId, userId, parseResult.recipe);
+    const textResult = await createImportedRecipe(
+      recipeId,
+      userId,
+      householdId,
+      parseResult.recipe
+    );
 
     if (!textResult) {
       throw new Error("Failed to save imported recipe");
@@ -210,13 +221,9 @@ export async function processPasteImportJob(
     log.info({ jobId: job.id, recipeId: result.recipeId }, "Pasted recipe imported successfully");
 
     // Import success is terminal here regardless of what enrichment does next.
-    emitByPolicy(recipeEmitter, viewPolicy, ctx, "imported", {
-      recipe: dashboardDto,
-      pendingRecipeId: result.recipeId,
-      toast: "imported",
-    });
+    await publishImported(dashboardDto, { pendingRecipeId: result.recipeId });
 
-    await announceUsableRecipe(result, { userId, householdKey, householdUserIds });
+    await announceUsableRecipe(result, { userId, householdId });
   }
 
   return { recipeIds: created.map((result) => result.recipeId) };
@@ -228,43 +235,24 @@ async function handleJobFailed(
 ): Promise<void> {
   if (!job) return;
 
-  const { recipeIds, userId, householdKey } = job.data;
-  const maxAttempts = job.opts.attempts ?? 3;
-  const isFinalFailure = job.attemptsMade >= maxAttempts;
+  const { recipeIds, userId } = job.data;
+  const isFinal = isFinalFailure(job, error);
 
-  log.error(
-    {
-      jobId: job.id,
-      recipeIds,
-      attempt: job.attemptsMade,
-      maxAttempts,
-      isFinalFailure,
-      error: error.message,
-    },
-    "Paste import job failed"
-  );
+  // A retry needs the pre-parsed files; the recipes stored before the failure keep theirs.
+  if (isFinal) await deleteUnstoredRecipeMedia(recipeIds);
 
-  await Promise.all(recipeIds.map((recipeId) => deleteRecipeImagesDir(recipeId)));
+  const audience = isFinal ? await accountAudience(userId) : null;
 
-  if (isFinalFailure) {
-    const policy = await getRecipePermissionPolicy();
-    const ctx: PolicyEmitContext = { userId, householdKey };
-
-    recipeIds.forEach((recipeId) => {
-      emitByPolicy(recipeEmitter, policy.view, ctx, "failed", {
-        reason: error.message || "Failed to import recipe",
-        recipeId,
-        url: "[pasted]",
-      });
-    });
+  if (!audience) return;
+  for (const recipeId of recipeIds) {
+    void recipes.publish(
+      "failed",
+      { reason: error.message || "Failed to import recipe", recipeId, url: "[pasted]" },
+      audience
+    );
   }
 }
 
-const pasteImportWorker = defineLazyWorker(
-  QUEUE_NAMES.PASTE_IMPORT,
-  processPasteImportJob,
-  handleJobFailed
-);
-
-export const startPasteImportWorker = pasteImportWorker.start;
-export const stopPasteImportWorker = pasteImportWorker.stop;
+export function startPasteImportWorker(): void {
+  createWorker(QUEUE_NAMES.PASTE_IMPORT, processPasteImportJob, { onFailed: handleJobFailed });
+}

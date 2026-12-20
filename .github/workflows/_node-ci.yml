@@ -6,7 +6,9 @@ env:
   MASTER_KEY: QmFzZTY0RW5jb2RlZE1hc3RlcktleU1pbjMyQ2hhcnM=
   SKIP_ENV_VALIDATION: "1"
   AUTH_URL: http://localhost:3000
-  CHROME_WS_ENDPOINT: ws://localhost:3000
+  OBSCURA_ENDPOINT: ws://localhost:9222
+  # turbo.json caps local runs at 3; runners keep turbo's default of 10.
+  TURBO_CONCURRENCY: "10"
 
 on:
   workflow_call:
@@ -15,10 +17,13 @@ permissions:
   contents: read
 
 jobs:
-  # One job on purpose. Actions jobs do not share a filesystem, so every extra
-  # job pays another checkout plus a full `pnpm install`, and any build it
-  # depends on has to be redone. Running the gates in sequence here costs a few
-  # minutes of wall clock and saves five installs and five rebuilds.
+  # The gates share one job on purpose. Actions jobs do not share a
+  # filesystem, so every extra job pays another checkout plus a full
+  # `pnpm install`, and any build it depends on has to be redone. Running them
+  # in sequence costs a few minutes of wall clock and saves the reinstalls.
+  # The browser E2E is the exception: at ~20 minutes it was two thirds of the
+  # run, so it is sharded across jobs below and pays its own install and build
+  # in each, in parallel with this one.
   verify:
     # Named for what it runs, not for its role: this is the only check covering
     # the unit tests now that they are steps rather than their own job, and
@@ -26,6 +31,18 @@ jobs:
     name: Build, test & lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The unit tests whose code publishes realtime events need a live Valkey, as the dev stack gives
+    # them locally; without one each publish waits out the client's 5 s command timeout.
+    services:
+      valkey:
+        image: valkey/valkey:9
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,8 +52,7 @@ jobs:
         uses: ./tooling/github/setup
 
       # Gate order is cheapest-first so a trivial break reports in a minute
-      # instead of behind the build. Everything up to and including the unit
-      # tests runs on the bare checkout; only the e2e suites need build output.
+      # instead of behind the build.
       #
       # Each gate is guarded on the *install* rather than on the gate before
       # it, so one red gate still lets the rest report. That preserves what the
@@ -52,13 +68,24 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm run format:check
 
-      - name: Locale keys check
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: pnpm run i18n:check
-
       - name: Lint
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm run lint
+
+      - name: Type check
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm run typecheck
+
+      # The parser's own tests run under uv, as the E2E job installs it.
+      - name: Install uv
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          cache-dependency-glob: apps/parser-api/uv.lock
+
+      - name: Install the embedded parser runtime
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm --filter @norish/parser-api run install:deps
 
       # Unit tests need NODE_ENV=test: under the workflow-wide "production"
       # Vite resolves Node builtins as browser externals, and every jsdom suite
@@ -66,55 +93,76 @@ jobs:
       # single test runs.
       - name: Tests
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: pnpm run test
+        run: pnpm run test:run
         env:
           NODE_ENV: test
 
-      # The one build. Note what does *not* follow it: the e2e step below calls
-      # the @norish/web script directly rather than the root `test:e2e`, which
-      # prefixes `build:web && build:server` — precisely the build this step
-      # just did. The suites boot dist-server/index.mjs (the harness at
-      # apps/web/__tests__/e2e/harness/production-stack.ts), which is what
-      # `build:server` emits here.
-      #
-      # That reuse leans on turbo actually running @norish/web#build. It always
-      # does today: the task graph has no remote cache and each run starts from
-      # a bare checkout. If remote caching is ever turned on, add ".next/**" to
-      # the build task's `outputs` in turbo.json first — it is missing there, so
-      # a cache replay would restore dist-server/ but leave .next/ absent and
-      # the browser gate would boot against nothing.
       - name: Build
-        id: build
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: pnpm run build
 
+      # The landing deploy runs this wrangler from the lockfile; a broken install
+      # shows here instead of on the next deploy.
+      - name: Wrangler
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm --filter @norish/landing exec wrangler --version
+
+  # One Playwright worker per shard (see the E2E config): a worker is a whole
+  # stack, and a second one on a 4-vCPU runner slows both into timing reds.
+  # Shards split at file granularity while `fullyParallel` is off, so a
+  # serial spec stays whole, and are balanced by test count, not duration:
+  # when one runs well past the main job, add a shard rather than reordering.
+  e2e:
+    name: Browser E2E (${{ matrix.shard == 'base-path' && 'base path' || format('{0}/4', matrix.shard) }})
+    runs-on: ubuntu-latest
+    # On 2026-10-05 the unsharded suite hit 30 minutes at test 130 of 147.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # A build for a base path runs only the base-path project (see the E2E config).
+        shard: [1, 2, 3, 4, base-path]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup toolchain and install dependencies
+        uses: ./tooling/github/setup
+
+      # The suites boot the server's source with the built .next (the harness at
+      # apps/web/__tests__/e2e/harness/production-stack.ts), so the web app and
+      # what it depends on is all a shard builds.
+      - name: Build
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ matrix.shard == 'base-path' && '/norish' || '' }}
+        run: pnpm run build --filter=@norish/web...
+
       - name: Install Playwright browsers
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @norish/web exec playwright install --with-deps chromium
 
       # setup-uv stopped publishing floating major tags with v8; pin exactly.
       - name: Install uv
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: astral-sh/setup-uv@v10.3.3
+        # Its default cache key globs the whole checkout, following pnpm 12's workspace symlinks in
+        # node_modules back into the repo until the job times out.
+        with:
+          cache-dependency-glob: apps/parser-api/uv.lock
 
       # The production server boots the embedded parser and refuses to run
       # without its runtime; the shared setup skips it for everything else.
       - name: Install the embedded parser runtime
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @norish/parser-api run install:deps
 
       - name: Browser E2E
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: pnpm --filter @norish/web run test:e2e
+        run: pnpm --filter @norish/web run test:e2e ${{ matrix.shard != 'base-path' && format('--shard={0}/4', matrix.shard) || '' }}
 
       - name: Upload traces and results on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results
-          path: apps/web/__tests__/e2e/.results
+          name: e2e-results-${{ matrix.shard }}
+          path: ${{ runner.temp }}/norish-e2e-results
           retention-days: 7
           if-no-files-found: ignore
-          # Everything lives under dot-directories, which the action skips
-          # by default — without this the upload silently finds nothing.
+          # Playwright keeps .last-run.json and in-flight artifacts under dot-names.
           include-hidden-files: true

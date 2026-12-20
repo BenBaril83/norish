@@ -12,6 +12,8 @@
     "apply": "Anvend",
     "reset": "Nulstil",
     "clear": "Ryd",
+    "selectAll": "Vælg alle",
+    "deselectAll": "Fravælg alle",
     "confirm": "Bekræft",
     "back": "Tilbage",
     "next": "Næste",
@@ -27,25 +29,27 @@
     "goHome": "Gå til forsiden",
     "test": "Test",
     "format": "Formater",
-    "restoreDefaults": "Gendan standardindstillinger",
-    "saveChanges": "Gem ændringer",
-    "revealSecret": "Vis hemmelighed",
-    "hideSecret": "Skjul hemmelighed",
-    "enterNewValue": "Indtast ny værdi",
-    "cancelEditing": "Annuller redigering"
+    "saveChanges": "Gem ændringer"
+  },
+  "secret": {
+    "reveal": "Vis hemmelighed",
+    "hide": "Skjul hemmelighed",
+    "clear": "Fjern gemt værdi",
+    "keepsCurrent": "Lad feltet stå tomt for at beholde den gemte værdi."
   },
   "status": {
     "loading": "Indlæser...",
     "saving": "Gemmer...",
-    "deleting": "Sletter...",
     "error": "Fejl",
     "success": "Succes",
     "noResults": "Ingen resultater fundet",
-    "changing": "Ændrer…"
+    "changing": "Ændrer…",
+    "copied": "Kopieret"
   },
   "filters": {
     "title": "Filtre",
     "search": "Søg",
+    "searchIn": "Søg i",
     "sort": "Sorter",
     "mode": "Tilstand",
     "modeAll": "Alle",
@@ -54,21 +58,20 @@
     "searchTags": "Søg tags",
     "favoritesAndRating": "Favoritter og bedømmelse",
     "favorites": "Favoritter",
+    "pantry": "Spisekammer",
+    "pantryOnly": "Ingredienser hjemme",
     "cookingTime": "Tilberedningstid",
     "cookingTimeUnder15": "<15 min",
     "cookingTimeUnder30": "<30 min",
     "cookingTimeUnder60": "<60 min",
     "cookingTimeUnder120": "<120 min",
+    "from": "Fra",
     "categories": "Kategorier",
-    "category": {
-      "breakfast": "Morgenmad",
-      "lunch": "Frokost",
-      "dinner": "Aftensmad",
-      "snack": "Snack"
-    },
     "sortByTitle": "Titel",
     "sortByDate": "Dato",
-    "clearFilters": "Ryd filtre"
+    "clearFilters": "Ryd filtre",
+    "minRating": "Minimumsvurdering",
+    "minRatingStars": "Mindst {count} af 5"
   },
   "time": {
     "minutes": "min",
@@ -76,12 +79,16 @@
   },
   "validation": {
     "required": "Dette felt er påkrævet",
-    "invalidUrl": "Indtast venligst en gyldig URL"
+    "invalidUrl": "Indtast venligst en gyldig URL",
+    "invalidEmail": "Indtast en gyldig e-mailadresse"
   },
   "errors": {
     "operationFailed": "Handlingen mislykkedes",
     "nameCannotBeEmpty": "Navn kan ikke være tomt",
-    "technicalDetails": "Noget gik galt. Tjek browserkonsollen for tekniske detaljer."
+    "technicalDetails": "Noget gik galt. Tjek browserkonsollen for tekniske detaljer.",
+    "noAnswer": "Serveren svarede ikke. Prøv igen.",
+    "notInDemo": "Ikke tilgængelig i demoen.",
+    "demoRateLimited": "For mange ændringer, prøv igen senere."
   },
   "slots": {
     "breakfast": "Morgenmad",
@@ -92,12 +99,9 @@
   },
   "connection": {
     "connecting": "Opretter forbindelse til Norish...",
-    "checkInternet": "Tjek venligst din internetforbindelse",
-    "offlineBanner": "Du er offline og ser cachelagrede data",
-    "serverUnreachableBanner": "Norish-serveren er ikke tilgængelig, ser cachelagrede data",
     "live": "Forbundet",
     "offline": "Offline",
-    "openDetails": "Connection details"
+    "openDetails": "Forbindelsesdetaljer"
   },
   "language": {
     "title": "Sprog"
@@ -106,7 +110,13 @@
     "code": "404",
     "title": "Nora er forvirret.",
     "message": "Hun snuser rundt for at finde ud af, hvor du ville hen.",
-    "imageAlt": "Nora ser forvirret ud"
+    "imageAlt": "Nora ser forvirret ud",
+    "shareLink": "Dette link virker ikke længere."
+  },
+  "errorPage": {
+    "title": "Noget gik galt.",
+    "message": "Norish stødte på en fejl på denne side.",
+    "retry": "Prøv igen"
   },
   "import": {
     "url": {
@@ -115,6 +125,9 @@
       "placeholder": "https://eksempel.dk/din-opskrift",
       "failed": "Kunne ikke importere opskrift",
       "failedWithAI": "Kunne ikke importere opskrift med AI"
+    },
+    "clipboard": {
+      "title": "Importér en opskrift fra det link, du har kopieret?"
     },
     "paste": {
       "title": "Importer fra indsætning",
@@ -132,7 +145,7 @@
       "title": "Importer fra billede",
       "dropzone": "Slip billeder her eller klik for at gennemse",
       "paste": "for at indsætte",
-      "formats": "Understøtter JPG, PNG, WebP. Maks. 10 MB pr. fil.",
+      "formats": "Understøtter JPG, PNG, WebP, PDF. Maks. 10 MB pr. fil.",
       "invalidType": "Ugyldig filtype",
       "notSupported": "{name} er ikke et understøttet billedformat",
       "tooLarge": "Filen er for stor",
@@ -143,10 +156,7 @@
       "analyzing": "Analyserer dine billeder, vent venligst...",
       "failed": "Importering mislykkedes",
       "selectedCount": "{count} billeder valgt – de kombineres til én opskrift",
-      "library": "Bibliotek",
-      "takePhoto": "Tag billede",
-      "counter": "{count} / {max} billeder",
-      "importFromCount": "Importer fra {count, plural, one {# billede} other {# billeder}}"
+      "library": "Bibliotek"
     },
     "menu": {
       "description": "Importer fra en URL, scan et billede eller start fra bunden."
@@ -171,16 +181,21 @@
     "daily": "Dagligt",
     "weekly": "Ugentligt",
     "monthly": "Månedligt",
+    "yearly": "Årligt",
     "day": "dag",
     "days": "dage",
     "week": "uge",
     "weeks": "uger",
     "month": "måned",
     "months": "måneder",
+    "year": "år",
+    "years": "år",
     "next": "Næste:",
-    "every": "Hver",
-    "everyOther": "Hver anden",
-    "on": "på",
+    "everyDay": "{interval, plural, =1 {Hver dag} =2 {Hver anden dag} other {Hver #. dag}}",
+    "everyWeek": "{interval, plural, =1 {Hver uge} =2 {Hver anden uge} other {Hver #. uge}}",
+    "everyMonth": "{interval, plural, =1 {Hver måned} =2 {Hver anden måned} other {Hver #. måned}}",
+    "everyYear": "{interval, plural, =1 {Hvert år} =2 {Hvert andet år} other {Hvert #. år}}",
+    "onWeekday": "{repeat} på {weekday}",
     "today": "i dag",
     "tomorrow": "i morgen",
     "weekdays": {
@@ -193,13 +208,13 @@
       "sat": "Lør"
     },
     "weekdaysFull": {
-      "0": "Mandag",
-      "1": "Tirsdag",
-      "2": "Onsdag",
-      "3": "Torsdag",
-      "4": "Fredag",
-      "5": "Lørdag",
-      "6": "Søndag"
+      "0": "Søndag",
+      "1": "Mandag",
+      "2": "Tirsdag",
+      "3": "Onsdag",
+      "4": "Torsdag",
+      "5": "Fredag",
+      "6": "Lørdag"
     }
   },
   "badges": {
@@ -207,65 +222,68 @@
   },
   "timer": {
     "done": "Færdig",
+    "paused": "Sat på pause",
     "done_action": "Færdig",
     "one": "Timer",
     "other": "Timere",
     "label_one": "1 timer",
     "label_other": "{count} timere",
-    "notification_title": "Timer færdig",
-    "notification_body": "{label} er færdig!",
+    "notification_body": "Timer færdig",
     "notifications_disabled": "Notifikationer er deaktiveret",
-    "notifications_disabled_hint": "Aktiver notifikationer i dine browserindstillinger for at modtage alarmer, når timere afsluttes i baggrunden."
+    "notifications_disabled_hint": "Aktiver notifikationer i dine browserindstillinger for at modtage alarmer, når timere afsluttes i baggrunden.",
+    "more": "+{count} mere"
   },
   "offlineStatus": {
-    "title": "Connection & offline",
+    "title": "Forbindelse og offline",
     "connection": {
-      "heading": "Connection",
-      "live": "Live",
+      "heading": "Forbindelse",
+      "live": "Forbundet",
       "offline": "Offline",
-      "forced": "Offline (forced)",
-      "liveDescription": "Connected to Norish. Changes sync as you make them.",
-      "offlineDescription": "Can't reach Norish. Showing cached data; changes are queued and sync when you're back.",
-      "forcedDescription": "Offline is forced for development. The backend is reachable but every request is blocked.",
+      "forced": "Offline (tvunget)",
+      "liveDescription": "Forbundet til Norish. Ændringer synkroniseres, mens du laver dem.",
+      "offlineDescription": "Kan ikke nå Norish. Viser cachelagrede data; ændringer sættes i kø og synkroniseres, når du er online igen.",
+      "forcedDescription": "Offline er tvunget til udvikling. Backenden kan nås, men alle forespørgsler blokeres.",
       "devBadge": "dev"
     },
     "cache": {
-      "heading": "Offline cache",
-      "recipes": "Recipes",
-      "groceries": "Groceries",
-      "stores": "Stores",
-      "planned": "This week",
-      "dataAge": "Data from {when}",
-      "dataAgeUnknown": "Not warmed yet",
-      "wipe": "Clear cached data",
-      "wipeConfirmBody": "Remove the offline copy of your recipes, groceries, stores and plan? Your queued changes are kept.",
-      "wipeConfirmOfflineBody": "You're offline — clearing now leaves nothing to show until you reconnect. Your queued changes are kept.",
-      "wipeConfirm": "Clear",
-      "wipeCancel": "Keep"
+      "heading": "Offline-cache",
+      "recipes": "Opskrifter",
+      "cookbooks": "Kogebøger",
+      "groceries": "Indkøbsvarer",
+      "stores": "Butikker",
+      "planned": "Denne uge",
+      "dataAge": "Data opdateret {when}",
+      "dataAgeUnknown": "Ikke hentet endnu",
+      "wipe": "Ryd cachelagrede data",
+      "wipeConfirmBody": "Fjern offlinekopien af dine opskrifter, indkøbsvarer, butikker og måltidsplan? Dine ændringer i kø bevares.",
+      "wipeConfirmOfflineBody": "Du er offline. Rydder du nu, er der intet at vise, før du har forbindelse igen. Dine ændringer i kø bevares.",
+      "wipeConfirm": "Ryd",
+      "wipeCancel": "Behold"
     },
     "outbox": {
-      "heading": "Queued changes",
-      "empty": "Nothing queued — everything's synced.",
-      "pending": "{count, plural, =0 {No changes waiting} one {# change waiting} other {# changes waiting}}",
-      "syncing": "{count, plural, =0 {Syncing} one {Syncing # change} other {Syncing # changes}}",
-      "syncNow": "Sync now",
-      "retryAll": "Retry all",
-      "discardAll": "Discard all",
-      "discardConfirmBody": "{count, plural, one {Permanently discard # queued change? It won't be sent.} other {Permanently discard # queued changes? They won't be sent.}}",
-      "discardConfirm": "Discard",
-      "discardCancel": "Keep",
+      "heading": "Ændringer i kø",
+      "empty": "Intet i kø. Alt er synkroniseret.",
+      "pending": "{count, plural, =0 {Ingen ændringer venter} one {# ændring venter} other {# ændringer venter}}",
+      "syncing": "{count, plural, =0 {Synkroniserer} one {Synkroniserer # ændring} other {Synkroniserer # ændringer}}",
+      "syncNow": "Synkroniser nu",
+      "retryAll": "Prøv alle igen",
+      "otherHousehold": "Nogle ændringer blev lavet til en anden husstand. „Prøv alle igen“ sender dem til den husstand, du er i nu.",
+      "discardAll": "Kassér alle",
+      "discardConfirmBody": "{count, plural, one {Kassér # ændring i kø permanent? Den bliver ikke sendt.} other {Kassér # ændringer i kø permanent? De bliver ikke sendt.}}",
+      "discardConfirm": "Kassér",
+      "discardCancel": "Behold",
       "status": {
-        "pending": "Syncing",
-        "parked": "Needs attention",
-        "conflicted": "Conflict"
+        "pending": "Synkroniserer",
+        "parked": "Kræver opmærksomhed",
+        "conflicted": "Konflikt"
       }
     },
     "devToggle": {
-      "heading": "Developer",
-      "force": "Force offline",
-      "description": "Blocks the backend transport to exercise the offline runtime. Dev builds only.",
-      "on": "On",
-      "off": "Off"
+      "heading": "Udvikler",
+      "force": "Tving offline",
+      "description": "Blokerer backend-transporten for at afprøve offlinekørslen. Kun i udviklingsbuilds.",
+      "on": "Til",
+      "off": "Fra"
     }
   },
   "offlineFallback": {
@@ -279,5 +297,85 @@
   "queuedOffline": {
     "title": "Du er offline",
     "description": "Sat i kø — Norish fuldfører dette automatisk, når du er online igen."
+  },
+  "changedElsewhere": {
+    "title": "Ikke gemt: det blev ændret et andet sted først"
+  },
+  "lateAnswer": {
+    "title": "Serveren svarede sent: det lykkedes alligevel."
+  },
+  "storageUnavailable": {
+    "title": "Lager utilgængeligt",
+    "description": "Norish kunne ikke læse denne iPhones nøglering.",
+    "badgeLabel": "Lager utilgængeligt. Tryk for at afspille igen."
+  },
+  "aiKeyRejected": {
+    "title": "En AI-nøgle virker ikke længere",
+    "description": "Udbyderen har afvist API-nøglen til {blocks} siden {since}. Gem en ny nøgle for at få de AI-funktioner til at virke igen.",
+    "openSettings": "Åbn indstillinger"
+  },
+  "household": {
+    "adminTransferred": "Overførte administrator til {name}",
+    "unknownMember": "Ukendt",
+    "removedTitle": "Fjernet fra husstanden",
+    "removedDescription": "En administrator har fjernet dig fra husstanden.",
+    "renameRefused": "Husstanden blev ikke omdøbt.",
+    "joinRefused": {
+      "invalidCode": "Den kode er ikke gyldig.",
+      "expired": "Den kode er udløbet. Bed om en ny.",
+      "alreadyMember": "Du er allerede i denne husstand.",
+      "shared": "Forlad først din husstand for at blive medlem af en anden.",
+      "busy": "Den husstand blev ændret lige i det øjeblik. Prøv igen.",
+      "tooManyTries": "For mange forsøg med tilmeldingskoder. Prøv igen senere."
+    },
+    "shares": {
+      "accepted": "Deling accepteret",
+      "refused": {
+        "gone": "Denne invitation virker ikke længere.",
+        "used": "Denne invitation er allerede brugt.",
+        "expired": "Denne invitation er udløbet.",
+        "own": "Denne invitation er fra denne husstand.",
+        "already": "Denne husstand deler allerede med jer.",
+        "notAdmin": "Kun husstandens administrator kan acceptere."
+      },
+      "failed": {
+        "create": "Delingen blev ikke oprettet.",
+        "invite": "Der blev ikke lavet et nyt invitationslink.",
+        "change": "Delingen blev ikke ændret.",
+        "extend": "Delingen blev ikke forlænget.",
+        "end": "Delingen blev ikke stoppet.",
+        "accept": "Delingen blev ikke accepteret."
+      },
+      "what": {
+        "recipes": "Opskrifter",
+        "mealPlan": "Madplan"
+      },
+      "durations": {
+        "1day": "1 dag",
+        "1week": "1 uge",
+        "1month": "1 måned",
+        "1year": "1 år",
+        "forever": "For altid"
+      },
+      "until": "Indtil {date, date, medium}",
+      "hoursLeft": "{hours} t tilbage",
+      "expired": "Udløbet"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Kunne ikke vælge et foto",
+    "pickFailedMessage": "Prøv igen, eller vælg et andet foto.",
+    "cameraDeniedTitle": "Adgang til kameraet er slået fra",
+    "cameraDeniedMessage": "Tillad adgang til kameraet i Indstillinger for at tage et foto.",
+    "openSettings": "Åbn indstillinger"
+  },
+  "links": {
+    "openInApp": "Åbn i appen",
+    "otherServer": "Dette link hører til en anden server.",
+    "offline": "Dette link kræver forbindelse"
+  },
+  "completions": {
+    "label": "Forslag",
+    "fill": "Udfyld {text}"
   }
 }

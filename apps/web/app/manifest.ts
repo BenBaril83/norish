@@ -1,65 +1,69 @@
 import type { MetadataRoute } from "next";
 
+import { addBasePath, APP_ROOT } from "@norish/shared/lib/base-path";
 import { siteConfig } from "@norish/web/config/site";
+
+const SCREENSHOTS = [
+  { name: "dashboard", label: "Recipe library" },
+  { name: "recipe", label: "A recipe" },
+  { name: "groceries", label: "Groceries" },
+  { name: "calendar", label: "Meal calendar" },
+];
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: siteConfig.name,
     short_name: siteConfig.name,
     description: siteConfig.description,
-    start_url: "/",
+    start_url: APP_ROOT,
+    scope: APP_ROOT,
     display: "standalone",
-    background_color: "#FFFEF7",
-    theme_color: "#FFFEF7",
+    background_color: "#F8F3E7",
+    // Shown by the richer install sheet: "wide" on desktop, "narrow" on phones.
+    // Each form factor keeps one aspect ratio, or Chrome drops the set.
     screenshots: [
-      {
-        src: "/mockup-norish.png",
-        sizes: "1280x720",
-        type: "image/png",
-        label: "Norish app desktop and mobile",
-        form_factor: "wide",
-      },
+      ...SCREENSHOTS.map(({ name, label }) => ({
+        src: addBasePath(`/brand/screenshots/${name}-wide.jpg`),
+        sizes: "1200x900",
+        type: "image/jpeg",
+        form_factor: "wide" as const,
+        label,
+      })),
+      ...SCREENSHOTS.map(({ name, label }) => ({
+        src: addBasePath(`/brand/screenshots/${name}-narrow.jpg`),
+        sizes: "780x1546",
+        type: "image/jpeg",
+        form_factor: "narrow" as const,
+        label,
+      })),
     ],
+    // The PNGs are listed twice: "any" for launchers that show the icon as is,
+    // "maskable" for Android to crop to its own shape (#611).
     icons: [
+      { src: addBasePath("/brand/favicon.svg"), sizes: "any", type: "image/svg+xml" },
       {
-        src: "/favicon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-      },
-      {
-        src: "/android-chrome-192x192.png",
+        src: addBasePath("/brand/icon-192.png"),
         sizes: "192x192",
         type: "image/png",
+        purpose: "any",
       },
       {
-        src: "/android-chrome-512x512.png",
+        src: addBasePath("/brand/icon-512.png"),
         sizes: "512x512",
         type: "image/png",
+        purpose: "any",
       },
       {
-        src: "/apple-touch-icon.png",
-        sizes: "180x180",
+        src: addBasePath("/brand/icon-192.png"),
+        sizes: "192x192",
         type: "image/png",
+        purpose: "maskable",
       },
       {
-        src: "/favicon-96x96.png",
-        sizes: "96x96",
+        src: addBasePath("/brand/icon-512.png"),
+        sizes: "512x512",
         type: "image/png",
-      },
-      {
-        src: "/favicon-32x32.png",
-        sizes: "32x32",
-        type: "image/png",
-      },
-      {
-        src: "/favicon-16x16.png",
-        sizes: "16x16",
-        type: "image/png",
-      },
-      {
-        src: "/favicon.ico",
-        sizes: "48x48",
-        type: "image/x-icon",
+        purpose: "maskable",
       },
     ],
   };

@@ -1,61 +1,92 @@
-import { mkdir, readdir, writeFile } from "fs/promises";
+import { mkdir, writeFile } from "fs/promises";
 import path from "path";
-import { z } from "zod";
 
+import { deleteUserAccount } from "@norish/auth/account-deletion";
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
 import {
   clearUserAvatar,
-  deleteUser,
-  getAllergiesForUsers,
   getApiKeysForUser,
-  getHouseholdForUser,
+  getHouseholdAllergyNames,
+  getSignInMethodsForUser,
   getUserAllergies,
   getUserById,
   getUserPreferences,
+  getUserProfile,
+  setUserDevicePreferences,
   updateUserAllergies,
   updateUserAvatar,
   updateUserName,
   updateUserPreferences,
 } from "@norish/db";
+import { removeAccountJobs } from "@norish/queue/remove-account-jobs";
 import { trpcLogger as log } from "@norish/shared-server/logger";
-import { deleteAvatarByFilename } from "@norish/shared-server/media/avatar-cleanup";
+import {
+  deleteAvatarByFilename,
+  sweepUserAvatars,
+} from "@norish/shared-server/media/avatar-cleanup";
+import { households } from "@norish/shared-server/realtime/households";
 import { IMAGE_MIME_TO_EXTENSION } from "@norish/shared/contracts";
 import {
   DeleteUserAvatarInputSchema,
+  SetDevicePreferencesInputSchema,
   UpdateUserNameInputSchema,
   UpdateUserPreferencesInputSchema,
-  UserPreferencesSchema,
 } from "@norish/shared/contracts/zod";
+import { deviceBlocks } from "@norish/shared/contracts/zod/device-preferences";
 import { UpdateUserAllergiesSchema } from "@norish/shared/contracts/zod/user-allergies";
-import { buildAvatarFilename, isAvatarFilenameForUser } from "@norish/shared/lib/helpers";
+import { avatarFilenameFromImagePath, buildAvatarFilename } from "@norish/shared/lib/helpers";
 
-import { emitConnectionInvalidation } from "../../connection-manager";
 import { formDataInputSchema, getUploadedFile } from "../../form-data";
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
-import { householdEmitter } from "../households/emitter";
 
 /**
- * Get current user settings (user profile + API keys)
+ * Tell every open household client (the actor's other tabs included — no echo
+ * suppression, ADR-0021) that a member's profile picture changed.
+ */
+function emitMemberProfileUpdated(
+  ctx: { user: { id: string }; householdId: string },
+  image: string | null
+) {
+  void households.publish(
+    "memberProfileUpdated",
+    {
+      userId: ctx.user.id,
+      image,
+    },
+    { householdId: ctx.householdId }
+  );
+}
+
+/** The profile with its account-wide preferences only; Device Preferences have their own read. */
+async function getProfileWithoutDevicePreferences(userId: string) {
+  const profile = await getUserProfile(userId);
+
+  if (!profile) return null;
+
+  const { phone: _phone, desktop: _desktop, ...preferences } = profile.preferences ?? {};
+
+  return { ...profile, preferences };
+}
+
+/**
+ * Get current user settings (user profile + API keys). The Device Preferences
+ * are left to getDevicePreferences, so the client holds one copy.
  */
 const get = authedProcedure.query(async ({ ctx }) => {
   log.debug({ userId: ctx.user.id }, "Getting user settings");
 
-  const freshUser = await getUserById(ctx.user.id);
+  const freshUser = await getProfileWithoutDevicePreferences(ctx.user.id);
   const apiKeys = await getApiKeysForUser(ctx.user.id);
-  const preferences = await getUserPreferences(ctx.user.id);
-  const parsedPreferences = UserPreferencesSchema.safeParse(preferences);
-
-  // completed DB reads
 
   return {
     user: {
       id: ctx.user.id,
       email: freshUser?.email ?? ctx.user.email,
       name: freshUser?.name ?? ctx.user.name,
-      image: freshUser?.image ?? ctx.user.image,
+      image: freshUser ? freshUser.image : ctx.user.image,
       version: freshUser?.version ?? 1,
-      preferences: parsedPreferences.success ? parsedPreferences.data : {},
+      preferences: freshUser?.preferences ?? {},
     },
     apiKeys: apiKeys.map((k) => ({
       id: k.id,
@@ -68,18 +99,17 @@ const get = authedProcedure.query(async ({ ctx }) => {
   };
 });
 /**
- * Update user preferences
+ * Update the person's own preferences (language, after-planning,
+ * measurements). Only the keys given are written, merged in the database:
+ * reading the document, merging in memory and writing it back would put back a
+ * stale copy of the Device Preferences a toggle wrote in between.
  */
-
 const updatePreferences = authedProcedure
   .input(UpdateUserPreferencesInputSchema)
   .mutation(async ({ ctx, input }) => {
     log.debug({ userId: ctx.user.id, updates: input.preferences }, "Updating user preferences");
 
-    const current = await getUserPreferences(ctx.user.id);
-    const merged = { ...(current ?? {}), ...(input.preferences ?? {}) };
-
-    const result = await updateUserPreferences(ctx.user.id, merged, input.version);
+    const result = await updateUserPreferences(ctx.user.id, input.preferences, input.version);
 
     if (result.stale) {
       log.info(
@@ -87,21 +117,45 @@ const updatePreferences = authedProcedure
         "Ignoring stale user preferences mutation"
       );
 
+      const storedUser = await getUserProfile(ctx.user.id);
+      const { locale, afterPlanning, measurementSystem } = storedUser?.preferences ?? {};
+
       return {
         success: true,
         stale: true,
-        preferences: current ?? {},
-        version: input.version,
+        preferences: { locale, afterPlanning, measurementSystem },
+        version: storedUser?.version ?? input.version,
       };
     }
 
-    const updatedUser = await getUserById(ctx.user.id);
-
     return {
       success: true,
-      preferences: merged,
-      version: updatedUser?.version ?? input.version,
+      preferences: input.preferences,
+      version: result.value,
     };
+  });
+
+/** The reader's Device Preferences: each Device Kind's block, the defaults where none is stored. */
+const getDevicePreferences = authedProcedure.query(async ({ ctx }) =>
+  deviceBlocks(await getUserPreferences(ctx.user.id))
+);
+
+/**
+ * Set Device Preferences for the named Device Kind. The kind travels in the
+ * input so an Outbox Replay lands on the kind the change was made on; the
+ * last writer wins, outside the profile's version.
+ */
+const setDevicePreferences = authedProcedure
+  .input(SetDevicePreferencesInputSchema)
+  .mutation(async ({ ctx, input }) => {
+    log.debug(
+      { userId: ctx.user.id, kind: input.kind, updates: input.preferences },
+      "Setting device preferences"
+    );
+
+    await setUserDevicePreferences(ctx.user.id, input.kind, input.preferences);
+
+    return { success: true };
   });
 
 /**
@@ -129,15 +183,13 @@ const updateName = authedProcedure
       return { success: true, stale: true };
     }
 
-    const updatedUser = await getUserById(ctx.user.id);
-
-    if (!updatedUser) {
+    if (!result.value) {
       return { success: false, error: "User not found" };
     }
 
     return {
       success: true,
-      user: updatedUser,
+      user: result.value,
     };
   });
 
@@ -181,19 +233,12 @@ const uploadAvatar = authedProcedure.input(formDataInputSchema).mutation(async (
 
   await mkdir(avatarDir, { recursive: true });
 
-  // Delete all previous avatars for this user (they might have different extensions)
-  try {
-    const existingFiles = await readdir(avatarDir);
-    const userAvatars = existingFiles.filter((f) => isAvatarFilenameForUser(f, ctx.user.id));
+  // The DB-referenced file becomes the retained predecessor (ADR-0021), so
+  // read it fresh rather than trusting the session snapshot.
+  const currentUser = await getUserById(ctx.user.id);
+  const predecessorFilename = avatarFilenameFromImagePath(currentUser?.image);
 
-    for (const oldAvatar of userAvatars) {
-      await deleteAvatarByFilename(oldAvatar);
-    }
-  } catch {
-    // Ignore errors if directory doesn't exist or files can't be read
-  }
-
-  // Use user ID as filename
+  // Every upload mints a new versioned filename (ADR-0021)
   const filename = buildAvatarFilename(ctx.user.id, ext);
   const filepath = path.join(avatarDir, filename);
 
@@ -212,17 +257,24 @@ const uploadAvatar = authedProcedure.input(formDataInputSchema).mutation(async (
     return { success: true, stale: true };
   }
 
-  const updatedUser = await getUserById(ctx.user.id);
+  // Sweep only after the DB points at the new file: keep it and its immediate
+  // predecessor so payloads still holding the old URL keep rendering.
+  await sweepUserAvatars(
+    ctx.user.id,
+    predecessorFilename ? [filename, predecessorFilename] : [filename]
+  );
 
-  if (!updatedUser) {
+  if (!result.value) {
     return { success: false, error: "User not found" };
   }
+
+  emitMemberProfileUpdated(ctx, protectedPath);
 
   log.info({ userId: ctx.user.id, path: protectedPath }, "Avatar uploaded");
 
   return {
     success: true,
-    user: updatedUser,
+    user: result.value,
   };
 });
 
@@ -245,73 +297,31 @@ const deleteAvatar = authedProcedure
       return { success: true, stale: true };
     }
 
-    const avatarDir = path.join(SERVER_CONFIG.UPLOADS_DIR, "avatars");
+    // Delete keeps nothing — no payload should render a removed picture
+    await sweepUserAvatars(ctx.user.id);
 
-    // Delete all avatars for this user
-    try {
-      const existingFiles = await readdir(avatarDir);
-      const userAvatars = existingFiles.filter((f) => isAvatarFilenameForUser(f, ctx.user.id));
-
-      for (const avatar of userAvatars) {
-        await deleteAvatarByFilename(avatar);
-      }
-    } catch {
-      // Ignore errors
-    }
-
-    const updatedUser = await getUserById(ctx.user.id);
-
-    if (!updatedUser) {
+    if (!clearResult.value) {
       return { success: false, error: "User not found" };
     }
+
+    emitMemberProfileUpdated(ctx, null);
 
     log.info({ userId: ctx.user.id }, "Avatar deleted");
 
     return {
       success: true,
-      user: updatedUser,
+      user: clearResult.value,
     };
   });
 
 /**
- * Delete user account
+ * Delete the reader's own account, as an admin's removal does: an admin's role passes to the
+ * longest-standing member, and a last member takes the household along.
  */
 const deleteAccount = authedProcedure.mutation(async ({ ctx }) => {
   log.debug({ userId: ctx.user.id }, "Deleting account");
 
-  // Check if user is admin of household with other members
-  const household = await getHouseholdForUser(ctx.user.id);
-
-  if (household && household.adminUserId === ctx.user.id) {
-    const memberCount = household.users.length;
-
-    if (memberCount > 1) {
-      return {
-        success: false,
-        error:
-          "You cannot delete your account while you are the admin of a household with other members. Transfer admin privileges first or have all members leave.",
-      };
-    }
-  }
-
-  // Delete user avatars
-  const avatarDir = path.join(SERVER_CONFIG.UPLOADS_DIR, "avatars");
-
-  try {
-    const existingFiles = await readdir(avatarDir);
-    const userAvatars = existingFiles.filter((f) => isAvatarFilenameForUser(f, ctx.user.id));
-
-    for (const avatar of userAvatars) {
-      await deleteAvatarByFilename(avatar);
-    }
-  } catch {
-    // Ignore errors
-  }
-
-  await deleteUser(ctx.user.id);
-
-  // Terminate WebSocket connections so client doesn't stay connected
-  await emitConnectionInvalidation(ctx.user.id, "account-deleted");
+  await deleteUserAccount(ctx.user.id, removeAccountJobs);
 
   log.info({ userId: ctx.user.id }, "Account deleted");
 
@@ -321,6 +331,8 @@ const deleteAccount = authedProcedure.mutation(async ({ ctx }) => {
 /**
  * Get current user's allergies
  */
+const signInMethods = authedProcedure.query(({ ctx }) => getSignInMethodsForUser(ctx.user.id));
+
 const getAllergies = authedProcedure.query(async ({ ctx }) => {
   log.debug({ userId: ctx.user.id }, "Getting user allergies");
 
@@ -356,19 +368,10 @@ const setAllergies = authedProcedure
 
     const updatedAllergies = await getUserAllergies(ctx.user.id);
 
-    if (ctx.household) {
-      const userIds = ctx.household.users.map((u) => u.id);
-      const allergiesRows = await getAllergiesForUsers(userIds);
-      const allergies = [...new Set(allergiesRows.map((a) => a.tagName))];
+    const allergies = await getHouseholdAllergyNames(ctx.householdId);
 
-      log.info(
-        { householdId: ctx.household.id, allergies },
-        "Emitting allergiesUpdated to household"
-      );
-      householdEmitter.emitToHousehold(ctx.household.id, "allergiesUpdated", { allergies });
-    } else {
-      log.info({ userId: ctx.user.id }, "No household, skipping allergiesUpdated emit");
-    }
+    log.info({ householdId: ctx.householdId, allergies }, "Emitting allergiesUpdated to household");
+    void households.publish("allergiesUpdated", { allergies }, { householdId: ctx.householdId });
 
     log.info({ userId: ctx.user.id, allergies: input.allergies }, "User allergies updated");
 
@@ -385,7 +388,10 @@ export const userProcedures = router({
   uploadAvatar,
   deleteAvatar,
   deleteAccount,
+  signInMethods,
   getAllergies,
   setAllergies,
   updatePreferences,
+  getDevicePreferences,
+  setDevicePreferences,
 });

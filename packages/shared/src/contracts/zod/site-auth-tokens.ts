@@ -11,12 +11,22 @@ export const SiteAuthTokenInsertSchema = createInsertSchema(siteAuthTokens).omit
   updatedAt: true,
 });
 
+/** A full domain such as `instagram.com`, which also covers its subdomains. */
+export const TokenDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .includes(".", { error: "Enter the full domain, such as instagram.com." });
+
 // Input for creating a token (before encryption)
 export const CreateSiteAuthTokenInputSchema = z.object({
-  domain: z
+  domain: TokenDomainSchema,
+  // Blank and absent both mean "not tied to one account".
+  account: z
     .string()
-    .min(1)
-    .transform((v) => v.toLowerCase().trim()),
+    .trim()
+    .nullish()
+    .transform((v) => v || null),
   name: z.string().min(1),
   value: z.string().min(1),
   type: z.enum(["header", "cookie"]),
@@ -26,11 +36,8 @@ export const CreateSiteAuthTokenInputSchema = z.object({
 export const UpdateSiteAuthTokenInputSchema = z.object({
   id: z.uuid(),
   version: z.number().int().positive(),
-  domain: z
-    .string()
-    .min(1)
-    .transform((v) => v.toLowerCase().trim())
-    .optional(),
+  domain: TokenDomainSchema.optional(),
+  account: z.string().trim().nullable().optional(),
   name: z.string().min(1).optional(),
   value: z.string().min(1).optional(),
   type: z.enum(["header", "cookie"]).optional(),
@@ -47,6 +54,7 @@ export const SiteAuthTokenDecryptedSchema = z.object({
   id: z.uuid(),
   userId: z.string(),
   domain: z.string(),
+  account: z.string().nullable(),
   name: z.string(),
   value: z.string(),
   type: z.enum(["header", "cookie"]),
@@ -60,6 +68,7 @@ export const SiteAuthTokenSafeSchema = z.object({
   id: z.uuid(),
   userId: z.string(),
   domain: z.string(),
+  account: z.string().nullable(),
   name: z.string(),
   type: z.enum(["header", "cookie"]),
   version: z.number(),

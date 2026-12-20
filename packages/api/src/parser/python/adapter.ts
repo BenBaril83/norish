@@ -1,4 +1,3 @@
-import type { RecipeCategory } from "@norish/shared/contracts";
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import { parseImages } from "@norish/api/parser/parsers/images";
 import { parseIngredients } from "@norish/api/parser/parsers/ingredients";
@@ -8,6 +7,7 @@ import { parseSteps } from "@norish/api/parser/parsers/steps";
 import { parseVideos } from "@norish/api/parser/parsers/videos";
 import { getUnits } from "@norish/shared-server/config/server-config-loader";
 import { parserLogger as log } from "@norish/shared-server/logger";
+import { resolveBuiltInCategory, sortSourceCategories } from "@norish/shared/lib/category-matcher";
 import { hasRecipeName } from "@norish/shared/lib/helpers";
 
 import type { RecipeScrapersParserSuccess } from "./contract";
@@ -50,19 +50,33 @@ function normalizeDelimitedStrings(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function collectIngredientStrings(recipe: ScraperRecipe): string[] {
+/**
+ * The recipe's ingredient lines. A recipe in sections ("For the mash") comes as
+ * groups named by their purpose, which the flat list loses, so each named group
+ * opens with its "# " heading.
+ */
+export function collectIngredientStrings(recipe: ScraperRecipe): string[] {
+  const groups = (Array.isArray(recipe.ingredient_groups) ? recipe.ingredient_groups : []).map(
+    (group) => {
+      const { ingredients, purpose } = (group ?? {}) as {
+        ingredients?: unknown;
+        purpose?: unknown;
+      };
+
+      return {
+        heading: normalizeString(purpose)?.replace(/:$/, ""),
+        lines: normalizeStringList(ingredients),
+      };
+    }
+  );
+
+  if (groups.length > 1) {
+    return groups.flatMap(({ heading, lines }) => (heading ? [`# ${heading}`, ...lines] : lines));
+  }
+
   const direct = normalizeStringList(recipe.ingredients);
 
-  if (direct.length > 0) return direct;
-
-  const groups = Array.isArray(recipe.ingredient_groups) ? recipe.ingredient_groups : [];
-
-  return groups.flatMap((group) => {
-    if (!group || typeof group !== "object") return [];
-    const ingredients = (group as { ingredients?: unknown }).ingredients;
-
-    return normalizeStringList(ingredients);
-  });
+  return direct.length > 0 ? direct : groups.flatMap(({ lines }) => lines);
 }
 
 function collectInstructionSource(recipe: ScraperRecipe): unknown {
@@ -123,33 +137,22 @@ function adaptEmbeddedVideos(videos: EmbeddedVideo[]) {
   }));
 }
 
-function mapCategories(recipe: ScraperRecipe): RecipeCategory[] {
-  const values = [
-    ...normalizeDelimitedStrings(recipe.category),
-    ...normalizeDelimitedStrings(recipe.keywords),
-  ].map((value) => value.trim().toLowerCase());
+/** A category becomes a Category, else a Tag; a keyword only an exactly named Category. */
+function mapCategories(recipe: ScraperRecipe, householdCategories: readonly string[]) {
+  const fromCategory = sortSourceCategories(
+    normalizeDelimitedStrings(recipe.category),
+    householdCategories
+  );
+  const fromKeywords = sortSourceCategories(
+    normalizeDelimitedStrings(recipe.keywords),
+    householdCategories,
+    resolveBuiltInCategory
+  );
 
-  const categoryMap: Record<string, RecipeCategory> = {
-    breakfast: "Breakfast",
-    brunch: "Breakfast",
-    lunch: "Lunch",
-    dinner: "Dinner",
-    supper: "Dinner",
-    snack: "Snack",
-    appetizer: "Snack",
-    dessert: "Snack",
-    "side dish": "Snack",
+  return {
+    categories: [...new Set([...fromCategory.categories, ...fromKeywords.categories])],
+    tags: fromCategory.tags.map((name) => ({ name })),
   };
-
-  const categories = new Set<RecipeCategory>();
-
-  for (const value of values) {
-    const category = categoryMap[value];
-
-    category && categories.add(category);
-  }
-
-  return [...categories];
 }
 
 function buildNutrition(recipe: ScraperRecipe) {
@@ -158,6 +161,8 @@ function buildNutrition(recipe: ScraperRecipe) {
 
   return extractNutrition({
     nutrition: {
+      // The scraper names the other nutrients as schema.org does (sugarContent, sodiumContent).
+      ...nutrition,
       calories:
         (nutrition as Record<string, unknown>).calories ??
         (nutrition as Record<string, unknown>).calorieContent,
@@ -181,7 +186,8 @@ function hasRequiredRecipeFields(recipe: FullRecipeInsertDTO): boolean {
 export async function adaptRecipeScrapersResponse(
   success: RecipeScrapersParserSuccess,
   recipeId: string,
-  originalUrl: string
+  originalUrl: string,
+  householdCategories: readonly string[]
 ): Promise<FullRecipeInsertDTO | null> {
   const recipe = success.recipe;
   const title = normalizeString(recipe.title);
@@ -203,9 +209,10 @@ export async function adaptRecipeScrapersResponse(
   );
   const steps = parseSteps(collectInstructionSource(recipe), systemUsed);
   const imageSource = recipe.image ?? success.media.images;
-  const { images, primaryImage } = await parseImages(imageSource, recipeId);
+  const { images } = await parseImages(imageSource, recipeId);
   const { videos } = await parseVideos(adaptEmbeddedVideos(success.media.videos), recipeId);
   const nutrition = buildNutrition(recipe);
+  const { categories, tags } = mapCategories(recipe, householdCategories);
 
   const dto: FullRecipeInsertDTO = {
     id: recipeId,
@@ -213,7 +220,6 @@ export async function adaptRecipeScrapersResponse(
     description: normalizeString(recipe.description),
     notes: undefined,
     url: success.canonicalUrl ?? originalUrl,
-    image: primaryImage,
     servings: getServings(recipe.yields),
     prepMinutes: typeof recipe.prep_time === "number" ? recipe.prep_time : undefined,
     cookMinutes: typeof recipe.cook_time === "number" ? recipe.cook_time : undefined,
@@ -229,8 +235,9 @@ export async function adaptRecipeScrapersResponse(
     // This is because the tags are often not very useful when supplied by the parser.
     // Should become a user-configurable setting in admin/user settings.
     // tags: normalizeTags(recipe),
-    tags: [],
-    categories: mapCategories(recipe),
+    // A source category no Category matches is kept as a Tag (ADR-0040).
+    tags,
+    categories,
     images,
     videos,
   };

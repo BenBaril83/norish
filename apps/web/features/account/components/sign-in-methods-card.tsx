@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ProviderIcon } from "@/components/auth/provider-icon";
+import { SettingsCard } from "@/components/settings/settings-card";
+import { KeyIcon, TrashIcon } from "@heroicons/react/16/solid";
+import { FingerPrintIcon } from "@heroicons/react/24/outline";
+import { Button } from "@heroui/react";
+import { useMutation } from "@tanstack/react-query";
+import { useFormatter, useTranslations } from "next-intl";
+
+import type { SignInMethodError } from "@norish/shared/contracts/dto/auth";
+import { useAuthProvidersQuery } from "@norish/shared-react/config";
+import { toastFailure, usePlatform } from "@norish/shared-react/platform";
+import { useProfileQuery, useSignInMethodsQuery } from "@norish/shared-react/reader";
+import {
+  addableProviders,
+  hasPassword,
+  keepsOfferedSignInMethod,
+  showsSignInMethods,
+  SIGN_IN_METHODS,
+  signInMethodError,
+} from "@norish/shared/contracts/dto/auth";
+import { authClient } from "@norish/shared/lib/auth/client";
+import { addBasePath } from "@norish/shared/lib/base-path";
+
+import { ChangePasswordModal } from "./change-password-modal";
+
+// Better Auth's client answers `{ data, error }` rather than throwing.
+async function orThrow(request: Promise<{ error: unknown }>): Promise<void> {
+  const { error } = await request;
+
+  if (error) throw error;
+}
+
+export default function SignInMethodsCard() {
+  const t = useTranslations("settings.user.signInMethods");
+  const format = useFormatter();
+  const { user } = useProfileQuery();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [changingPassword, setChangingPassword] = useState(false);
+  const { providers: offered } = useAuthProvidersQuery();
+  const { signInMethods, refetch } = useSignInMethodsQuery();
+
+  const { toast } = usePlatform();
+
+  const showError = (code: string | undefined, fallback: SignInMethodError) =>
+    toast.show({ severity: "danger", title: t(`errors.${signInMethodError(code, fallback)}`) });
+  const refused = (fallback: SignInMethodError) => (error: { code?: string }) =>
+    toastFailure(toast, error, () => showError(error.code, fallback));
+
+  // A refused add comes back from the provider as `?error=`; a cancelled one changes nothing.
+  const linkError = searchParams.get("error");
+
+  useEffect(() => {
+    if (!linkError) return;
+    if (linkError !== "access_denied") showError(linkError, "addFailed");
+
+    const params = new URLSearchParams(searchParams);
+
+    params.delete("error");
+    params.delete("error_description");
+    router.replace(params.size ? `${pathname}?${params}` : pathname);
+    // eslint-disable-next-line @eslint-react/exhaustive-deps -- once per returned error
+  }, [linkError]);
+
+  const add = useMutation({
+    mutationFn: (provider: string) =>
+      orThrow(
+        authClient.linkSocial({
+          provider,
+          callbackURL: addBasePath(pathname),
+          errorCallbackURL: addBasePath(pathname),
+        })
+      ),
+    onError: refused("addFailed"),
+  });
+  const remove = useMutation({
+    mutationFn: (accountId: string) => orThrow(authClient.unlinkAccount({ accountId })),
+    onError: refused("removeFailed"),
+    onSettled: () => refetch(),
+  });
+
+  const offeredIds = new Set(offered.map((provider) => provider.id));
+  // A method the server no longer offers keeps its usual name and icon.
+  const methods = new Map(
+    [...Object.values(SIGN_IN_METHODS), ...offered].map((method) => [method.id, method])
+  );
+  const methodOf = (providerId: string) =>
+    methods.get(providerId) ?? { ...SIGN_IN_METHODS.oidc, name: providerId };
+  const nameOf = (providerId: string) =>
+    providerId === "credential" ? t("password") : methodOf(providerId).name;
+  const addable = addableProviders(offered, signInMethods);
+
+  if (!showsSignInMethods(offered.length, hasPassword(signInMethods, offeredIds))) return null;
+
+  return (
+    <SettingsCard
+      description={offered.length > 1 ? t("description") : undefined}
+      icon={FingerPrintIcon}
+      title={t("title")}
+    >
+      <ul className="border-border divide-border divide-y overflow-hidden rounded-xl border">
+        {signInMethods.map((signInMethod) => {
+          const name = nameOf(signInMethod.providerId);
+          const offeredNow = offeredIds.has(signInMethod.providerId);
+
+          return (
+            <li key={signInMethod.id} className="flex items-center gap-3 px-4 py-3">
+              <span className="bg-surface-secondary flex size-10 shrink-0 items-center justify-center rounded-lg">
+                <ProviderIcon icon={methodOf(signInMethod.providerId).icon} providerName={name} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{name}</p>
+                <p className={`truncate text-sm ${offeredNow ? "text-muted" : "text-warning"}`}>
+                  {!offeredNow
+                    ? t("unavailable")
+                    : signInMethod.providerId === "credential"
+                      ? user?.email
+                      : t("added", {
+                          date: format.dateTime(signInMethod.createdAt, { dateStyle: "medium" }),
+                        })}
+                </p>
+              </div>
+              {offeredNow && signInMethod.providerId === "credential" && (
+                <Button size="sm" variant="tertiary" onPress={() => setChangingPassword(true)}>
+                  <KeyIcon className="size-4" />
+                  <span className="max-sm:sr-only">{t("changePassword")}</span>
+                </Button>
+              )}
+              {keepsOfferedSignInMethod(signInMethods, signInMethod.id, offeredIds) && (
+                <Button
+                  isPending={remove.isPending && remove.variables === signInMethod.id}
+                  size="sm"
+                  variant="tertiary"
+                  onPress={() => remove.mutate(signInMethod.id)}
+                >
+                  <TrashIcon className="size-4" />
+                  {/* A phone keeps the row's email; the word stays its accessible name. */}
+                  <span className="max-sm:sr-only">{t("remove")}</span>
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {addable.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-muted text-sm">{t("addAnother")}</p>
+          <div className="flex flex-wrap gap-2">
+            {addable.map((provider) => (
+              <Button
+                key={provider.id}
+                className="gap-2"
+                isPending={add.isPending && add.variables === provider.id}
+                variant="tertiary"
+                onPress={() => add.mutate(provider.id)}
+              >
+                <ProviderIcon icon={provider.icon} providerName={provider.name} width={18} />
+                {t("addProvider", { provider: provider.name })}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      <ChangePasswordModal isOpen={changingPassword} onOpenChange={setChangingPassword} />
+    </SettingsCard>
+  );
+}

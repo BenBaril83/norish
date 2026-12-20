@@ -5,19 +5,22 @@ export const parserHealthSchema = z.object({
   recipeScrapersVersion: z.string().optional(),
 });
 
-export const healthyResponseSchema = z.object({
+/** The parser as the liveness and readiness checks report it. */
+const reportedParserSchema = z.object({
+  status: z.string(),
+  statusCode: z.number().optional(),
+  recipeScrapersVersion: z.string().optional(),
+});
+
+export const liveResponseSchema = z.object({
   status: z.literal("ok"),
-  db: z.object({
-    status: z.literal("ok"),
-  }),
-  versions: z.object({
-    root: z.string(),
-    apps: z.record(z.string(), z.string()),
-    packages: z.record(z.string(), z.string()),
-    scraper: z.string().optional(),
-  }),
-  parser: z.object({
-    status: z.literal("ok"),
-    recipeScrapersVersion: z.string().optional(),
-  }),
+  parser: reportedParserSchema,
+});
+
+export const readyResponseSchema = z.object({
+  status: z.literal("ok"),
+  version: z.string().describe("The running Norish version, e.g. 0.27.0-beta."),
+  db: z.object({ status: z.literal("ok") }),
+  valkey: z.object({ status: z.literal("ok") }),
+  parser: reportedParserSchema,
 });

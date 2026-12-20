@@ -1,20 +1,39 @@
 import { NextResponse } from "next/server";
+import { refuseUnlessViewer } from "@/lib/auth/media-session";
 import { serveRecipeStepMedia } from "@/lib/recipe-media";
+import { serverPackage } from "@/lib/server-package";
+
+import { mediaId } from "@norish/shared/lib/recipe-media";
+
+const { getRecipeHouseholdIds } = await serverPackage<
+  typeof import("@norish/db/repositories/recipes")
+>("@norish/db/repositories/recipes");
+const { recipeAccessOf } = await serverPackage<typeof import("@norish/auth/permissions")>(
+  "@norish/auth/permissions"
+);
+const { pendingRecipeMediaUploader } = await serverPackage<
+  typeof import("@norish/shared-server/media/pending-recipe-media")
+>("@norish/shared-server/media/pending-recipe-media");
 
 export const runtime = "nodejs";
 
-const VALID_UUID_PATTERN = /^[a-f0-9-]{36}$/i;
-
 export async function GET(
   req: Request,
-  { params }: { params: Promise<{ id: string; filename: string }> }
+  { params }: RouteContext<"/recipes/[id]/steps/[filename]">
 ) {
   const { id, filename } = await params;
 
-  // Validate id (should be a UUID)
-  if (!id || !VALID_UUID_PATTERN.test(id)) {
-    return NextResponse.json({ error: "Invalid recipe ID" }, { status: 400 });
-  }
+  // Only the database's spelling of the id: another reaches the same folder on some disks.
+  if (mediaId(id) !== id) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  return serveRecipeStepMedia(id, filename, "public, max-age=31536000, immutable");
+  const refused = await refuseUnlessViewer(
+    req,
+    async () => (await getRecipeHouseholdIds([id])).get(id) ?? null,
+    () => pendingRecipeMediaUploader(id),
+    async (reader, row) => (await recipeAccessOf("view", reader, new Map([[id, row]]))).has(id)
+  );
+
+  if (refused) return refused;
+
+  return serveRecipeStepMedia(id, filename, "private, max-age=31536000, immutable");
 }

@@ -3,13 +3,17 @@ import { gunzip } from "zlib";
 import JSZip from "jszip";
 import { z } from "zod";
 
-import { matchCategory } from "@norish/shared-server/ai/enrichment/category-matcher";
-import { serverLogger as log } from "@norish/shared-server/logger";
 import { FullRecipeInsertDTO } from "@norish/shared/contracts";
+import { sortSourceCategories } from "@norish/shared/lib/category-matcher";
+import { isUrl } from "@norish/shared/lib/helpers";
+import { parseNutritionValue, recipeNutritionOf } from "@norish/shared/lib/nutrition-values";
 
+import type { ArchiveEntryError } from "./parser-helpers";
+import { ARCHIVE_MAX_PIECE_BYTES } from "./limits";
 import {
   base64ToBuffer,
   buildRecipeDTO,
+  carriedLists,
   parseHumanDurationToMinutes,
   parseServings,
   saveBufferImage,
@@ -29,7 +33,7 @@ export const PaprikaRecipeSchema = z.object({
   ingredients: z.string().optional().nullable(),
   directions: z.string().optional().nullable(),
   notes: z.string().optional().nullable(), // ignored
-  categories: z.array(z.string()).optional().default([]),
+  categories: z.array(z.string()).optional(),
   rating: z.number().optional().nullable(), // ignored (user-specific)
   prep_time: z.string().optional().nullable(),
   cook_time: z.string().optional().nullable(),
@@ -59,11 +63,7 @@ function parsePaprikaNutritionValue(
     new RegExp(`(?:${escapedLabels.join("|")})\\s*:\\s*([\\d.,]+)`, "i")
   );
 
-  if (!match || !match[1]) return null;
-
-  const parsed = parseFloat(match[1].replace(",", "."));
-
-  return Number.isFinite(parsed) ? parsed : null;
+  return parseNutritionValue(match?.[1]);
 }
 
 /**
@@ -72,7 +72,8 @@ function parsePaprikaNutritionValue(
 export async function parsePaprikaRecipeToDTO(
   json: PaprikaRecipe,
   recipeId: string,
-  imageBuffer?: Buffer
+  imageBuffer: Buffer | undefined,
+  householdCategories: readonly string[]
 ): Promise<FullRecipeInsertDTO> {
   // Validate against schema
   const validated = PaprikaRecipeSchema.parse(json);
@@ -86,16 +87,13 @@ export async function parsePaprikaRecipeToDTO(
   // Save image if provided
   const image = await saveBufferImage(imageBuffer, recipeId);
 
-  // Get source URL
-  const url = validated.source_url || validated.source || undefined;
+  // `source` is free text in Paprika ("My collection", a cookbook's title). An
+  // import matches recipes by URL, so a shared label would merge them all.
+  const url = [validated.source_url, validated.source]
+    .map((value) => value?.trim())
+    .find((value) => value && isUrl(value));
 
-  const categories = Array.from(
-    new Set(
-      validated.categories
-        .map((value) => matchCategory(value))
-        .filter((value): value is "Breakfast" | "Lunch" | "Dinner" | "Snack" => Boolean(value))
-    )
-  );
+  const { categories } = sortSourceCategories(validated.categories ?? [], householdCategories);
 
   const caloriesRaw = parsePaprikaNutritionValue(validated.nutritional_info, ["calories"]);
   const carbsRaw = parsePaprikaNutritionValue(validated.nutritional_info, [
@@ -119,15 +117,20 @@ export async function parsePaprikaRecipeToDTO(
     categories: validated.categories,
   });
 
-  return {
-    ...dto,
-    id: recipeId,
-    categories,
-    calories: caloriesRaw != null ? Math.round(caloriesRaw) : null,
-    carbs: carbsRaw != null ? carbsRaw.toString() : null,
-    protein: proteinRaw != null ? proteinRaw.toString() : null,
-    fat: fatRaw != null ? fatRaw.toString() : null,
-  };
+  return carriedLists(
+    {
+      ...dto,
+      id: recipeId,
+      categories,
+      ...recipeNutritionOf({
+        calories: caloriesRaw,
+        fat: fatRaw,
+        carbs: carbsRaw,
+        protein: proteinRaw,
+      }),
+    },
+    validated.categories !== undefined
+  );
 }
 
 /**
@@ -135,21 +138,23 @@ export async function parsePaprikaRecipeToDTO(
  * Paprika exports contain .paprikarecipe files, each being a GZIP-compressed JSON file
  * (NOT a nested zip - this is a common misconception)
  */
-export async function extractPaprikaRecipes(
+export async function* extractPaprikaRecipes(
   zip: JSZip
-): Promise<Array<{ recipe: PaprikaRecipe; image?: Buffer; fileName: string }>> {
-  const results: Array<{ recipe: PaprikaRecipe; image?: Buffer; fileName: string }> = [];
-
+): AsyncGenerator<{ recipe: PaprikaRecipe; image?: Buffer; fileName: string } | ArchiveEntryError> {
   // Find all .paprikarecipe files
   const paprikaFiles = zip.file(/\.paprikarecipe$/i);
 
   for (const paprikaFile of paprikaFiles) {
+    let entry: { recipe: PaprikaRecipe; image?: Buffer; fileName: string };
+
     try {
       // Get the GZIP-compressed data (NOT a zip file!)
       const compressedBuffer = await paprikaFile.async("nodebuffer");
 
       // Decompress using Node.js zlib gunzip
-      const decompressedBuffer = await gunzipAsync(compressedBuffer);
+      const decompressedBuffer = await gunzipAsync(compressedBuffer, {
+        maxOutputLength: ARCHIVE_MAX_PIECE_BYTES,
+      });
 
       // Parse JSON from decompressed data
       const recipeJson = decompressedBuffer.toString("utf-8");
@@ -178,19 +183,12 @@ export async function extractPaprikaRecipes(
         }
       }
 
-      results.push({
-        recipe,
-        image: imageBuffer,
-        fileName: paprikaFile.name,
-      });
+      entry = { recipe, image: imageBuffer, fileName: paprikaFile.name };
     } catch (e: unknown) {
-      // Log warning but continue - corrupted files shouldn't stop the entire import
-      log.warn(
-        { fileName: paprikaFile.name, error: (e as Error)?.message || String(e) },
-        "Skipping corrupted .paprikarecipe file"
-      );
+      yield { fileName: paprikaFile.name, parseError: (e as Error)?.message || String(e) };
+      continue;
     }
-  }
 
-  return results;
+    yield entry;
+  }
 }

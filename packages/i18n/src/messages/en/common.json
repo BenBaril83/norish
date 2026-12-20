@@ -12,6 +12,8 @@
     "apply": "Apply",
     "reset": "Reset",
     "clear": "Clear",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
     "confirm": "Confirm",
     "back": "Back",
     "next": "Next",
@@ -22,30 +24,32 @@
     "filter": "Filter",
     "sort": "Sort",
     "import": "Import",
-    "aiImport": "AI Import",
+    "aiImport": "AI import",
     "importWithAI": "Import with AI",
     "goHome": "Go Home",
     "test": "Test",
     "format": "Format",
-    "restoreDefaults": "Restore Defaults",
-    "saveChanges": "Save Changes",
-    "revealSecret": "Reveal secret",
-    "hideSecret": "Hide secret",
-    "enterNewValue": "Enter new value",
-    "cancelEditing": "Cancel editing"
+    "saveChanges": "Save Changes"
+  },
+  "secret": {
+    "reveal": "Reveal secret",
+    "hide": "Hide secret",
+    "clear": "Remove saved value",
+    "keepsCurrent": "Leave empty to keep the saved value."
   },
   "status": {
     "loading": "Loading...",
     "saving": "Saving...",
-    "deleting": "Deleting...",
     "error": "Error",
     "success": "Success",
     "noResults": "No results found",
-    "changing": "Changing…"
+    "changing": "Changing…",
+    "copied": "Copied"
   },
   "filters": {
     "title": "Filters",
     "search": "Search",
+    "searchIn": "Search in",
     "sort": "Sort",
     "mode": "Mode",
     "modeAll": "All",
@@ -54,21 +58,20 @@
     "searchTags": "Search tags",
     "favoritesAndRating": "Favorites & Rating",
     "favorites": "Favorites",
+    "pantry": "Pantry",
+    "pantryOnly": "Ingredients at home",
     "cookingTime": "Cooking time",
     "cookingTimeUnder15": "<15 min",
     "cookingTimeUnder30": "<30 min",
     "cookingTimeUnder60": "<60 min",
     "cookingTimeUnder120": "<120 min",
+    "from": "From",
     "categories": "Categories",
-    "category": {
-      "breakfast": "Breakfast",
-      "lunch": "Lunch",
-      "dinner": "Dinner",
-      "snack": "Snack"
-    },
     "sortByTitle": "Title",
     "sortByDate": "Date",
-    "clearFilters": "Clear filters"
+    "clearFilters": "Clear filters",
+    "minRating": "Minimum rating",
+    "minRatingStars": "At least {count} out of 5"
   },
   "time": {
     "minutes": "min",
@@ -76,12 +79,16 @@
   },
   "validation": {
     "required": "This field is required",
-    "invalidUrl": "Please enter a valid URL"
+    "invalidUrl": "Please enter a valid URL",
+    "invalidEmail": "Please enter a valid email address"
   },
   "errors": {
     "operationFailed": "Operation failed",
     "nameCannotBeEmpty": "Name cannot be empty",
-    "technicalDetails": "Something went wrong. Check the browser console for technical details."
+    "technicalDetails": "Something went wrong. Check the browser console for technical details.",
+    "noAnswer": "The server didn't answer. Try again.",
+    "notInDemo": "Not available in the demo.",
+    "demoRateLimited": "Too many changes, try again later."
   },
   "slots": {
     "breakfast": "Breakfast",
@@ -92,9 +99,6 @@
   },
   "connection": {
     "connecting": "Connecting to Norish...",
-    "checkInternet": "Please check your internet connection",
-    "offlineBanner": "You're offline, showing cached data",
-    "serverUnreachableBanner": "Can't reach the Norish server, showing cached data",
     "live": "Connected",
     "offline": "Offline",
     "openDetails": "Connection details"
@@ -106,7 +110,13 @@
     "code": "404",
     "title": "Nora is confused.",
     "message": "She is sniffing around to find where you wanted to go.",
-    "imageAlt": "Nora looking confused"
+    "imageAlt": "Nora looking confused",
+    "shareLink": "This link no longer works."
+  },
+  "errorPage": {
+    "title": "Something went wrong.",
+    "message": "Norish ran into an error on this page.",
+    "retry": "Try again"
   },
   "import": {
     "url": {
@@ -115,6 +125,9 @@
       "placeholder": "https://example.com/your-recipe",
       "failed": "Failed to import recipe",
       "failedWithAI": "Failed to import recipe with AI"
+    },
+    "clipboard": {
+      "title": "Import a recipe from the link you copied?"
     },
     "paste": {
       "title": "Import from paste",
@@ -132,7 +145,7 @@
       "title": "Import from Image",
       "dropzone": "Drop images here or click to browse",
       "paste": "to paste",
-      "formats": "Supports JPG, PNG, WebP. Max 10MB per file.",
+      "formats": "Supports JPG, PNG, WebP, PDF. Max 10MB per file.",
       "invalidType": "Invalid file type",
       "notSupported": "{name} is not a supported image format",
       "tooLarge": "File too large",
@@ -143,10 +156,7 @@
       "analyzing": "Analyzing your images, please wait...",
       "failed": "Import failed",
       "selectedCount": "{count} images selected - they will be combined as one recipe",
-      "library": "Library",
-      "takePhoto": "Take Photo",
-      "counter": "{count} / {max} photos",
-      "importFromCount": "Import from {count, plural, one {# Photo} other {# Photos}}"
+      "library": "Library"
     },
     "menu": {
       "description": "Import from a URL, scan a photo, or start from scratch."
@@ -171,16 +181,21 @@
     "daily": "Daily",
     "weekly": "Weekly",
     "monthly": "Monthly",
+    "yearly": "Yearly",
     "day": "day",
     "days": "days",
     "week": "week",
     "weeks": "weeks",
     "month": "month",
     "months": "months",
+    "year": "year",
+    "years": "years",
     "next": "Next:",
-    "every": "Every",
-    "everyOther": "Every other",
-    "on": "on",
+    "everyDay": "{interval, plural, =1 {Every day} =2 {Every other day} other {Every # days}}",
+    "everyWeek": "{interval, plural, =1 {Every week} =2 {Every other week} other {Every # weeks}}",
+    "everyMonth": "{interval, plural, =1 {Every month} =2 {Every other month} other {Every # months}}",
+    "everyYear": "{interval, plural, =1 {Every year} =2 {Every other year} other {Every # years}}",
+    "onWeekday": "{repeat} on {weekday}",
     "today": "today",
     "tomorrow": "tomorrow",
     "weekdays": {
@@ -207,15 +222,16 @@
   },
   "timer": {
     "done": "Done",
+    "paused": "Paused",
     "done_action": "Done",
     "one": "Timer",
     "other": "Timers",
     "label_one": "1 Timer",
     "label_other": "{count} Timers",
-    "notification_title": "Timer Complete",
-    "notification_body": "{label} is done!",
+    "notification_body": "Timer complete!",
     "notifications_disabled": "Notifications are disabled",
-    "notifications_disabled_hint": "Enable notifications in your browser settings to get alerts when timers finish in the background."
+    "notifications_disabled_hint": "Enable notifications in your browser settings to get alerts when timers finish in the background.",
+    "more": "+{count} more"
   },
   "offlineStatus": {
     "title": "Connection & offline",
@@ -232,6 +248,7 @@
     "cache": {
       "heading": "Offline cache",
       "recipes": "Recipes",
+      "cookbooks": "Cookbooks",
       "groceries": "Groceries",
       "stores": "Stores",
       "planned": "This week",
@@ -250,6 +267,7 @@
       "syncing": "{count, plural, =0 {Syncing} one {Syncing # change} other {Syncing # changes}}",
       "syncNow": "Sync now",
       "retryAll": "Retry all",
+      "otherHousehold": "Some changes were made for another household. “Retry all” sends them to the one you are in now.",
       "discardAll": "Discard all",
       "discardConfirmBody": "{count, plural, one {Permanently discard # queued change? It won't be sent.} other {Permanently discard # queued changes? They won't be sent.}}",
       "discardConfirm": "Discard",
@@ -279,5 +297,85 @@
   "queuedOffline": {
     "title": "You're offline",
     "description": "Queued — Norish will finish this automatically when you're back online."
+  },
+  "changedElsewhere": {
+    "title": "Not saved: it changed elsewhere first"
+  },
+  "lateAnswer": {
+    "title": "The server answered late: it went through after all."
+  },
+  "storageUnavailable": {
+    "title": "Storage unavailable",
+    "description": "Norish couldn't read this iPhone's keychain.",
+    "badgeLabel": "Storage unavailable. Tap to replay."
+  },
+  "aiKeyRejected": {
+    "title": "An AI key stopped working",
+    "description": "The provider has refused the API key for {blocks} since {since}. Save a new key to get those AI features working again.",
+    "openSettings": "Open settings"
+  },
+  "household": {
+    "adminTransferred": "Transferred admin to {name}",
+    "unknownMember": "Unknown",
+    "removedTitle": "Removed from household",
+    "removedDescription": "An admin removed you from the household.",
+    "renameRefused": "The household was not renamed.",
+    "joinRefused": {
+      "invalidCode": "That join code is not valid.",
+      "expired": "That join code has expired. Ask for a new one.",
+      "alreadyMember": "You are already in this household.",
+      "shared": "Leave your household first to join another one.",
+      "busy": "That household was changing just then. Try again.",
+      "tooManyTries": "Too many join codes tried. Try again later."
+    },
+    "shares": {
+      "accepted": "Share accepted",
+      "refused": {
+        "gone": "This invite no longer works.",
+        "used": "This invite has already been used.",
+        "expired": "This invite has expired.",
+        "own": "This invite is from this household.",
+        "already": "This household already shares with you.",
+        "notAdmin": "Only the household admin can accept."
+      },
+      "failed": {
+        "create": "The share was not created.",
+        "invite": "No new invite link was made.",
+        "change": "The share was not changed.",
+        "extend": "The share was not extended.",
+        "end": "The share was not ended.",
+        "accept": "The share was not accepted."
+      },
+      "what": {
+        "recipes": "Recipes",
+        "mealPlan": "Meal plan"
+      },
+      "durations": {
+        "1day": "1 day",
+        "1week": "1 week",
+        "1month": "1 month",
+        "1year": "1 year",
+        "forever": "Forever"
+      },
+      "until": "Until {date, date, medium}",
+      "hoursLeft": "{hours} h left",
+      "expired": "Expired"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Couldn't pick a photo",
+    "pickFailedMessage": "Try again or choose another photo.",
+    "cameraDeniedTitle": "Camera access is off",
+    "cameraDeniedMessage": "Allow camera access in Settings to take a photo.",
+    "openSettings": "Open settings"
+  },
+  "links": {
+    "openInApp": "Open in app",
+    "otherServer": "This link is for another server.",
+    "offline": "This link needs a connection"
+  },
+  "completions": {
+    "label": "Completions",
+    "fill": "Fill {text}"
   }
 }

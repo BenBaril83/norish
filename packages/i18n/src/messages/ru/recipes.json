@@ -1,9 +1,12 @@
 {
   "dashboard": {
-    "title": "Все рецепты",
+    "libraryTitle": "Ваша библиотека",
+    "recipesTitle": "Ваши рецепты",
+    "cookbooksTitle": "Ваши кулинарные книги",
     "searchPlaceholder": "Найдите или добавьте рецепт...",
     "searchRecipesPlaceholder": "Поиск рецептов...",
-    "recipeCount": "{count, plural, one {# рецепт} few {# рецепта} many {# рецептов} other {# рецепта}}",
+    "clearSearch": "Очистить поиск",
+    "libraryCount": "{count, plural, one {# запись} other {# записей}}",
     "addRecipe": "Добавить рецепт",
     "importFromUrl": "URL",
     "importFromPaste": "Вставка",
@@ -19,39 +22,65 @@
       "label": "Вид рецептов",
       "grid": "Сетка",
       "list": "Список"
-    }
+    },
+    "libraryType": {
+      "label": "Показать",
+      "all": "Все",
+      "recipes": "Рецепты",
+      "cookbooks": "Кулинарные книги"
+    },
+    "importingCard": "Импорт…",
+    "favourited": "В избранном"
+  },
+  "back": {
+    "all": "Назад к библиотеке",
+    "recipes": "Назад к рецептам",
+    "cookbooks": "Назад к кулинарным книгам",
+    "named": "Назад к {name}",
+    "cookbook": "Назад к книге",
+    "generic": "Назад"
   },
   "empty": {
-    "title": "Ваша коллекция рецептов ждёт",
-    "description": "Вставьте URL рецепта в поле поиска выше — и магия начнётся.",
+    "title": "Рецептов пока нет",
     "noResults": "Рецепты не найдены",
-    "noResultsHint": "Попробуйте изменить или очистить фильтры."
+    "noCookbooks": "Кулинарных книг пока нет"
   },
   "card": {
     "noImage": "Изображение недоступно",
     "viewGroceries": "Открыть список покупок",
     "addToCalendar": "Добавить в календарь",
     "deleteRecipe": "Удалить рецепт",
-    "recipeOptions": "Параметры рецепта"
+    "recipeOptions": "Параметры рецепта",
+    "pantryCoverage": "{percent} ингредиентов дома"
   },
   "detail": {
-    "backToRecipes": "Назад к рецептам",
     "viewOriginal": "Открыть оригинальный рецепт",
     "ingredients": "Ингредиенты",
+    "ingredientOptions": "Настройки ингредиентов",
+    "showMore": "Показать больше",
+    "showLess": "Показать меньше",
     "steps": "Шаги",
     "notes": "Заметки",
     "addToGroceries": "Добавить в список покупок",
     "ratingPrompt": "Что вы думаете об этом рецепте?",
     "notFound": "Рецепт не найден",
+    "offline": "Для этого рецепта нужно подключение",
     "notFoundMessage": "Такого рецепта не существует или у вас нет прав на просмотр.",
     "prep": "подготовка",
     "total": "всего",
-    "planMeal": "Запланировать",
     "recipeActions": "Действия с рецептом",
     "instructions": "Инструкция",
     "cook": "Готовить",
     "switchToDecimal": "Показывать десятичные",
-    "switchToFraction": "Показывать дроби"
+    "switchToFraction": "Показывать дроби",
+    "servingsCount": "{count, plural, one {# порция} few {# порции} many {# порций} other {# порции}}",
+    "source": "Источник",
+    "addedBy": "Добавил(а) {name}",
+    "decreaseServings": "Меньше порций",
+    "increaseServings": "Больше порций",
+    "multiplier": "Множитель",
+    "rateStars": "Оценить на {count} из 5",
+    "stepPhoto": "Фото шага"
   },
   "actions": {
     "plan": "Запланировать",
@@ -59,7 +88,6 @@
     "edit": "Редактировать",
     "delete": "Удалить",
     "share": "Поделиться",
-    "visitOriginal": "Открыть оригинальный рецепт",
     "addToCalendar": "Добавить в календарь",
     "autoTag": "Автотеги",
     "autoTagging": "Генерация тегов...",
@@ -76,18 +104,26 @@
     "inferringProvenance": "Определяем происхождение…",
     "linkIngredients": "Связать ингредиенты с шагами",
     "linkingIngredients": "Связывание ингредиентов…",
-    "enrichmentFailed": "Последняя попытка не удалась"
+    "generateImage": "Сгенерировать изображение",
+    "generatingImage": "Генерация изображения…",
+    "cookbooks": "Кулинарные книги",
+    "favourite": "В избранное",
+    "unfavourite": "Убрать из избранного",
+    "ai": "ИИ",
+    "shareLink": "Поделиться ссылкой"
   },
   "sharePanel": {
     "title": "Поделиться рецептом",
-    "description": "Создавайте публичные ссылки на {recipeName} и управляйте ими.",
+    "cookbookTitle": "Поделиться кулинарной книгой",
+    "plannedRecipeTitle": "Поделиться запланированным рецептом",
+    "description": "Создавайте публичные ссылки на «{name}» и управляйте ими.",
     "expiryLabel": "Срок действия ссылки",
     "createLink": "Создать ссылку",
-    "latestLink": "Последняя ссылка",
     "currentLinks": "Текущие ссылки",
     "empty": "Ссылок для совместного доступа пока нет.",
     "createSuccess": "Ссылка для совместного доступа создана",
     "copySuccess": "Ссылка скопирована",
+    "copyFailed": "Ссылка не скопирована",
     "copyLink": "Копировать",
     "openLink": "Открыть",
     "createdAt": "Создано: {value}",
@@ -108,36 +144,56 @@
     },
     "revokeModal": {
       "title": "Отозвать ссылку",
-      "message": "Эта ссылка на {recipeName} перестанет работать, пока вы не активируете её снова.",
+      "message": "Эта ссылка на {name} перестанет работать, пока вы не активируете её снова.",
       "confirm": "Отозвать"
     },
     "reactivateModal": {
       "title": "Активировать ссылку",
-      "message": "Эта ссылка на {recipeName} снова станет активной.",
+      "message": "Эта ссылка на {name} снова станет активной.",
       "confirm": "Активировать"
     },
     "deleteModal": {
       "title": "Удалить ссылку",
-      "message": "Удалить эту ссылку для совместного доступа к {recipeName}? Это действие нельзя отменить.",
+      "message": "Удалить эту ссылку для совместного доступа к {name}? Это действие нельзя отменить.",
       "confirm": "Удалить ссылку"
-    }
+    },
+    "expiresAfter": "Истекает через",
+    "expiresOn": "Истекает {date}",
+    "expiredOn": "Истекла {date}",
+    "revokedOn": "Отозвана {date}",
+    "lastOpenedOn": "Последнее открытие {date}",
+    "neverExpires": "Не истекает",
+    "linkCreated": "Создана {date}",
+    "kinds": {
+      "recipe": "Рецепт",
+      "cookbook": "Кулинарная книга",
+      "plannedRecipe": "Запланированный рецепт"
+    },
+    "earlierLinks": "Предыдущие ссылки",
+    "copyLinkButton": "Копировать ссылку"
   },
   "convert": {
     "ariaLabel": "Преобразовать систему мер",
     "toMetric": "Преобразовать в метрическую",
-    "toUS": "Преобразовать в US"
+    "toUS": "Преобразовать в US",
+    "toMetricWithAI": "Преобразовать в метрическую с ИИ",
+    "toUSWithAI": "Преобразовать в US с ИИ",
+    "converting": "Преобразование…",
+    "original": "Оригинал"
   },
   "deleteModal": {
     "title": "Удалить рецепт",
     "confirmMessage": "Вы уверены, что хотите удалить «{recipeName}»?",
-    "warning": "Это действие нельзя отменить."
+    "warning": "Это действие нельзя отменить.",
+    "confirmCount": "Удалить {count, plural, one {# рецепт} few {# рецепта} many {# рецептов} other {# рецепта}}?",
+    "keptCount": "{count, plural, one {# рецепт останется} few {# рецепта останутся} many {# рецептов останется} other {# рецепта останется}}: у вас нет прав на удаление.",
+    "alertTitle": "Удалить «{name}»?"
   },
   "form": {
     "createTitle": "Создать рецепт",
     "editTitle": "Редактировать рецепт",
     "createDescription": "Добавьте новый рецепт в вашу коллекцию",
     "editDescription": "Обновите данные рецепта",
-    "initializingForm": "Инициализация формы...",
     "photo": "Фото",
     "basicInfo": "Основная информация",
     "ingredients": "Ингредиенты",
@@ -155,9 +211,10 @@
     "notesPlaceholder": "Добавьте заметки по подготовке, корректировкам или подаче...",
     "ingredientsHelp": "Введите ингредиенты, например «2 стакана муки» — мы автоматически распознаем количество и единицы.",
     "instructionsHelp": "Пишите понятные пошаговые инструкции. Нажмите Enter, чтобы перейти к следующему шагу.",
-    "tagsHelp": "Введите теги и нажмите на подсказки, чтобы добавить. Выбранные теги выделены синим, новые теги имеют пунктирную рамку.",
+    "tagsHelp": "Выберите тег или создайте новый.",
     "tagsAndCategories": "Теги и категории",
     "categoriesHelp": "Выберите категории приёма пищи для этого рецепта.",
+    "addCategory": "Добавить категорию",
     "category": {
       "breakfast": "Завтрак",
       "lunch": "Обед",
@@ -175,7 +232,7 @@
     "originRegion": "Регион",
     "originRegionPlaceholder": "напр. Сицилия",
     "cuisines": "Кухни",
-    "cuisinesHelp": "Выберите из списка вашей установки. Несколько уместны для фьюжн-блюда.",
+    "cuisinesHelp": "Выберите из списка или создайте свою. Для фьюжн-блюда уместны несколько.",
     "provenanceNote": "Заметка",
     "provenanceNotePlaceholder": "Несколько предложений о происхождении этого блюда…",
     "servings": "Порции",
@@ -188,19 +245,12 @@
     "createRecipe": "Создать рецепт",
     "saveChanges": "Сохранить изменения",
     "uploading": "Загрузка...",
-    "clickToUpload": "Нажмите, чтобы загрузить, или перетащите файл",
-    "pasteToUpload": "для вставки",
-    "imageFormats": "PNG, JPG, WEBP до 5 МБ",
     "discardChangesConfirm": "У вас есть несохранённые изменения. Отменить их и покинуть эту страницу?"
   },
   "gallery": {
-    "addImage": "Добавить изображение",
     "uploading": "Загрузка...",
     "uploadFailed": "Не удалось загрузить",
-    "dragToReorder": "Перетащите для изменения порядка",
-    "maxImagesReached": "Максимум {max} изображений",
-    "maxVideosReached": "Максимум {max} видео",
-    "invalidFileType": "Недопустимый тип файла"
+    "dragToReorder": "Перетащите для изменения порядка"
   },
   "carousel": {
     "noImageAvailable": "Изображение недоступно",
@@ -209,8 +259,14 @@
       "mute": "Выключить звук",
       "unmute": "Включить звук",
       "fullscreen": "Во весь экран",
-      "exitFullscreen": "Выйти из полноэкранного режима"
-    }
+      "exitFullscreen": "Выйти из полноэкранного режима",
+      "progress": "Прогресс видео",
+      "play": "Воспроизвести",
+      "pause": "Пауза"
+    },
+    "recipeImage": "Изображение рецепта",
+    "closeViewer": "Закрыть просмотр изображения",
+    "photoOf": "Фото {current} из {total}"
   },
   "validation": {
     "nameRequired": "Название рецепта обязательно",
@@ -224,15 +280,40 @@
     "fat": "Жиры",
     "carbs": "Углеводы",
     "protein": "Белки",
+    "fiber": "Клетчатка",
+    "saturatedFat": "в т. ч. насыщенные жиры",
+    "sugars": "в т. ч. сахара",
+    "sodium": "Натрий",
+    "moreNutrients": "Больше нутриентов",
+    "fewerNutrients": "Меньше нутриентов",
+    "starredMayBeHigher": "Не у всех ингредиентов есть это значение, поэтому значения со * могут быть выше",
+    "referenceIntake": "% от суточной референсной нормы для взрослого ({calories} kcal)",
     "showingPortions": "Показаны значения для {count} {count, plural, one {порции} few {порций} many {порций} other {порции}}",
-    "noInfo": "Нет данных о пищевой ценности",
-    "estimateWithAI": "Оценить с помощью ИИ"
+    "estimated": "Приблизительно",
+    "leftOut": "{count, plural, one {# строка не учтена} few {# строки не учтены} many {# строк не учтено} other {# строки не учтено}}",
+    "leftOutStarred": "{count, plural, one {# строка не учтена} few {# строки не учтены} many {# строк не учтено} other {# строки не учтено}}, поэтому значения со * могут быть выше",
+    "estimatedByAI": "оценено ИИ",
+    "reasons": {
+      "seasoning": "приправа",
+      "noAmount": "нет количества",
+      "noSize": "у этой меры нет веса",
+      "noNumbers": "пока нет пищевой ценности",
+      "noSpoonWeight": "пока нет веса ложки",
+      "noPieceWeight": "пока нет веса штуки"
+    },
+    "workedOutFrom": "Рассчитано по ингредиентам, по данным {sources}.",
+    "householdNumbers": "значений вашей семьи",
+    "decreasePortions": "Меньше порций",
+    "increasePortions": "Больше порций",
+    "portions": "{count, plural, one {# порция} few {# порции} many {# порций} other {# порции}}",
+    "percentOfReference": "{percent}% от {amount}",
+    "percentOfDailyReference": "{percent}% от суточной нормы {amount}"
   },
   "measurementSystem": {
     "label": "Система мер",
     "detected": "Определено: {system}",
     "metric": "Метрическая",
-    "us": "US"
+    "us": "Американская"
   },
   "timeInputs": {
     "prep": "Подготовка",
@@ -241,7 +322,9 @@
   },
   "stepInput": {
     "stepPlaceholder": "Шаг {number}: Опишите действие...",
-    "stepPlaceholderShort": "Шаг {number}"
+    "stepPlaceholderShort": "Шаг {number}",
+    "recipeSuggestions": "Предложения рецептов",
+    "ingredientSuggestions": "Предложения ингредиентов"
   },
   "stepIngredients": {
     "rowLabel": "Связанные ингредиенты",
@@ -272,14 +355,15 @@
   },
   "toasts": {
     "imported": "Рецепт импортирован",
-    "converted": "Единицы измерения преобразованы",
-    "convertedDescription": "Рецепт преобразован в систему {system}",
-    "failed": "Операция с рецептом не выполнена",
     "failedDescription": "Что-то пошло не так при обработке вашего рецепта. Проверьте консоль браузера для получения технических подробностей.",
-    "batchImported": "Рецепты импортированы",
-    "batchImportedDescription": "{count} {count, plural, one {рецепт} few {рецепта} many {рецептов} other {рецепта}} импортировано из архива",
+    "incomplete": "Этот рецепт может быть неполным. Сверьте его с источником.",
+    "notARecipe": "Эта страница не похожа на рецепт.",
+    "privateAddress": "Импорт с адресов частной сети на этом сервере запрещён.",
     "view": "Просмотр",
-    "open": "Открыть"
+    "open": "Открыть",
+    "deleteKept": "{count, plural, one {# рецепт изменён} few {# рецепта изменены} many {# рецептов изменено} other {# рецепта изменено}} другим пользователем и сохранён.",
+    "deleted": "Рецепт удалён",
+    "deletedDescription": "Этот рецепт был удалён."
   },
   "tags": {
     "panel": {
@@ -294,9 +378,23 @@
     "servings": "Порции",
     "serving": "{count, plural, one {# порция} few {# порции} many {# порций} other {# порций}}",
     "stepCounter": "{current} / {total}",
-    "swipeSteps": "Проведите для навигации по шагам",
-    "swipeIngredients": "Проведите влево для ингредиентов",
-    "swipeBackToSteps": "Проведите вправо для шагов"
+    "readyAt": "Готово примерно в {time}",
+    "timers": "Таймеры",
+    "nextStep": "Следующий шаг",
+    "stepLabel": "Шаг {number}",
+    "previousStep": "Предыдущий шаг",
+    "startTimer": "Запустить таймер на {duration}",
+    "pauseTimer": "Приостановить таймер, осталось {time}",
+    "resumeTimer": "Продолжить таймер, осталось {time}",
+    "dismissTimer": "Закрыть таймер",
+    "restartTimer": "Перезапустить таймер",
+    "notificationsOff": "Уведомления Norish выключены, поэтому таймеры звонят, только пока приложение открыто.",
+    "decreaseTimer": "Убавить {time}",
+    "increaseTimer": "Добавить {time}",
+    "openTimer": "{timer}, открыть {recipe} в режиме готовки",
+    "openTimerAtStep": "{timer}, открыть {recipe} в режиме готовки на шаге {number}",
+    "timersLeft": "Таймеры, осталось {time}",
+    "spokenTime": "{hours, plural, =0 {} one {# час } few {# часа } many {# часов } other {# часа }}{minutes, plural, =0 {} one {# минута } few {# минуты } many {# минут } other {# минуты }}{seconds, plural, =0 {} one {# секунда } few {# секунды } many {# секунд } other {# секунды }}"
   },
   "enrichment": {
     "failed": "Не удалось выполнить обогащение",
@@ -312,19 +410,214 @@
       "auto-categorization": "Автоматическая категоризация",
       "nutrition-estimation": "Оценка пищевой ценности",
       "recipe-provenance": "Происхождение рецепта",
-      "ingredient-linking": "Связывание ингредиентов"
+      "ingredient-linking": "Связывание ингредиентов",
+      "image-generation": "Генерация изображений"
     }
   },
   "provenance": {
     "title": "Происхождение",
     "region": "Регион",
-    "cuisines": "Кухни",
-    "inferring": "Определяем происхождение этого рецепта…",
-    "noInfo": "Пока нет сведений о происхождении",
-    "inferWithAI": "Определить с помощью ИИ"
+    "cuisines": "Кухни"
   },
   "import": {
     "alreadyExists": "У вас уже есть этот рецепт",
     "openExisting": "Открыть"
+  },
+  "glanceBar": {
+    "totalTime": "Общее время",
+    "servings": "{count, plural, one {порция} few {порции} many {порций} other {порции}}"
+  },
+  "cookingTime": {
+    "title": "Время приготовления",
+    "prep": "Подготовка",
+    "cook": "Готовка",
+    "other": "Прочее время",
+    "total": "Всего"
+  },
+  "cookbooks": {
+    "addCookbook": "Добавить книгу",
+    "createTitle": "Новая кулинарная книга",
+    "editTitle": "Изменить книгу",
+    "titleLabel": "Название",
+    "titlePlaceholder": "напр. Ужины на неделе",
+    "options": "Параметры книги",
+    "deleteTitle": "Удалить книгу",
+    "deleteConfirm": "Удалить «{title}»?",
+    "deleteKeepsRecipes": "Рецепты из неё останутся в вашей библиотеке.",
+    "recipeCount": "{count, plural, one {# рецепт} other {# рецептов}}",
+    "empty": "Рецептов пока нет",
+    "singular": "Кулинарная книга",
+    "notFound": "Кулинарная книга не найдена",
+    "notFoundHint": "Возможно, она удалена или недоступна вам.",
+    "panelTitle": "Добавить в книгу",
+    "newWithRecipe": "Новая книга с этим рецептом",
+    "noneEditable": "Пока нет кулинарных книг, доступных вам для изменения.",
+    "cardTitle": "В кулинарных книгах",
+    "removeFromCookbook": "Убрать из книги",
+    "noMatchingMembers": "Ни один рецепт в этой книге не подходит под фильтры.",
+    "membersLabel": "Рецепты в этой книге",
+    "showMore": "Показать ещё",
+    "willBeCreated": "Будет создана при сохранении",
+    "manage": "Управлять",
+    "addRecipes": "Добавить рецепты",
+    "addRecipesTitle": "Добавить рецепты в «{title}»",
+    "searchRecipes": "Поиск рецептов",
+    "noRecipesToAdd": "Рецепты не найдены.",
+    "addCount": "{count, plural, one {Добавить # рецепт} few {Добавить # рецепта} many {Добавить # рецептов} other {Добавить # рецепта}}",
+    "everythingAlreadyIn": "Все рецепты уже в этой книге.",
+    "coverLabel": "Обложка",
+    "chooseImage": "Выбрать изображение",
+    "changeImage": "Заменить изображение",
+    "removeImage": "Убрать изображение",
+    "imageUploadFailed": "Не удалось загрузить изображение.",
+    "imageNeedsConnection": "Изображения можно будет изменить, когда вы снова будете в сети.",
+    "rename": "Переименовать",
+    "deleteAlertTitle": "Удалить «{title}»?",
+    "changeCover": "Сменить обложку",
+    "renameTitle": "Переименовать книгу рецептов",
+    "coverFromLibrary": "Выбрать из медиатеки",
+    "coverFromCamera": "Сделать снимок"
+  },
+  "print": {
+    "title": "Печать рецепта",
+    "includePhoto": "Добавить фото",
+    "textSize": "Размер текста",
+    "print": "Печать / Сохранить PDF",
+    "continued": "продолжение",
+    "perServing": "На порцию"
+  },
+  "selection": {
+    "toolbar": "Выбранные рецепты",
+    "count": "Выбрано: {count}",
+    "clear": "Снять выделение",
+    "addToCookbook": "Добавить в кулинарную книгу",
+    "remove": "Убрать",
+    "newCookbook": "Новая кулинарная книга",
+    "filedInto": "{count, plural, one {# рецепт добавлен} few {# рецепта добавлено} many {# рецептов добавлено} other {# рецепта добавлено}} в {title}",
+    "filedIntoMany": "{count, plural, one {# рецепт добавлен} few {# рецепта добавлено} many {# рецептов добавлено} other {# рецепта добавлено}} в кулинарные книги: {cookbooks}"
+  },
+  "addRecipe": {
+    "fromLink": "По ссылке",
+    "fromLinkHint": "Любой сайт с рецептами или видео",
+    "fromPhotos": "Из фото",
+    "fromPhotosHint": "Страницы кулинарной книги или скриншот",
+    "fromText": "Из текста",
+    "fromTextHint": "Вставьте рецепт или JSON-LD",
+    "writeYourself": "Написать самому",
+    "writeYourselfHint": "Начать с пустого рецепта",
+    "fromClipboard": "Из буфера обмена",
+    "linkTitle": "Импорт по ссылке",
+    "textTitle": "Импорт из текста",
+    "photosTitle": "Импорт из фото",
+    "camera": "Камера",
+    "photoLibrary": "Медиатека",
+    "photoCount": "{count, plural, one {# фото, импортируется как один рецепт} few {# фото, импортируются как один рецепт} many {# фото, импортируются как один рецепт} other {# фото, импортируются как один рецепт}}",
+    "photoLimits": "До {max} фото, JPEG, PNG или WebP",
+    "removePhoto": "Удалить фото {number}"
+  },
+  "shareExtension": {
+    "sending": "Отправка в Norish…",
+    "sentTitle": "Импорт в Norish",
+    "sentBody": "Рецепт скоро появится в вашей библиотеке.",
+    "savedTitle": "Сохранено на потом",
+    "savedBody": "Norish импортирует его, когда ваш сервер станет доступен.",
+    "signedOut": "Сначала откройте Norish и войдите.",
+    "tooOld": "Сначала нужно обновить ваш сервер Norish.",
+    "noAi": "Для импорта фото нужен ИИ, а он отключён на вашем сервере.",
+    "failed": "Norish не удалось это импортировать.",
+    "close": "Закрыть",
+    "photoCount": "{count, plural, one {# фото} few {# фото} many {# фото} other {# фото}}",
+    "text": "Текст"
+  },
+  "editor": {
+    "newTitle": "Новый рецепт",
+    "editTitle": "Редактировать рецепт",
+    "recipeName": "Название рецепта",
+    "ingredient": "Ингредиент",
+    "sectionHeading": "Заголовок раздела",
+    "step": "Шаг",
+    "steps": "Шаги",
+    "notesHint": "Начните строку с # для заголовка; заключите слова в **двойные звёздочки** для жирного шрифта.",
+    "ingredientsHint": "Вводите ингредиенты, например 2 стакана муки; количество и единицы распознаются автоматически. Начните строку с # для раздела.",
+    "stepsHint": "Нажмите Ввод для следующего шага. Введите @, чтобы привязать ингредиент, # для раздела.",
+    "addIngredient": "Добавить ингредиент",
+    "removeIngredient": "Удалить ингредиент",
+    "addStep": "Добавить шаг",
+    "removeStep": "Удалить шаг",
+    "addPhoto": "Добавить фото",
+    "addStepPhoto": "Добавить фото шага",
+    "removePhoto": "Удалить фото",
+    "mediaCount": "Фото: {images}/{maxImages} · видео: {videos}/{maxVideos}",
+    "photosOffline": "Фото можно добавить, когда вы будете в сети.",
+    "tagsAndCategories": "Теги и категории",
+    "categories": "Категории",
+    "tags": "Теги",
+    "tagsHint": "Выберите тег из списка или создайте новый.",
+    "addTag": "Добавить тег",
+    "removeNamed": "Удалить {name}",
+    "servingsAndTime": "Порции и время",
+    "minutes": "мин",
+    "perServing": "на порцию, необязательно",
+    "kcal": "ккал",
+    "grams": "г",
+    "source": "Источник",
+    "sourceUrl": "URL источника",
+    "measurementSystem": "Система мер",
+    "measurementHint": "Определено по вашим ингредиентам. Изменение меняет только подпись и не пересчитывает; после сохранения используйте Конвертировать.",
+    "discardTitle": "Отменить изменения?",
+    "discardMessage": "У вас есть несохранённые изменения.",
+    "keepEditing": "Продолжить",
+    "discard": "Отменить"
+  },
+  "picker": {
+    "create": "Создать \"{name}\"",
+    "createOffline": "Создать \"{name}\" можно, когда вы онлайн.",
+    "tooLong": "Название может содержать не более {max} символов.",
+    "createFailed": "Не удалось создать \"{name}\". Попробуйте ещё раз.",
+    "loadFailed": "Не удалось загрузить список."
+  },
+  "search": {
+    "sortBestMatch": "Лучшее совпадение",
+    "sortNewest": "Новые",
+    "sortOldest": "Старые",
+    "sortAZ": "А–Я",
+    "sortZA": "Я–А",
+    "sortLabel": "Сортировка: {sort}",
+    "ratingChip": "{count}+ звёзд",
+    "removeFilter": "Убрать {filter}",
+    "ingredientFilter": "фильтр по ингредиенту",
+    "count": "{count, plural, one {# рецепт} few {# рецепта} many {# рецептов} other {# рецепта}}",
+    "noMatch": "Нет рецептов по запросу «{text}»",
+    "searchAllFields": "Искать во всех полях",
+    "filtersOn": "Фильтры, включено: {count}",
+    "matchTitle": "В названии",
+    "matchTag": "Тег:",
+    "matchIngredient": "Ингредиент:",
+    "matchStep": "Шаг {number}:",
+    "searchFor": "Искать «{text}»",
+    "recipes": "Рецепты",
+    "narrowTo": "Уточнить по",
+    "typeIngredient": "Ингредиент",
+    "typeTag": "Тег",
+    "typeCategory": "Категория",
+    "recent": "Недавние",
+    "quickFilters": "Быстрые фильтры",
+    "underThirty": "Менее 30 мин",
+    "fourAndUp": "4 и выше",
+    "editRecent": "Изменить «{text}»",
+    "offline": "Для поиска нужно подключение"
+  },
+  "savedCopy": {
+    "save": "Сохранить",
+    "saveCookbook": "Сохранить книгу",
+    "open": "Открыть копию",
+    "openRecipe": "Открыть рецепт",
+    "openCookbook": "Открыть книгу",
+    "notSaved": "Рецепт не сохранён.",
+    "cookbookNotSaved": "Книга не сохранена.",
+    "plan": "Запланировать",
+    "openPlan": "Открыть план",
+    "notPlanned": "Рецепт не добавлен в план.",
+    "sharedBy": "Поделились: {name}"
   }
 }

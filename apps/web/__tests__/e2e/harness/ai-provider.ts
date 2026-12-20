@@ -11,15 +11,25 @@
  * The server speaks the OpenAI Chat Completions wire format that
  * `@ai-sdk/openai-compatible` expects (`POST {baseURL}/chat/completions`,
  * reading `choices[0].message.content` as the structured-output JSON), so a
- * controlled response is a real HTTP round-trip, not an in-process stub.
+ * controlled response is a real HTTP round-trip, not an in-process stub. It
+ * also serves the OpenAI-compatible image route (`POST
+ * {baseURL}/images/generations`, answering `data[0].b64_json`), which the
+ * Image Generation block reaches through the same `generic-openai` provider,
+ * and TypeSafe's evaluation route (`POST {baseURL}/systemone`, answering
+ * `answers[id].{type, choice|score|noul, probabilities, confidence}`), which
+ * the Decision block reaches through its `endpoint` (ADR-0035).
  *
  * Responses are selected at runtime through {@link AIProviderControl}: a
- * persistent default plus an optional FIFO queue of one-shot responses. Tests
+ * persistent default plus an optional FIFO queue of one-shot responses.
+ * Ingredient questions have a lane of their own, so a background pass never
+ * takes another scenario's answer. Tests
  * run the provider in-process and drive the control directly, while the server
  * under test reaches it over the loopback interface.
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
+
+import { SYSTEM_MESSAGES } from "@norish/shared-server/ai/runtime/system-messages";
 
 /** A deterministic success: `content` is returned as the assistant message. */
 export interface SuccessDirective {
@@ -37,7 +47,27 @@ export interface ErrorDirective {
   body?: unknown;
 }
 
-export type Directive = SuccessDirective | ErrorDirective;
+/** One answer in TypeSafe's wire shape; a Boolean question answers as `noul`. */
+export type TypeSafeAnswer =
+  | { type: "choice"; choice: string; probabilities: Record<string, number>; confidence?: number }
+  | { type: "score"; score: number; probabilities: Record<string, number>; confidence?: number }
+  | { type: "noul"; noul: number };
+
+/**
+ * A deterministic Decision: `answers` is returned keyed by the asked question
+ * ids. Only the ids a request asked are answered — the SDK refuses an answer
+ * to a question it did not ask — so one persistent default can carry the
+ * answers to every question a scenario's flow asks, at whatever point each
+ * is asked (triage on the page, the kind on the recipe, validation after).
+ */
+export interface DecisionDirective {
+  kind: "decision";
+  answers: Record<string, TypeSafeAnswer>;
+  /** The model id the response reports; the release behind `jev-latest`. */
+  model?: string;
+}
+
+export type Directive = SuccessDirective | ErrorDirective | DecisionDirective;
 
 /** A chat-completion request captured for assertions. */
 export interface CapturedRequest {
@@ -71,7 +101,32 @@ export interface AIProviderControl {
   failRetryably(message?: string): void;
   /** Persistent HTTP 200 whose body cannot satisfy a structured-output schema. */
   respondInvalid(raw?: string): void;
-  /** Clear the queue, the default, and captured requests. */
+  /** Image route: response when its one-shot queue is empty (null = fail loudly). */
+  setImageDefault(directive: Directive | null): void;
+  /** Image route: queue one-shot responses, consumed FIFO before its default. */
+  enqueueImage(...directives: Directive[]): void;
+  /** Image route: persistent success returning `imageBase64` as `data[0].b64_json`. */
+  succeedImageWith(imageBase64: string): void;
+  /** Image route: persistent permanent failure (HTTP 400, non-retryable). */
+  failImagePermanently(message?: string): void;
+  /** Image route: persistent retryable failure (HTTP 503). */
+  failImageRetryably(message?: string): void;
+  /** Decision route: response when its one-shot queue is empty (null = fail loudly). */
+  setDecisionDefault(directive: DecisionDirective | ErrorDirective | null): void;
+  /** Decision route: queue one-shot responses, consumed FIFO before its default. */
+  enqueueDecision(...directives: (DecisionDirective | ErrorDirective)[]): void;
+  /** Decision route: persistent success answering `answers` for every request. */
+  decideWith(answers: Record<string, TypeSafeAnswer>, model?: string): void;
+  /** Decision route: persistent permanent failure (HTTP 401, a rejected key). */
+  failDecisionPermanently(message?: string): void;
+  /** Decision route: persistent retryable failure (HTTP 503). */
+  failDecisionRetryably(message?: string): void;
+  /**
+   * Ingredient questions: queue one-shot answers, consumed FIFO. With none left, a question is
+   * refused at once (HTTP 400), so a pass nobody answers fails without retrying.
+   */
+  enqueueIngredients(...directives: Directive[]): void;
+  /** Clear every queue, every default, and captured requests. */
   reset(): void;
   /**
    * Hold responses: requests are still recorded (so `requestCount` advances and
@@ -81,10 +136,16 @@ export interface AIProviderControl {
   hold(): void;
   /** Release any held responses and stop holding. */
   release(): void;
-  /** Number of chat-completion requests received since the last reset. */
+  /** Number of requests received on either route since the last reset. */
   readonly requestCount: number;
-  /** Captured chat-completion requests, in arrival order. */
+  /** Number of image-generation requests received since the last reset. */
+  readonly imageRequestCount: number;
+  /** Number of Decision requests received since the last reset. */
+  readonly decisionRequestCount: number;
+  /** Captured requests on either route, in arrival order. */
   readonly requests: readonly CapturedRequest[];
+  /** Captured ingredient questions, in arrival order; in neither count nor `requests`. */
+  readonly ingredientRequests: readonly CapturedRequest[];
 }
 
 export interface FakeAIProvider {
@@ -98,6 +159,19 @@ export interface FakeAIProvider {
 
 function errorBody(message: string, type: string): unknown {
   return { error: { message, type, code: null } };
+}
+
+/** Build an OpenAI-compatible image response carrying `imageBase64` verbatim. */
+export function buildImageGenerationBody(imageBase64: string): unknown {
+  return { created: 0, data: [{ b64_json: imageBase64 }] };
+}
+
+/** Build a TypeSafe evaluation response carrying `answers` verbatim. */
+export function buildDecisionBody(
+  answers: Record<string, TypeSafeAnswer>,
+  model = "jev-e2e-harness"
+): unknown {
+  return { model, answers, usage: { input_tokens: 1, output_tokens: 0 } };
 }
 
 /** Build an OpenAI Chat Completions body carrying `content` verbatim. */
@@ -118,7 +192,13 @@ export function buildChatCompletionBody(
 class Controller implements AIProviderControl {
   private queue: Directive[] = [];
   private defaultDirective: Directive | null = null;
+  private imageQueue: Directive[] = [];
+  private imageDefaultDirective: Directive | null = null;
+  private decisionQueue: Directive[] = [];
+  private decisionDefaultDirective: Directive | null = null;
+  private ingredientQueue: Directive[] = [];
   private captured: CapturedRequest[] = [];
+  private ingredientCaptured: CapturedRequest[] = [];
   private gate: Promise<void> | null = null;
   private openGate: (() => void) | null = null;
 
@@ -150,10 +230,64 @@ class Controller implements AIProviderControl {
     this.setDefault({ kind: "success", content: raw });
   }
 
+  setImageDefault(directive: Directive | null): void {
+    this.imageDefaultDirective = directive;
+  }
+
+  enqueueImage(...directives: Directive[]): void {
+    this.imageQueue.push(...directives);
+  }
+
+  succeedImageWith(imageBase64: string): void {
+    this.setImageDefault({ kind: "success", content: imageBase64 });
+  }
+
+  failImagePermanently(message = "image refused"): void {
+    this.setImageDefault({
+      kind: "error",
+      status: 400,
+      body: errorBody(message, "invalid_request_error"),
+    });
+  }
+
+  failImageRetryably(message = "image provider overloaded"): void {
+    this.setImageDefault({ kind: "error", status: 503, body: errorBody(message, "server_error") });
+  }
+
+  setDecisionDefault(directive: DecisionDirective | ErrorDirective | null): void {
+    this.decisionDefaultDirective = directive;
+  }
+
+  enqueueDecision(...directives: (DecisionDirective | ErrorDirective)[]): void {
+    this.decisionQueue.push(...directives);
+  }
+
+  decideWith(answers: Record<string, TypeSafeAnswer>, model?: string): void {
+    this.setDecisionDefault({ kind: "decision", answers, model });
+  }
+
+  failDecisionPermanently(message = "invalid api key"): void {
+    this.setDecisionDefault({ kind: "error", status: 401, body: { message } });
+  }
+
+  failDecisionRetryably(message = "decision model overloaded"): void {
+    this.setDecisionDefault({ kind: "error", status: 503, body: { message } });
+  }
+
+  enqueueIngredients(...directives: Directive[]): void {
+    this.ingredientQueue.push(...directives);
+  }
+
   reset(): void {
     this.queue = [];
     this.defaultDirective = null;
+    this.imageQueue = [];
+    this.imageDefaultDirective = null;
+    this.decisionQueue = [];
+    this.decisionDefaultDirective = null;
+    this.ingredientQueue = [];
     this.captured = [];
+    this.ingredientCaptured = [];
     this.release();
   }
 
@@ -180,23 +314,95 @@ class Controller implements AIProviderControl {
     return this.captured.length;
   }
 
+  get imageRequestCount(): number {
+    return this.captured.filter((request) => request.path.endsWith("/images/generations")).length;
+  }
+
+  get decisionRequestCount(): number {
+    return this.captured.filter((request) => request.path.endsWith("/systemone")).length;
+  }
+
   get requests(): readonly CapturedRequest[] {
     return this.captured;
   }
 
-  /** Record a request and resolve the response for it. */
-  resolve(request: CapturedRequest): Directive {
-    this.captured.push(request);
+  get ingredientRequests(): readonly CapturedRequest[] {
+    return this.ingredientCaptured;
+  }
+
+  /** Record a request and resolve the response for it from its route's lane. */
+  resolve(request: CapturedRequest, lane: Lane = "chat"): Directive {
+    (lane === "ingredients" ? this.ingredientCaptured : this.captured).push(request);
+
+    const [queue, fallback] =
+      lane === "image"
+        ? [this.imageQueue, this.imageDefaultDirective]
+        : lane === "decision"
+          ? [this.decisionQueue, this.decisionDefaultDirective]
+          : lane === "ingredients"
+            ? [this.ingredientQueue, UNANSWERED_INGREDIENT]
+            : [this.queue, this.defaultDirective];
 
     return (
-      this.queue.shift() ??
-      this.defaultDirective ?? {
+      queue.shift() ??
+      fallback ?? {
         kind: "error",
         status: 500,
         body: errorBody("no AI directive configured for the harness", "server_error"),
       }
     );
   }
+}
+
+/** An ingredient question nobody answered: refused at once, so the asker does not retry. */
+const UNANSWERED_INGREDIENT: Directive = {
+  kind: "error",
+  status: 400,
+  body: errorBody("no ingredient answer configured for the harness", "invalid_request_error"),
+};
+
+type Lane = "chat" | "image" | "decision" | "ingredients";
+
+/** The system messages the ingredient questions are sent with; a JSON-mode request appends to one. */
+const INGREDIENT_SYSTEM_MESSAGES = [
+  SYSTEM_MESSAGES["ingredient-resolution"],
+  SYSTEM_MESSAGES["ingredient-match"],
+  SYSTEM_MESSAGES["ingredient-plain-name"],
+  SYSTEM_MESSAGES["ingredient-spelling-check"],
+  SYSTEM_MESSAGES["ingredient-nutrition"],
+];
+
+/** Whether a chat request asks an ingredient question, by its system message. */
+function asksAboutIngredients(body: unknown): boolean {
+  const messages =
+    body && typeof body === "object" && "messages" in body
+      ? (body as { messages?: Array<{ content?: unknown }> }).messages
+      : undefined;
+  const system = messages?.[0]?.content;
+
+  return (
+    typeof system === "string" &&
+    INGREDIENT_SYSTEM_MESSAGES.some((message) => system.startsWith(message))
+  );
+}
+
+/**
+ * The directive's answers for the question ids the request asked. A body
+ * without a readable `questions` map gets every answer, so a malformed
+ * request still fails on the SDK's side rather than being masked here.
+ */
+function answersAsked(
+  body: unknown,
+  answers: Record<string, TypeSafeAnswer>
+): Record<string, TypeSafeAnswer> {
+  const questions =
+    body && typeof body === "object" && "questions" in body
+      ? (body as { questions?: unknown }).questions
+      : null;
+
+  if (!questions || typeof questions !== "object") return answers;
+
+  return Object.fromEntries(Object.entries(answers).filter(([id]) => id in questions));
 }
 
 function extractModel(body: unknown): string {
@@ -234,15 +440,22 @@ async function handleRequest(
   res: ServerResponse
 ): Promise<void> {
   const path = req.url ?? "";
+  const lane: Lane | null = path.endsWith("/chat/completions")
+    ? "chat"
+    : path.endsWith("/images/generations")
+      ? "image"
+      : path.endsWith("/systemone")
+        ? "decision"
+        : null;
 
-  if (req.method !== "POST" || !path.endsWith("/chat/completions")) {
+  if (req.method !== "POST" || !lane) {
     sendJson(res, 404, errorBody("unsupported endpoint", "invalid_request_error"));
 
     return;
   }
 
   const raw = await readBody(req);
-  let parsed: unknown = null;
+  let parsed: unknown;
 
   try {
     parsed = raw ? JSON.parse(raw) : null;
@@ -250,14 +463,29 @@ async function handleRequest(
     parsed = raw;
   }
 
-  const directive = controller.resolve({ path, body: parsed });
+  const directive = controller.resolve(
+    { path, body: parsed },
+    lane === "chat" && asksAboutIngredients(parsed) ? "ingredients" : lane
+  );
 
   // The request is recorded above; withhold the response while holding so a
   // scenario can observe the queued worker's job as active/pending.
   await controller.waitForGate();
 
+  if (directive.kind === "decision") {
+    sendJson(res, 200, buildDecisionBody(answersAsked(parsed, directive.answers), directive.model));
+
+    return;
+  }
+
   if (directive.kind === "success") {
-    sendJson(res, 200, buildChatCompletionBody(directive.content, extractModel(parsed)));
+    sendJson(
+      res,
+      200,
+      lane === "image"
+        ? buildImageGenerationBody(directive.content)
+        : buildChatCompletionBody(directive.content, extractModel(parsed))
+    );
 
     return;
   }

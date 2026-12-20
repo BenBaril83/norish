@@ -1,6 +1,7 @@
-import type { OfflineStatus } from "@/components/navbar/offline-status/use-offline-status";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { OfflineStatus } from "@norish/shared-react/offline/react";
 
 import "@testing-library/jest-dom";
 
@@ -10,16 +11,21 @@ const h = vi.hoisted(() => ({
   status: {} as Record<string, unknown>,
 }));
 
-vi.mock("@/components/navbar/offline-status/use-offline-status", () => ({
+vi.mock("@norish/shared-react/offline/react", () => ({
   useOfflineStatus: () => h.status,
 }));
+
+vi.mock("@norish/shared-react/trpc", () => ({ useTRPC: () => ({}) }));
+
+vi.mock("@/lib/offline/engine", () => ({ offlineEngine: {} }));
 
 vi.mock("@/hooks/use-is-mobile", () => ({
   useIsMobile: () => false,
 }));
 
-vi.mock("@/lib/connectivity", () => ({
+vi.mock("@/lib/connectivity/forced-offline", () => ({
   OFFLINE_FORCED_AVAILABLE: true,
+  switchOfflineForced: vi.fn(),
 }));
 
 vi.mock("@/components/Panel/Panel", () => ({
@@ -29,6 +35,7 @@ vi.mock("@/components/Panel/Panel", () => ({
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
   useFormatter: () => ({ relativeTime: () => "3 days ago" }),
+  useNow: () => new Date(),
 }));
 
 vi.mock("@heroui/react", () => ({
@@ -44,6 +51,7 @@ vi.mock("@heroui/react", () => ({
       <div>{typeof children === "function" ? children() : children}</div>
     ),
     Header: ({ children }: any) => <div>{children}</div>,
+    Heading: ({ children }: any) => <h2>{children}</h2>,
     Body: ({ children }: any) => <div>{children}</div>,
   },
 }));
@@ -56,13 +64,12 @@ function makeStatus(overrides: Partial<OfflineStatus> = {}): Record<string, unkn
     isForced: false,
     counts: { recipes: 12, groceries: 5, stores: 2, plannedThisWeek: 4 },
     lastWarmedAt: null,
-    outbox: { entries: [], total: 0, pending: 0, parked: 0, conflicted: 0 },
+    outbox: { entries: [], total: 0, pending: 0, parked: 0, conflicted: 0, otherHousehold: 0 },
     isSyncing: false,
     syncNow: vi.fn(async () => {}),
     retryAll: vi.fn(async () => {}),
     discardAll: vi.fn(async () => {}),
     wipeCache: vi.fn(async () => {}),
-    setForcedOffline: vi.fn(),
     ...overrides,
   };
 }
@@ -106,6 +113,7 @@ describe("OfflineStatusModal", () => {
         pending: 1,
         parked: 0,
         conflicted: 0,
+        otherHousehold: 0,
       },
     });
 
@@ -117,6 +125,24 @@ describe("OfflineStatusModal", () => {
     fireEvent.click(screen.getByText("discardConfirm"));
 
     await waitFor(() => expect(h.status.discardAll).toHaveBeenCalled());
+  });
+
+  it("says what Retry does with a change made for another household", () => {
+    h.status = makeStatus({
+      outbox: {
+        entries: [{ seq: 1, path: "groceries.create", status: "parked" }] as never,
+        total: 1,
+        pending: 0,
+        parked: 1,
+        conflicted: 0,
+        otherHousehold: 1,
+      },
+    });
+
+    renderModal();
+
+    expect(screen.getByText("otherHousehold")).toBeInTheDocument();
+    expect(screen.getByText("retryAll")).toBeInTheDocument();
   });
 
   it("disables both confirm buttons while the confirmed action runs", async () => {

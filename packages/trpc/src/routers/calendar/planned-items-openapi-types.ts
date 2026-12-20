@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { clientMintedId } from "@norish/shared/contracts/zod";
+import { SharedPlanSchema } from "@norish/shared/lib/shared-plan";
+import { DateStringSchema } from "@norish/shared/lib/validation/schemas";
 
 export const slotSchema = z.enum(["Breakfast", "Lunch", "Dinner", "Snack"]);
 export const itemTypeSchema = z.enum(["recipe", "note"]);
@@ -8,6 +10,8 @@ export const itemTypeSchema = z.enum(["recipe", "note"]);
 export const listItemsInput = z.object({
   startISO: z.string(),
   endISO: z.string(),
+  /** Omitted: the reader's own plan alone. */
+  plan: SharedPlanSchema.optional(),
 });
 
 // Explicit boundary types keep the emitted declarations portable: inferring
@@ -37,12 +41,28 @@ export const createItemInput: z.ZodType<CreateItemInput, CreateItemInput> = z
     message: "title is required for note items",
   });
 
+/** `include=notes` also lists the notes planned in the range, not only recipes. */
+export const listPlannedRecipesInput = z.object({
+  include: z.enum(["notes"]).optional(),
+});
+
+const MAX_RANGE_DAYS = 366;
+
+export const listPlannedRecipesRangeInput = z
+  .object({ start: DateStringSchema, end: DateStringSchema, include: z.enum(["notes"]).optional() })
+  .refine((v) => v.end >= v.start, { message: "end must not be before start" })
+  .refine((v) => (Date.parse(v.end) - Date.parse(v.start)) / 86_400_000 < MAX_RANGE_DAYS, {
+    message: `The range may span at most ${MAX_RANGE_DAYS} days`,
+  });
+
 export const plannedRecipeListItemSchema = z.object({
   id: z.uuid(),
   date: z.string(),
   slot: slotSchema,
   sortOrder: z.number().int(),
-  recipeId: z.uuid(),
+  itemType: itemTypeSchema,
+  recipeId: z.uuid().nullable(),
+  title: z.string().nullable(),
   version: z.number().int(),
   recipeName: z.string().nullable(),
   recipeImage: z.string().nullable(),
@@ -54,18 +74,24 @@ export type CreatePlannedRecipeInput = {
   id?: string;
   date: string;
   slot: z.infer<typeof slotSchema>;
-  recipeId: string;
+  recipeId?: string;
+  title?: string;
 };
 
 export const createPlannedRecipeInputSchema: z.ZodType<
   CreatePlannedRecipeInput,
   CreatePlannedRecipeInput
-> = z.object({
-  id: clientMintedId,
-  date: z.string(),
-  slot: slotSchema,
-  recipeId: z.uuid(),
-});
+> = z
+  .object({
+    id: clientMintedId,
+    date: z.string(),
+    slot: slotSchema,
+    recipeId: z.uuid().optional(),
+    title: z.string().trim().min(1).optional(),
+  })
+  .refine((v) => (v.recipeId === undefined) !== (v.title === undefined), {
+    message: "Provide exactly one of recipeId or title",
+  });
 
 export const plannedRecipeMutationOutputSchema = z.object({
   id: z.uuid(),

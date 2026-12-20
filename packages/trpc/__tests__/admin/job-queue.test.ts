@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { QUEUE_NAMES } from "@norish/queue/config";
+import { QUEUE_NAMES } from "@norish/queue/queue-names";
 import { jobQueueProcedures } from "@norish/trpc/routers/admin/job-queue";
 
 import { setConfig } from "../mocks/server-config";
@@ -22,6 +22,12 @@ const { registryMock } = vi.hoisted(() => {
   };
 });
 
+const cancelRunningJob = vi.hoisted(() => vi.fn());
+
+vi.mock("@norish/queue/create-worker", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@norish/queue/create-worker")>()),
+  cancelRunningJob,
+}));
 vi.mock("@norish/queue/registry", () => ({
   getQueueByName: registryMock.getQueueByName,
   getAllQueueEntries: registryMock.getAllQueueEntries,
@@ -80,12 +86,11 @@ function createMockQueue(jobs: ReturnType<typeof createMockJob>[] = []) {
 function createCaller(admin = true) {
   const ctx = createMockAdminContext(admin ? createMockAdminUser() : createMockUser());
 
-  return jobQueueProcedures.createCaller({ ...ctx, multiplexer: null } as never);
+  return jobQueueProcedures.createCaller(ctx as never);
 }
 
 describe("admin job queue procedures", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     registryMock.queues.clear();
     isUserServerAdmin.mockImplementation((userId: string) =>
       Promise.resolve(userId === createMockAdminUser().id)
@@ -115,6 +120,26 @@ describe("admin job queue procedures", () => {
       expect(rows[0]).not.toHaveProperty("dataJson");
     });
 
+    it("shows a job an administrator cancelled as cancelled, not failed", async () => {
+      const queue = createMockQueue([
+        createMockJob({ id: "cancelled", failedReason: "Cancelled by an administrator" }),
+        createMockJob({ id: "failed", failedReason: "Parser timed out" }),
+      ]);
+
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, queue);
+
+      const rows = await createCaller().list({
+        queue: QUEUE_NAMES.RECIPE_IMPORT,
+        states: ["failed"],
+        limit: 50,
+      });
+
+      expect(rows.map((row) => [row.id, row.state])).toEqual([
+        ["cancelled", "cancelled"],
+        ["failed", "failed"],
+      ]);
+    });
+
     it("flags long-running active jobs as hanging", async () => {
       const staleStart = Date.now() - 11 * 60_000; // recipe-import threshold is 10 min
       const job = createMockJob({
@@ -125,25 +150,82 @@ describe("admin job queue procedures", () => {
 
       registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, createMockQueue([job]));
 
-      const rows = await createCaller().list({ queue: QUEUE_NAMES.RECIPE_IMPORT, limit: 50 });
+      const rows = await createCaller().list({
+        queue: QUEUE_NAMES.RECIPE_IMPORT,
+        states: ["active"],
+        limit: 50,
+      });
 
       expect(rows[0]?.state).toBe("active");
       expect(rows[0]?.isHanging).toBe(true);
     });
 
-    it("skips getState when filtering by a single state", async () => {
-      const job = createMockJob();
+    it("knows each job's state from the state it was read under", async () => {
+      const failed = createMockJob({ id: "failed" });
+      const waiting = createMockJob({ id: "waiting" });
+      const queue = createMockQueue();
+      const inState: Record<string, unknown[]> = { failed: [failed], waiting: [waiting] };
 
-      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, createMockQueue([job]));
+      queue.getJobs.mockImplementation(([state]: string[]) =>
+        Promise.resolve(inState[state!] ?? [])
+      );
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, queue);
 
-      const rows = await createCaller().list({
+      const rows = await createCaller().list({ queue: QUEUE_NAMES.RECIPE_IMPORT, limit: 50 });
+
+      expect(Object.fromEntries(rows.map((row) => [row.id, row.state]))).toEqual({
+        failed: "failed",
+        waiting: "waiting",
+      });
+      expect(failed.getState).not.toHaveBeenCalled();
+      expect(waiting.getState).not.toHaveBeenCalled();
+    });
+
+    it("lists a job caught in two states once, under the later one", async () => {
+      const moved = createMockJob({ id: "moved" });
+      const queue = createMockQueue();
+      const inState: Record<string, unknown[]> = { active: [moved], completed: [moved] };
+
+      queue.getJobs.mockImplementation(([state]: string[]) =>
+        Promise.resolve(inState[state!] ?? [])
+      );
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, queue);
+
+      const rows = await createCaller().list({ queue: QUEUE_NAMES.RECIPE_IMPORT, limit: 50 });
+
+      expect(rows.map((row) => [row.id, row.state])).toEqual([["moved", "completed"]]);
+    });
+
+    it("reads only the states asked for", async () => {
+      const queue = createMockQueue();
+
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, queue);
+
+      await createCaller().list({
         queue: QUEUE_NAMES.RECIPE_IMPORT,
-        states: ["failed"],
+        states: ["waiting", "delayed"],
         limit: 50,
       });
 
-      expect(job.getState).not.toHaveBeenCalled();
-      expect(rows[0]?.state).toBe("failed");
+      expect(queue.getJobs.mock.calls.map(([states]) => states).sort()).toEqual([
+        ["delayed"],
+        ["waiting"],
+      ]);
+    });
+
+    it("reads one queue to the full limit, and every queue less deeply", async () => {
+      const oneQueue = createMockQueue();
+      const another = createMockQueue();
+
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, oneQueue);
+      registryMock.queues.set(QUEUE_NAMES.AUTO_TAGGING, another);
+
+      await createCaller().list({ queue: QUEUE_NAMES.RECIPE_IMPORT, limit: 200 });
+      expect(oneQueue.getJobs).toHaveBeenLastCalledWith(expect.any(Array), 0, 199);
+
+      await createCaller().list({ limit: 200 });
+      expect(oneQueue.getJobs).toHaveBeenLastCalledWith(expect.any(Array), 0, 24);
+      expect(another.getJobs).toHaveBeenLastCalledWith(expect.any(Array), 0, 24);
     });
 
     it("merges jobs across all queues sorted newest first", async () => {
@@ -221,6 +303,117 @@ describe("admin job queue procedures", () => {
       expect(detail.logsTotal).toBe(2);
       expect(detail.failedReason).toBe("boom");
       expect(detail.attempts[0]?.stack).toContain("Error: boom");
+    });
+
+    it("lists the models the latest attempt asked, each once, failures marked", async () => {
+      const jev = { provider: "typesafe", model: "jev-2026-09-01", outcome: "completed" };
+      const gpt = { provider: "openai", model: "gpt-4o-mini", outcome: "completed" };
+      const job = createMockJob({
+        attemptsMade: 2,
+        progress: {
+          step: "saving",
+          updatedAt: 3_000,
+          attempts: [
+            {
+              attempt: 1,
+              timeline: [{ id: "ai-request", startedAt: 1_000 }],
+              models: [{ ...gpt, outcome: "failed" }],
+            },
+            {
+              attempt: 2,
+              timeline: [{ id: "ai-request", startedAt: 2_000 }],
+              models: [{ ...jev, outcome: "failed" }, jev, jev, gpt],
+            },
+          ],
+        },
+      });
+
+      registryMock.queues.set(QUEUE_NAMES.AUTO_CATEGORIZATION, createMockQueue([job]));
+
+      const detail = await createCaller().detail({
+        queue: QUEUE_NAMES.AUTO_CATEGORIZATION,
+        jobId: "job-1",
+      });
+
+      // No provider here reported tokens.
+      expect(detail.models).toEqual([
+        { ...jev, outcome: "failed", tokens: null },
+        { ...jev, tokens: null },
+        { ...gpt, tokens: null },
+      ]);
+    });
+
+    it("adds up the tokens each model's requests took, where the provider reported them", async () => {
+      const gpt = { provider: "openai", model: "gpt-5.6-luna", outcome: "completed" };
+      const jev = { provider: "typesafe", model: "jev-1.13.0", outcome: "completed" };
+      const job = createMockJob({
+        progress: {
+          step: "asking-ai:2/2",
+          updatedAt: 3_000,
+          attempts: [
+            {
+              attempt: 1,
+              timeline: [{ id: "asking-ai:1/2", startedAt: 1_000 }],
+              models: [
+                { ...gpt, tokens: 913 },
+                { ...jev, tokens: 1712 },
+                { ...gpt, tokens: 1137 },
+                { ...gpt, outcome: "failed" },
+              ],
+            },
+          ],
+        },
+      });
+
+      registryMock.queues.set(QUEUE_NAMES.INGREDIENT_REVIEW, createMockQueue([job]));
+
+      const detail = await createCaller().detail({
+        queue: QUEUE_NAMES.INGREDIENT_REVIEW,
+        jobId: "job-1",
+      });
+
+      expect(detail.models).toEqual([
+        { ...gpt, tokens: 2050 },
+        { ...jev, tokens: 1712 },
+        { ...gpt, outcome: "failed", tokens: null },
+      ]);
+    });
+
+    it("falls back to the last attempt that asked a model while a retry is still running", async () => {
+      const gpt = { provider: "openai", model: "gpt-4o-mini", outcome: "failed" };
+      const job = createMockJob({
+        attemptsMade: 1,
+        finishedOn: null,
+        getState: vi.fn().mockResolvedValue("active"),
+        progress: {
+          step: "ai-request",
+          updatedAt: 3_000,
+          attempts: [
+            { attempt: 1, timeline: [{ id: "ai-request", startedAt: 1_000 }], models: [gpt] },
+            { attempt: 2, timeline: [{ id: "ai-request", startedAt: 2_000 }] },
+          ],
+        },
+      });
+
+      registryMock.queues.set(QUEUE_NAMES.AUTO_TAGGING, createMockQueue([job]));
+
+      const detail = await createCaller().detail({
+        queue: QUEUE_NAMES.AUTO_TAGGING,
+        jobId: "job-1",
+      });
+
+      expect(detail.models).toEqual([{ ...gpt, tokens: null }]);
+    });
+
+    it("has no models for a job that never asked one", async () => {
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, createMockQueue([createMockJob()]));
+
+      const detail = await createCaller().detail({
+        queue: QUEUE_NAMES.RECIPE_IMPORT,
+        jobId: "job-1",
+      });
+
+      expect(detail.models).toEqual([]);
     });
 
     it("groups worker logs under their attempt", async () => {
@@ -303,6 +496,7 @@ describe("admin job queue procedures", () => {
       const first = detail.attempts[0]!;
 
       expect(first.attempt).toBe(1);
+      expect(first.outcome).toBe("failed");
       expect(first.message).toBe("Error: Cannot fetch recipe page.");
       expect(first.steps.map((s) => [s.id, s.status])).toEqual([
         ["dedupe-check", "done"],
@@ -317,6 +511,7 @@ describe("admin job queue procedures", () => {
       const second = detail.attempts[1]!;
 
       expect(second.attempt).toBe(2);
+      expect(second.outcome).toBe("running");
       expect(second.message).toBeNull();
       expect(second.steps.map((s) => [s.id, s.status])).toEqual([
         ["dedupe-check", "running"],
@@ -324,34 +519,6 @@ describe("admin job queue procedures", () => {
         ["parsing", "pending"],
         ["saving", "pending"],
         ["post-processing", "pending"],
-      ]);
-    });
-
-    it("normalizes the legacy flat timeline into a single attempt", async () => {
-      const job = createMockJob({
-        getState: vi.fn().mockResolvedValue("active"),
-        finishedOn: null,
-        processedOn: Date.now() - 1_000,
-        // legacy flat progress shape (pre per-attempt tracking)
-        progress: {
-          step: "ai-request",
-          updatedAt: Date.now(),
-          attempt: 0,
-          timeline: [{ id: "ai-request", startedAt: Date.now() - 1_000 }],
-        },
-      });
-
-      registryMock.queues.set(QUEUE_NAMES.AUTO_TAGGING, createMockQueue([job]));
-
-      const detail = await createCaller().detail({
-        queue: QUEUE_NAMES.AUTO_TAGGING,
-        jobId: "job-1",
-      });
-
-      expect(detail.attempts).toHaveLength(1);
-      expect(detail.attempts[0]?.steps.map((step) => [step.id, step.status])).toEqual([
-        ["ai-request", "running"],
-        ["saving", "pending"],
       ]);
     });
 
@@ -379,6 +546,19 @@ describe("admin job queue procedures", () => {
       expect(result).toEqual({ success: true });
     });
 
+    it("retries a job an administrator cancelled, in case the cancel was a mistake", async () => {
+      const job = createMockJob({
+        failedReason: "Cancelled by an administrator",
+        getState: vi.fn().mockResolvedValue("failed"),
+      });
+
+      registryMock.queues.set(QUEUE_NAMES.RECIPE_IMPORT, createMockQueue([job]));
+
+      await createCaller().retry({ queue: QUEUE_NAMES.RECIPE_IMPORT, jobId: "job-1" });
+
+      expect(job.retry).toHaveBeenCalled();
+    });
+
     it("rejects retrying a non-failed job", async () => {
       const job = createMockJob({ getState: vi.fn().mockResolvedValue("completed") });
 
@@ -388,6 +568,28 @@ describe("admin job queue procedures", () => {
         createCaller().retry({ queue: QUEUE_NAMES.RECIPE_IMPORT, jobId: "job-1" })
       ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
       expect(job.retry).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("cancel", () => {
+    it("cancels a job this process is running", async () => {
+      cancelRunningJob.mockReturnValueOnce(true);
+
+      const result = await createCaller().cancel({
+        queue: QUEUE_NAMES.RECIPE_IMPORT,
+        jobId: "job-1",
+      });
+
+      expect(cancelRunningJob).toHaveBeenCalledWith(QUEUE_NAMES.RECIPE_IMPORT, "job-1");
+      expect(result).toEqual({ success: true });
+    });
+
+    it("refuses a job that is not running", async () => {
+      cancelRunningJob.mockReturnValueOnce(false);
+
+      await expect(
+        createCaller().cancel({ queue: QUEUE_NAMES.RECIPE_IMPORT, jobId: "job-1" })
+      ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     });
   });
 

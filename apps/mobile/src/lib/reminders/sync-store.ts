@@ -1,5 +1,5 @@
+import { useSyncExternalStore } from "react";
 import { storage } from "@/lib/storage/mmkv";
-import { create } from "zustand";
 
 import type { SyncLink } from "./reconcile";
 
@@ -12,7 +12,7 @@ export type RemindersSyncState = {
   links: SyncLink[];
 };
 
-const EMPTY_STATE: RemindersSyncState = {
+const EMPTY: RemindersSyncState = {
   enabled: false,
   calendarId: null,
   calendarTitle: null,
@@ -23,49 +23,58 @@ function load(): RemindersSyncState {
   try {
     const content = storage.getString(REMINDERS_SYNC_KEY);
 
-    if (!content) return EMPTY_STATE;
+    if (!content) return EMPTY;
 
     const parsed = JSON.parse(content) as Partial<RemindersSyncState>;
+    const calendarId = typeof parsed.calendarId === "string" ? parsed.calendarId : null;
 
     return {
-      enabled: parsed.enabled === true && typeof parsed.calendarId === "string",
-      calendarId: typeof parsed.calendarId === "string" ? parsed.calendarId : null,
+      enabled: parsed.enabled === true && calendarId !== null,
+      calendarId,
       calendarTitle: typeof parsed.calendarTitle === "string" ? parsed.calendarTitle : null,
       links: Array.isArray(parsed.links) ? parsed.links : [],
     };
   } catch {
-    return EMPTY_STATE;
+    return EMPTY;
   }
 }
 
-function persist(state: RemindersSyncState) {
-  storage.set(REMINDERS_SYNC_KEY, JSON.stringify(state));
+let state = load();
+const listeners = new Set<() => void>();
+
+function commit(next: RemindersSyncState) {
+  state = next;
+  storage.set(REMINDERS_SYNC_KEY, JSON.stringify(next));
+  listeners.forEach((listener) => listener());
 }
 
-type RemindersSyncStore = RemindersSyncState & {
-  enable: (calendar: { id: string; title: string }) => void;
-  disable: () => void;
-  setLinks: (links: SyncLink[]) => void;
-};
+export function getRemindersSyncState(): RemindersSyncState {
+  return state;
+}
 
-export const useRemindersSyncStore = create<RemindersSyncStore>((set, get) => ({
-  ...load(),
-  enable: (calendar) => {
-    // Links belong to one Reminders list; switching lists starts a fresh pairing.
-    const links = get().calendarId === calendar.id ? get().links : [];
-    const next = { enabled: true, calendarId: calendar.id, calendarTitle: calendar.title, links };
+export function enableRemindersSync(calendar: { id: string; title: string }) {
+  // Links belong to one Reminders list; switching lists starts a fresh pairing.
+  const links = state.calendarId === calendar.id ? state.links : [];
 
-    persist(next);
-    set(next);
-  },
-  disable: () => {
-    persist(EMPTY_STATE);
-    set(EMPTY_STATE);
-  },
-  setLinks: (links) => {
-    const { enabled, calendarId, calendarTitle } = get();
+  commit({ enabled: true, calendarId: calendar.id, calendarTitle: calendar.title, links });
+}
 
-    persist({ enabled, calendarId, calendarTitle, links });
-    set({ links });
-  },
-}));
+export function disableRemindersSync() {
+  commit(EMPTY);
+}
+
+export function setRemindersSyncLinks(links: SyncLink[]) {
+  commit({ ...state, links });
+}
+
+export function useRemindersSyncState(): RemindersSyncState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+
+      return () => listeners.delete(listener);
+    },
+    getRemindersSyncState,
+    getRemindersSyncState
+  );
+}

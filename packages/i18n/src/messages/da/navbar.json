@@ -13,6 +13,7 @@
       "description": "Administrer din konto"
     },
     "logout": "Log ud",
+    "signOutOffline": "Du er offline. Log ud, når du er online igen.",
     "signOutConfirm": {
       "title": "Kassér usynkroniserede ændringer?",
       "description": "{count, plural, one {# ændring foretaget offline har endnu ikke nået serveren.} other {# ændringer foretaget offline har endnu ikke nået serveren.}} Logger du ud, kasseres dette ventende arbejde permanent, og din kontos offlinedata fjernes fra denne enhed."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "v{version} tilgængelig"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Alle indstillinger",
+    "offlineLabel": "{name}, offline"
   },
   "theme": {
     "title": "Tema",
@@ -33,22 +38,28 @@
     "calendar": "Kalender",
     "groceries": "Indkøbsliste"
   },
-  "mobile": {
-    "searchPlaceholder": "Søg opskrifter...",
-    "toggleSearch": "Slå søgning til/fra",
-    "goBack": "Gå tilbage"
-  },
   "archiveImporter": {
     "uploading": "Uploader…",
     "uploadFile": "Upload en fil",
     "dragDrop": "eller træk og slip",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Upload en opskriftsarkivfil",
     "uploadingFile": "Uploader fil…",
     "processing": "Behandler: {details}",
     "complete": "Færdig: {details}",
     "imported": "{count} importeret",
-    "skipped": "{count} sprunget over",
-    "errors": "{count} fejl",
-    "ofTotal": "{current} af {total}"
+    "errors": "{count, plural, one {# fejl} other {# fejl}}",
+    "ofTotal": "{current} af {total}",
+    "progressLabel": "Importforløb",
+    "showNotes": "Vis {count, plural, one {# importnote} other {# importnoter}}",
+    "hideNotes": "Skjul {count, plural, one {# importnote} other {# importnoter}}",
+    "toasts": {
+      "startTitle": "Import af opskrifter startet",
+      "startDescription": "{count, plural, one {Importerer # opskrift…} other {Importerer # opskrifter…}}",
+      "tooLargeTitle": "Arkivet er for stort",
+      "tooLargeDescription": "Dette arkiv indeholder for mange filer eller er for stort til at blive importeret.",
+      "completeTitle": "Import af opskrifter fuldført",
+      "completeDescription": "{imported, plural, one {Importerede # opskrift} other {Importerede # opskrifter}}{notes, plural, =0 {} one {, # med en note} other {, # med noter}}{errors, plural, =0 {} other {, # fejl}}"
+    }
   }
 }

@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   DOWNLOAD_VIDEO_FORMAT_SELECTOR,
+  METADATA_PROBE_ARGS,
   TRANSCRIPTION_AUDIO_FALLBACKS,
   TRANSCRIPTION_AUDIO_FORMAT,
   TRANSCRIPTION_AUDIO_QUALITY,
+  ytDlpArgs,
 } from "@norish/api/video/yt-dlp";
 
 describe("download video format selector", () => {
@@ -39,4 +41,37 @@ describe("transcription audio extraction settings", () => {
       { format: "wav", quality: "0" },
     ]);
   });
+});
+
+describe("the metadata probe", () => {
+  /**
+   * Reported by a self-hoster: YouTube and TikTok imports died on "Requested
+   * format is not available" while the same URL worked when yt-dlp was run by
+   * hand. The probe inherited `-f best` from yt-dlp-wrap, which matches only
+   * pre-merged formats - so a video published as separate streams, or one whose
+   * pre-merged entry is Premium-only, had no match and the read failed before
+   * anything was ever downloaded.
+   */
+  it("names no format, so reading a URL cannot fail on format selection", () => {
+    expect(METADATA_PROBE_ARGS).toEqual(["--dump-json"]);
+  });
+});
+
+describe("the yt-dlp command line", () => {
+  // GHSA-732x-jh4x-wg8j: a pasted VideoObject contentUrl of
+  // "--update-to=<repo>" was read as an option and replaced the binary.
+  it("puts the URL behind --, so it is never read as an option", () => {
+    expect(ytDlpArgs("https://example.com/v.mp4", ["--dump-json"])).toEqual([
+      "--dump-json",
+      "--",
+      "https://example.com/v.mp4",
+    ]);
+  });
+
+  it.each(["--update-to=attacker/yt-dlp@latest", "file:///etc/passwd", "not a url", ""])(
+    "refuses %j",
+    (url) => {
+      expect(() => ytDlpArgs(url, [])).toThrow("Unsupported URL");
+    }
+  );
 });

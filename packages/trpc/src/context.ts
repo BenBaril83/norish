@@ -1,13 +1,30 @@
 import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
 import type { CreateWSSContextFnOptions } from "@trpc/server/adapters/ws";
+import { TRPCError } from "@trpc/server";
 
-import type { SubscriptionMultiplexer } from "@norish/shared-server/redis/subscription-multiplexer";
 import type { User } from "@norish/shared/contracts";
-import type { OperationId } from "@norish/shared/contracts/realtime-envelope";
-import { auth } from "@norish/auth/auth";
+import type { OperationId } from "@norish/shared/contracts/realtime/envelope";
+import { apiKeyRetryAfter } from "@norish/auth/api-key-rate-limit";
+import { CLIENT_IP_HEADERS, clientIpOf, PEER_ADDRESS_HEADER } from "@norish/auth/client-ip";
+import { readSessionPrincipal, verifySessionPrincipal } from "@norish/auth/session";
 import { getHouseholdForUser } from "@norish/db";
 import { trpcLogger as log } from "@norish/shared-server/logger";
 import { isOperationId } from "@norish/shared/lib/operation-helpers";
+import { HOUSEHOLD_HEADER } from "@norish/shared/lib/trpc-errors";
+
+/**
+ * What the WebSocket upgrade leaves on the request for `createWsContext`.
+ * Declared here, beside the context that reads it, so every program that
+ * includes the context types includes the augmentation too.
+ */
+declare module "node:http" {
+  interface IncomingMessage {
+    /** Unique id of this WebSocket connection, set during the upgrade. */
+    connectionId?: string;
+    /** The user the upgrade verified; `createWsContext` reads it instead of verifying again. */
+    realtimeIdentity?: User;
+  }
+}
 
 type ContextHousehold = {
   id: string;
@@ -20,36 +37,59 @@ export type Context = {
   household: ContextHousehold | null;
   /** Unique ID for this WebSocket connection (WS only) */
   connectionId: string | null;
-  /** Subscription multiplexer for this connection (WS only, set lazily in middleware) */
-  multiplexer: SubscriptionMultiplexer | null;
-  /** Client-generated operation ID for mutation correlation */
-  operationId: OperationId | null;
+  /**
+   * Client-generated operation ID for mutation correlation (HTTP only). The
+   * WebSocket path carries subscriptions alone, so it never has one.
+   */
+  operationId?: OperationId | null;
+  /** The household an app's write was made for (HTTP only); none for REST and API-key clients. */
+  writeHousehold?: string | null;
+  /** The client's IP through `TRUSTED_PROXIES`, what a Demo Instance counts by. */
+  clientIp?: string | null;
 };
 
 export async function createHttpContextFromHeaders(
   headers: Headers,
   operationId: OperationId | null
 ): Promise<Context> {
-  try {
-    const session = await auth.api.getSession({
-      headers,
-    });
+  const writeHousehold = headers.get(HOUSEHOLD_HEADER);
+  const clientIp = clientIpOf(headers);
+  const anonymous: Context = {
+    user: null,
+    household: null,
+    connectionId: null,
+    operationId,
+    writeHousehold,
+    clientIp,
+  };
 
-    if (!session?.user?.id) {
-      return { user: null, household: null, connectionId: null, multiplexer: null, operationId };
+  try {
+    const principal = await readSessionPrincipal(headers);
+
+    if (!principal) {
+      return anonymous;
     }
 
-    const sessionUser = session.user as { isServerAdmin?: boolean; isServerOwner?: boolean };
+    // The household lookup only needs the id the session claims, so it can run
+    // against the same round trip that verifies the claim.
+    const [identity, dbHousehold] = await Promise.all([
+      verifySessionPrincipal(principal),
+      getHouseholdForUser(principal.userId),
+    ]);
+
+    if (!identity) {
+      return anonymous;
+    }
+
     const user: User = {
-      id: session.user.id,
-      email: session.user.email,
-      name: session.user.name || "",
-      image: session.user.image || null,
-      version: 1,
-      isServerAdmin: sessionUser.isServerOwner || sessionUser.isServerAdmin || false,
+      id: identity.id,
+      email: identity.email,
+      name: identity.name,
+      image: identity.image,
+      version: identity.version,
+      isServerAdmin: identity.isServerAdmin,
     };
 
-    const dbHousehold = await getHouseholdForUser(user.id);
     const household: ContextHousehold | null = dbHousehold
       ? {
           id: dbHousehold.id,
@@ -61,9 +101,18 @@ export async function createHttpContextFromHeaders(
         }
       : null;
 
-    return { user, household, connectionId: null, multiplexer: null, operationId };
-  } catch {
-    return { user: null, household: null, connectionId: null, multiplexer: null, operationId };
+    return { user, household, connectionId: null, operationId, writeHousehold, clientIp };
+  } catch (error) {
+    // "Slow down" must not read as "your key was revoked" (#670).
+    if (apiKeyRetryAfter(error)) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Rate limit exceeded.",
+        cause: error,
+      });
+    }
+
+    return anonymous;
   }
 }
 
@@ -84,40 +133,28 @@ export async function createContext(opts: FetchCreateContextFnOptions): Promise<
   return createHttpContextFromHeaders(req.headers, operationId);
 }
 
+/**
+ * Context for the WebSocket path. The upgrade handler verified the session
+ * once and left the user on the request (`req.realtimeIdentity`); nothing is
+ * verified again here. Only subscriptions travel over the socket, so there is
+ * no operationId.
+ */
 export async function createWsContext(opts: CreateWSSContextFnOptions): Promise<Context> {
   const { req } = opts;
-  // connectionId is set by ws-server.ts during upgrade
-  const connectionId = (req as { connectionId?: string }).connectionId ?? null;
+  const headers = new Headers();
 
-  try {
-    const headers = new Headers();
+  for (const name of CLIENT_IP_HEADERS) {
+    const value = req.headers[name];
 
-    if (req.headers.cookie) {
-      headers.set("cookie", String(req.headers.cookie));
-    }
-
-    if (req.headers["x-api-key"]) {
-      headers.set("x-api-key", String(req.headers["x-api-key"]));
-    }
-
-    const session = await auth.api.getSession({ headers });
-
-    if (!session?.user?.id) {
-      return { user: null, household: null, connectionId, multiplexer: null, operationId: null };
-    }
-
-    const sessionUser = session.user as { isServerAdmin?: boolean; isServerOwner?: boolean };
-    const user: User = {
-      id: session.user.id,
-      email: session.user.email,
-      name: session.user.name || "",
-      image: session.user.image || null,
-      version: 1,
-      isServerAdmin: sessionUser.isServerOwner || sessionUser.isServerAdmin || false,
-    };
-
-    return { user, household: null, connectionId, multiplexer: null, operationId: null };
-  } catch {
-    return { user: null, household: null, connectionId, multiplexer: null, operationId: null };
+    if (typeof value === "string") headers.set(name, value);
   }
+  // The upgrade skips the HTTP handler, so the peer is written here over any client value.
+  headers.set(PEER_ADDRESS_HEADER, req.socket.remoteAddress ?? "");
+
+  return {
+    user: req.realtimeIdentity ?? null,
+    household: null,
+    connectionId: req.connectionId ?? null,
+    clientIp: clientIpOf(headers),
+  };
 }

@@ -13,6 +13,7 @@
       "description": "Administrer kontoen din"
     },
     "logout": "Logg ut",
+    "signOutOffline": "Du er frakoblet. Logg ut når du er på nett igjen.",
     "signOutConfirm": {
       "title": "Forkaste usynkroniserte endringer?",
       "description": "{count, plural, one {# endring gjort frakoblet har ennå ikke nådd serveren.} other {# endringer gjort frakoblet har ennå ikke nådd serveren.}} Når du logger ut, forkastes dette ventende arbeidet permanent, og kontoens frakoblede data fjernes fra denne enheten."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "v{version} tilgjengelig"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Alle innstillinger",
+    "offlineLabel": "{name}, frakoblet"
   },
   "theme": {
     "title": "Tema",
@@ -33,22 +38,28 @@
     "calendar": "Kalender",
     "groceries": "Handleliste"
   },
-  "mobile": {
-    "searchPlaceholder": "Søk oppskrifter...",
-    "toggleSearch": "Slå søking på/av",
-    "goBack": "Gå tilbake"
-  },
   "archiveImporter": {
     "uploading": "Laster opp…",
     "uploadFile": "Last opp en fil",
     "dragDrop": "eller dra og slipp",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Last opp en oppskriftsarkivfil",
     "uploadingFile": "Laster opp fil…",
     "processing": "Behandler: {details}",
     "complete": "Ferdig: {details}",
     "imported": "{count} importert",
-    "skipped": "{count} hoppet over",
-    "errors": "{count} feil",
-    "ofTotal": "{current} av {total}"
+    "errors": "{count, plural, one {# feil} other {# feil}}",
+    "ofTotal": "{current} av {total}",
+    "progressLabel": "Importfremdrift",
+    "showNotes": "Vis {count, plural, one {# importnotat} other {# importnotater}}",
+    "hideNotes": "Skjul {count, plural, one {# importnotat} other {# importnotater}}",
+    "toasts": {
+      "startTitle": "Import av oppskrifter startet",
+      "startDescription": "{count, plural, one {Importerer # oppskrift…} other {Importerer # oppskrifter…}}",
+      "tooLargeTitle": "Arkivet er for stort",
+      "tooLargeDescription": "Dette arkivet inneholder for mange filer eller er for stort til å importeres.",
+      "completeTitle": "Import av oppskrifter fullført",
+      "completeDescription": "{imported, plural, one {Importerte # oppskrift} other {Importerte # oppskrifter}}{notes, plural, =0 {} one {, # med et notat} other {, # med notater}}{errors, plural, =0 {} other {, # feil}}"
+    }
   }
 }

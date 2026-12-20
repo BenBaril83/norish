@@ -13,6 +13,7 @@
       "description": "Verwalte dein Konto"
     },
     "logout": "Abmelden",
+    "signOutOffline": "Du bist offline. Melde dich ab, sobald du wieder online bist.",
     "signOutConfirm": {
       "title": "Nicht synchronisierte Änderungen verwerfen?",
       "description": "{count, plural, one {# offline vorgenommene Änderung hat den Server noch nicht erreicht.} other {# offline vorgenommene Änderungen haben den Server noch nicht erreicht.}} Beim Abmelden werden diese ausstehenden Änderungen endgültig verworfen und die Offline-Daten deines Kontos von diesem Gerät entfernt."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "v{version} verfügbar"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Alle Einstellungen",
+    "offlineLabel": "{name}, offline"
   },
   "theme": {
     "title": "Design",
@@ -33,22 +38,28 @@
     "calendar": "Kalender",
     "groceries": "Einkaufsliste"
   },
-  "mobile": {
-    "searchPlaceholder": "Rezepte durchsuchen...",
-    "toggleSearch": "Suche umschalten",
-    "goBack": "Zurück"
-  },
   "archiveImporter": {
     "uploading": "Wird hochgeladen…",
     "uploadFile": "Datei hochladen",
     "dragDrop": "oder per Drag & Drop",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Rezeptarchiv-Datei hochladen",
     "uploadingFile": "Datei wird hochgeladen…",
     "processing": "Wird verarbeitet: {details}",
     "complete": "Fertig: {details}",
     "imported": "{count} importiert",
-    "skipped": "{count} übersprungen",
-    "errors": "{count} Fehler",
-    "ofTotal": "{current} von {total}"
+    "errors": "{count, plural, one {# Fehler} other {# Fehler}}",
+    "ofTotal": "{current} von {total}",
+    "progressLabel": "Importfortschritt",
+    "showNotes": "{count, plural, one {# Importhinweis} other {# Importhinweise}} anzeigen",
+    "hideNotes": "{count, plural, one {# Importhinweis} other {# Importhinweise}} ausblenden",
+    "toasts": {
+      "startTitle": "Rezeptimport gestartet",
+      "startDescription": "{count, plural, one {# Rezept wird importiert…} other {# Rezepte werden importiert…}}",
+      "tooLargeTitle": "Archiv zu groß",
+      "tooLargeDescription": "Dieses Archiv enthält zu viele Dateien oder ist zu groß für den Import.",
+      "completeTitle": "Rezeptimport abgeschlossen",
+      "completeDescription": "{imported, plural, one {# Rezept importiert} other {# Rezepte importiert}}{notes, plural, =0 {} one {, # mit einem Hinweis} other {, # mit Hinweisen}}{errors, plural, =0 {} other {, # Fehler}}"
+    }
   }
 }

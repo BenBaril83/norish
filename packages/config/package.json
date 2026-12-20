@@ -1,17 +1,21 @@
 {
   "name": "@norish/config",
-  "version": "0.20.0-beta",
+  "version": "0.28.0-beta",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./crypto": "./src/crypto.ts",
+    "./testing": "./src/testing.ts",
+    "./testing-setup": "./src/testing-setup.ts",
     "./env-config-server": "./src/env-config-server.ts",
     "./zod/server-config": "./src/zod/server-config.ts",
     "./content-indicators.default.json": "./src/content-indicators.default.json",
     "./recurrence-config.default.json": "./src/recurrence-config.default.json",
     "./timer-keywords.default.json": "./src/timer-keywords.default.json",
-    "./units.default.json": "./src/units.default.json"
+    "./units.default.json": "./src/units.default.json",
+    "./ingredient-words.default.json": "./src/ingredient-words.default.json",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "rm -rf dist && pnpm exec tsc -p tsconfig.json --noCheck",
@@ -22,7 +26,7 @@
     "test": "vitest run --config ./vitest.config.ts"
   },
   "dependencies": {
-    "dotenv": "17.4.2",
+    "dotenv": "18.0.10",
     "server-only": "catalog:",
     "zod": "catalog:"
   },
@@ -30,9 +34,11 @@
     "@norish/eslint-config": "workspace:*",
     "@norish/prettier-config": "workspace:*",
     "@norish/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
     "eslint": "catalog:",
     "prettier": "catalog:",
-    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "prettier": "@norish/prettier-config"

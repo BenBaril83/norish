@@ -13,9 +13,15 @@
 import type {
   AIConfig,
   AutomaticEnrichmentConfig,
+  AutomaticIngredientsConfig,
   ContentIndicatorsConfig,
   CuisineStrategy,
+  DecisionConfig,
+  DecisionUse,
   I18nLocaleConfig,
+  ImageGenerationConfig,
+  IngredientWordsMap,
+  PageRenderersConfig,
   PromptsConfig,
   RecipePermissionPolicy,
   RecurrenceConfig,
@@ -24,19 +30,24 @@ import type {
   UnitsMap,
   VideoConfig,
 } from "@norish/config/zod/server-config";
-import defaultContentIndicators from "@norish/config/content-indicators.default.json";
+import defaultContentIndicators from "@norish/config/content-indicators.default.json" with { type: "json" };
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
-import defaultRecurrenceConfig from "@norish/config/recurrence-config.default.json";
-import defaultTimerKeywords from "@norish/config/timer-keywords.default.json";
-import defaultUnits from "@norish/config/units.default.json";
+import defaultIngredientWords from "@norish/config/ingredient-words.default.json" with { type: "json" };
+import defaultRecurrenceConfig from "@norish/config/recurrence-config.default.json" with { type: "json" };
+import defaultTimerKeywords from "@norish/config/timer-keywords.default.json" with { type: "json" };
 import {
   AIConfigSchema,
+  DecisionConfigSchema,
+  DEFAULT_AUTOMATIC_INGREDIENTS,
   DEFAULT_CUISINE_STRATEGY,
-  DEFAULT_RECIPE_PERMISSION_POLICY,
   DEFAULT_TAG_STRATEGY,
+  IngredientWordsConfigSchema,
+  IngredientWordsMapSchema,
+  isDecisionConfigValid,
+  isDecisionUseSelected,
+  isImageGenerationConfigValid,
+  PageRenderersConfigSchema,
   ServerConfigKeys,
-  UnitsConfigSchema,
-  UnitsMapSchema,
 } from "@norish/config/zod/server-config";
 import { getConfig } from "@norish/db/repositories/server-config";
 import { DEFAULT_LOCALE } from "@norish/i18n/config";
@@ -51,6 +62,7 @@ const ALL_AUTOMATIC_ENRICHMENT_OFF: AutomaticEnrichmentConfig = {
   nutritionEstimation: false,
   recipeProvenance: false,
   ingredientLinking: false,
+  imageGeneration: false,
 };
 
 // ============================================================================
@@ -66,34 +78,20 @@ export async function isRegistrationEnabled(): Promise<boolean> {
   return value ?? true;
 }
 
+export { getUnits } from "@norish/db/repositories/units";
+
 /**
- * Get units configuration
+ * The ingredient words names are read by (ADR-0037), the administrator's
+ * where edited, else the ones Norish ships.
  */
-export async function getUnits(): Promise<UnitsMap> {
-  const value = await getConfig<unknown>(ServerConfigKeys.UNITS);
+export async function getIngredientWords(): Promise<IngredientWordsMap> {
+  const stored = IngredientWordsConfigSchema.safeParse(
+    await getConfig<unknown>(ServerConfigKeys.INGREDIENT_WORDS)
+  );
 
-  const wrapped = UnitsConfigSchema.safeParse(value);
-
-  if (wrapped.success) {
-    return wrapped.data.units;
-  }
-
-  const legacyWrapped =
-    typeof value === "object" && value !== null && "units" in value && "isOverwritten" in value
-      ? UnitsMapSchema.safeParse((value as { units: unknown }).units)
-      : null;
-
-  if (legacyWrapped?.success) {
-    return legacyWrapped.data;
-  }
-
-  const legacy = UnitsMapSchema.safeParse(value);
-
-  if (legacy.success) {
-    return legacy.data;
-  }
-
-  return defaultUnits as UnitsMap;
+  return stored.success
+    ? stored.data.words
+    : IngredientWordsMapSchema.parse(defaultIngredientWords);
 }
 
 /**
@@ -138,7 +136,7 @@ export async function getTimerKeywords(): Promise<TimerKeywordsConfig> {
 export async function getRecurrenceConfig(): Promise<RecurrenceConfig> {
   const value = await getConfig<RecurrenceConfig>(ServerConfigKeys.RECURRENCE_CONFIG);
 
-  return value ?? (defaultRecurrenceConfig as RecurrenceConfig);
+  return value ?? { locales: defaultRecurrenceConfig.locales, isOverridden: false };
 }
 
 /**
@@ -176,6 +174,131 @@ export async function getVideoConfig(includeSecrets = false): Promise<VideoConfi
 }
 
 /**
+ * The Page Renderers setting as the environment describes it, which seeds the row at first boot.
+ * Obscura is on unless `OBSCURA_ENDPOINT` is set empty; the Chromium browser once its endpoint is set.
+ */
+export function buildPageRenderersConfigFromEnv(): PageRenderersConfig {
+  const solverEndpoint = SERVER_CONFIG.PAGE_SOLVER_ENDPOINT || undefined;
+  const chromiumEndpoint = SERVER_CONFIG.CHROMIUM_BROWSER_ENDPOINT?.trim() ?? "";
+
+  return {
+    obscura: {
+      enabled: SERVER_CONFIG.OBSCURA_ENDPOINT !== "",
+      endpoint: SERVER_CONFIG.OBSCURA_ENDPOINT,
+      cdpToken: SERVER_CONFIG.OBSCURA_CDP_TOKEN || undefined,
+    },
+    chromium: { enabled: chromiumEndpoint !== "", endpoint: chromiumEndpoint },
+    solver: {
+      enabled: SERVER_CONFIG.PAGE_SOLVER_ENABLED && solverEndpoint !== undefined,
+      endpoint: solverEndpoint,
+    },
+    allowPrivateAddresses: SERVER_CONFIG.ALLOW_PRIVATE_ADDRESSES,
+    navigationTimeoutMs: SERVER_CONFIG.PAGE_RENDERER_TIMEOUT_MS,
+  };
+}
+
+/** The Page Renderers setting with the CDP token decrypted; the environment's until it is seeded. */
+export async function getPageRenderersConfig(): Promise<PageRenderersConfig> {
+  const stored = await getConfig<PageRenderersConfig>(ServerConfigKeys.PAGE_RENDERERS, true);
+
+  if (stored === null) return buildPageRenderersConfigFromEnv();
+
+  const parsed = PageRenderersConfigSchema.safeParse(stored);
+
+  if (parsed.success) return parsed.data;
+  serverLogger.warn({ issues: parsed.error.issues }, "Stored Page Renderers setting is invalid");
+
+  return buildPageRenderersConfigFromEnv();
+}
+
+/**
+ * Get the Image Generation configuration block. Ships unconfigured: a
+ * deployment that never saved it has no row and gets null.
+ * @param includeSecrets - If true, includes the decrypted API key
+ */
+export async function getImageGenerationConfig(
+  includeSecrets = false
+): Promise<ImageGenerationConfig | null> {
+  return await getConfig<ImageGenerationConfig>(
+    ServerConfigKeys.IMAGE_GENERATION_CONFIG,
+    includeSecrets
+  );
+}
+
+/**
+ * Whether an image request could be served at all: a provider is selected, a
+ * model is named, and the credentials the provider needs are present — the
+ * block's own, or the AI configuration's when the provider matches. The
+ * coordinator's skip, the manual request's refusal, and the runtime's
+ * configuration error all ask this one question.
+ */
+export async function isImageGenerationConfigured(): Promise<boolean> {
+  const [imageConfig, aiConfig] = await Promise.all([
+    getImageGenerationConfig(true),
+    getAIConfig(true),
+  ]);
+
+  return isImageGenerationConfigValid(imageConfig, aiConfig);
+}
+
+/**
+ * Whether the instance can draw: AI on and an Image Generation provider
+ * configured. What Generate in a food's icon menu and Fill gaps' Icons
+ * follow, so neither is offered to fail.
+ */
+export async function canDrawImages(): Promise<boolean> {
+  const [enabled, configured] = await Promise.all([isAIEnabled(), isImageGenerationConfigured()]);
+
+  return enabled && configured;
+}
+
+/**
+ * Get the Decision Model block (ADR-0035). Ships unconfigured: a deployment
+ * that never saved it has no row and gets null. A stored row that no longer
+ * matches the contract is reported and treated as absent, so a Decision is
+ * never attempted against half a configuration.
+ * @param includeSecrets - If true, includes the decrypted API key
+ */
+export async function getDecisionConfig(includeSecrets = false): Promise<DecisionConfig | null> {
+  const stored = await getConfig<unknown>(ServerConfigKeys.DECISION_CONFIG, includeSecrets);
+
+  if (stored == null) return null;
+
+  const parsed = DecisionConfigSchema.safeParse(stored);
+
+  if (!parsed.success) {
+    serverLogger.warn(
+      { issues: parsed.error.issues },
+      "Stored Decision Model config does not match the current contract"
+    );
+
+    return null;
+  }
+
+  return parsed.data;
+}
+
+/**
+ * Whether a Decision could be served at all: a provider is selected and its
+ * key is stored. The Decision block is its own switch, apart from the global
+ * AI one.
+ */
+export async function isDecisionModelConfigured(): Promise<boolean> {
+  return isDecisionConfigValid(await getDecisionConfig(true));
+}
+
+/**
+ * The one question a feature asks before composing a Decision: is there a
+ * Decision Model, and did the administrator leave this use selected. False
+ * when no Decision Model is configured, so a feature's fallback is the path
+ * it takes on a server that never heard of one. A block with no stored
+ * selection means every use. The global AI switch does not enter into it.
+ */
+export async function isDecisionUseEnabled(use: DecisionUse): Promise<boolean> {
+  return isDecisionUseSelected(await getDecisionConfig(true), use);
+}
+
+/**
  * Get maximum video file size in bytes
  * Returns value from DB config, falls back to SERVER_CONFIG default if not configured
  */
@@ -194,14 +317,7 @@ export async function getSchedulerCleanupMonths(): Promise<number> {
   return value ?? 3;
 }
 
-/**
- * Get recipe permission policy
- */
-export async function getRecipePermissionPolicy(): Promise<RecipePermissionPolicy> {
-  const value = await getConfig<RecipePermissionPolicy>(ServerConfigKeys.RECIPE_PERMISSION_POLICY);
-
-  return value ?? DEFAULT_RECIPE_PERMISSION_POLICY;
-}
+export { getRecipePermissionPolicy } from "@norish/db/repositories/server-config";
 
 /**
  * Get prompts configuration
@@ -276,6 +392,22 @@ export async function getAutomaticEnrichmentConfig(): Promise<AutomaticEnrichmen
   }
 
   return aiConfig.automaticEnrichment;
+}
+
+/**
+ * What AI does to a newly minted food. All off while AI is off; the icon also without an image
+ * provider.
+ */
+export async function getAutomaticIngredientsConfig(): Promise<AutomaticIngredientsConfig> {
+  const aiConfig = await getAIConfig();
+
+  if (!aiConfig?.enabled) return DEFAULT_AUTOMATIC_INGREDIENTS;
+  const { automaticIngredients } = aiConfig;
+
+  return {
+    ...automaticIngredients,
+    icon: automaticIngredients.icon && (await isImageGenerationConfigured()),
+  };
 }
 
 // ============================================================================
@@ -400,6 +532,8 @@ export type {
   RecurrenceConfig,
   AIConfig,
   VideoConfig,
+  DecisionConfig,
+  DecisionUse,
   RecipePermissionPolicy,
   PromptsConfig,
   I18nLocaleConfig,

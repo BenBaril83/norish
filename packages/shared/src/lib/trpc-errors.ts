@@ -2,7 +2,7 @@ import { TRPCClientError } from "@trpc/client";
 
 export function isBackendUnreachableError(error: unknown): boolean {
   if (error instanceof TRPCClientError) {
-    return isNetworkError(error.cause) || !hasHttpStatus(error);
+    return isNetworkError(error.cause) || httpStatusOf(error) === null;
   }
 
   return isNetworkError(error);
@@ -54,8 +54,52 @@ function isNetworkError(error: unknown): boolean {
   );
 }
 
-function hasHttpStatus(error: TRPCClientError<any>): boolean {
-  const data = error.data as Record<string, unknown> | undefined;
+/** A proxy's 504: the request reached a server that may have run it, unlike a 502/503's dead backend. */
+export class GatewayTimeoutError extends Error {
+  constructor() {
+    super("Gateway timeout");
+    this.name = "GatewayTimeoutError";
+  }
+}
 
-  return typeof data?.httpStatus === "number";
+/** The HTTP status a tRPC error carries in `error.data.httpStatus` or as a proxy's 504 cause. */
+export function httpStatusOf(error: unknown): number | null {
+  const { data, cause } =
+    (error as { data?: { httpStatus?: unknown }; cause?: unknown } | null | undefined) ?? {};
+
+  if (cause instanceof GatewayTimeoutError) return 504;
+
+  return typeof data?.httpStatus === "number" ? data.httpStatus : null;
+}
+
+/** The header a household-scoped write names the household it was made for in. */
+export const HOUSEHOLD_HEADER = "x-household-id";
+
+/** The refusal code a failed call carries in `data.refusal`, if it is one of `refusals`'. */
+export function refusalOf<R extends string>(
+  error: unknown,
+  refusals: Readonly<Record<R, unknown>>
+): R | undefined {
+  const { data, shape } =
+    (error as
+      | { data?: { refusal?: unknown }; shape?: { data?: { refusal?: unknown } } }
+      | null
+      | undefined) ?? {};
+  const refusal = data?.refusal ?? shape?.data?.refusal;
+
+  return isKeyOf(refusal, refusals) ? refusal : undefined;
+}
+
+const isKeyOf = <R extends string>(key: unknown, record: Readonly<Record<R, unknown>>): key is R =>
+  typeof key === "string" && Object.hasOwn(record, key);
+
+/** The server refused a write made for another household than the caller is in now. */
+export function isOtherHouseholdError(error: unknown): boolean {
+  const { data, shape } =
+    (error as
+      | { data?: { otherHousehold?: unknown }; shape?: { data?: { otherHousehold?: unknown } } }
+      | null
+      | undefined) ?? {};
+
+  return data?.otherHousehold === true || shape?.data?.otherHousehold === true;
 }

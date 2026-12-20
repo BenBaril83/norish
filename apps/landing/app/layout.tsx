@@ -4,9 +4,9 @@ import type { Metadata, Viewport } from "next";
 
 import { Providers } from "./providers";
 
-const title = "Norish: any recipe any source.";
+const title = "Norish: any source, any recipe.";
 const description =
-  "The open-source recipe app for families & friends. Import recipes from any link, plan your meals together, and keep your grocery lists in sync when shopping together. Free, open source and self-hostable.";
+  "Import recipes, plan meals and share grocery lists with your household. Norish is free, open source and self-hostable.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://norish.dev"),
@@ -27,10 +27,11 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+      { url: "/brand/favicon.ico", sizes: "48x48" },
     ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     type: "website",
@@ -38,15 +39,13 @@ export const metadata: Metadata = {
     siteName: "Norish",
     title,
     description,
-    images: [
-      { url: "/screenshots/dashboard-web-light.jpg", width: 1800, height: 1300, alt: "Norish" },
-    ],
+    images: [{ url: "/screenshots/og.jpg", width: 1200, height: 630, alt: "Norish" }],
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/screenshots/dashboard-web-light.jpg"],
+    images: ["/screenshots/og.jpg"],
   },
 };
 
@@ -54,7 +53,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fffef7" },
+    { media: "(prefers-color-scheme: light)", color: "#f8f3e7" },
     { media: "(prefers-color-scheme: dark)", color: "#336640" },
   ],
 };

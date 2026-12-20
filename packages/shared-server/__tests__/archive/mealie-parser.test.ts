@@ -12,6 +12,8 @@ import {
   parseMealieDatabase,
   parseMealieRecipeToDTO,
 } from "@norish/shared-server/archive/mealie-parser";
+import { GOLDEN_LINES } from "@norish/shared/__tests__/lib/golden-lines";
+import { BUILT_IN_CATEGORIES } from "@norish/shared/lib/categories";
 
 // @vitest-environment node
 
@@ -21,8 +23,8 @@ vi.mock("@norish/shared-server/media/storage", () => ({
 }));
 
 // Mock getUnits to avoid database calls
-vi.mock("@norish/shared-server/config/server-config-loader", () => ({
-  getUnits: vi.fn().mockResolvedValue({}),
+vi.mock("@norish/shared-server/config/server-config-loader", async () => ({
+  getUnits: vi.fn().mockResolvedValue((await import("@norish/config/units.default.json")).default),
 }));
 
 /**
@@ -38,6 +40,11 @@ function createEmptyLookups(): MealieLookups {
     recipeCategories: new Map(),
     recipeRatings: new Map(),
     recipeNutrition: new Map(),
+    favoriteRecipes: new Set(),
+    tools: new Map(),
+    recipeTools: new Map(),
+    recipeNotes: new Map(),
+    instructionReferences: new Map(),
   };
 }
 
@@ -57,6 +64,10 @@ function createMinimalDatabase(overrides: Partial<MealieDatabase> = {}): MealieD
     recipes_to_categories: [],
     users_to_recipes: [],
     recipe_nutrition: [],
+    recipe_ingredient_ref_link: [],
+    tools: [],
+    recipes_to_tools: [],
+    notes: [],
     ...overrides,
   };
 }
@@ -204,7 +215,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -217,25 +230,138 @@ describe("Mealie Parser", () => {
       expect(dto!.totalMinutes).toBe(45);
     });
 
+    it("reads every nutrient Mealie stores that Norish keeps", async () => {
+      lookups.recipeNutrition.set(mockRecipe.id, {
+        recipe_id: mockRecipe.id,
+        calories: "412.6",
+        fat_content: "18",
+        protein_content: "21",
+        carbohydrate_content: "35",
+        cholesterol_content: "210",
+        fiber_content: "6",
+        saturated_fat_content: "5",
+        sodium_content: "780",
+        sugar_content: "11",
+        trans_fat_content: "0",
+        unsaturated_fat_content: "12",
+      });
+
+      const dto = await parseMealieRecipeToDTO(
+        mockRecipe,
+        mockIngredients,
+        mockInstructions,
+        lookups,
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
+      );
+
+      expect(dto).toMatchObject({ calories: 413, fat: "18", protein: "21", carbs: "35" });
+      expect(dto!.nutritionExtras).toEqual({
+        saturatedFat: 5,
+        transFat: 0,
+        sugars: 11,
+        fiber: 6,
+        cholesterol: 210,
+        sodium: 780,
+      });
+    });
+
+    it("states no nutrition for a recipe Mealie has none for", async () => {
+      const dto = await parseMealieRecipeToDTO(
+        mockRecipe,
+        mockIngredients,
+        mockInstructions,
+        lookups,
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
+      );
+
+      for (const key of ["calories", "fat", "carbs", "protein", "nutritionExtras"]) {
+        expect(dto).not.toHaveProperty(key);
+      }
+    });
+
     it("parses ingredients from original_text", async () => {
       const dto = await parseMealieRecipeToDTO(
         mockRecipe,
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
       expect(dto!.recipeIngredients).toHaveLength(2);
       // Ingredients are now parsed - amount/unit extracted, description remains
-      // Note: parseIngredientWithDefaults normalizes units to singular form
       expect(dto!.recipeIngredients![0].ingredientName).toBe("tomatoes, diced");
       expect(dto!.recipeIngredients![0].amount).toBe(2);
       expect(dto!.recipeIngredients![0].unit).toBe("cup");
       expect(dto!.recipeIngredients![1].ingredientName).toBe("olive oil");
       expect(dto!.recipeIngredients![1].amount).toBe(1);
       expect(dto!.recipeIngredients![1].unit).toBe("tablespoon");
+    });
+
+    it("stores an unstructured row as the shared parse reads it", async () => {
+      const rows: MealieIngredient[] = GOLDEN_LINES.map(({ text }, position) => ({
+        id: position + 1,
+        recipe_id: "recipe-1",
+        original_text: text,
+        position,
+      }));
+
+      const dto = await parseMealieRecipeToDTO(
+        mockRecipe,
+        rows,
+        mockInstructions,
+        lookups,
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
+      );
+
+      expect(
+        dto.recipeIngredients!.map(({ amount, amountMax, unit, ingredientName }) => ({
+          amount,
+          amountMax,
+          unit,
+          name: ingredientName,
+        }))
+      ).toEqual(GOLDEN_LINES.map(({ line }) => line));
+    });
+
+    it("reads a structured unit through the units map before it votes", async () => {
+      const rows: MealieIngredient[] = [
+        {
+          id: 1,
+          recipe_id: "recipe-1",
+          food_id: "food-flour",
+          unit_id: "unit-cup",
+          quantity: 2,
+          note: "",
+          position: 0,
+        },
+      ];
+      const structured = createEmptyLookups();
+
+      structured.foods.set("food-flour", { id: "food-flour", name: "Mehl" });
+      structured.units.set("unit-cup", { id: "unit-cup", name: "Tassen" });
+
+      const dto = await parseMealieRecipeToDTO(
+        mockRecipe,
+        rows,
+        mockInstructions,
+        structured,
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
+      );
+
+      expect(dto.systemUsed).toBe("us");
+      expect(dto.recipeIngredients![0]).toMatchObject({ unit: "cup", amount: 2 });
     });
 
     it("resolves parsed ingredients with food_id", async () => {
@@ -248,7 +374,6 @@ describe("Mealie Parser", () => {
           unit_id: "unit-cup",
           quantity: 2,
           note: "",
-          original_text: null as any,
           position: 0,
         },
         {
@@ -258,7 +383,6 @@ describe("Mealie Parser", () => {
           unit_id: "unit-tbsp",
           quantity: 1,
           note: "packed",
-          original_text: null as any,
           position: 1,
         },
       ];
@@ -275,7 +399,9 @@ describe("Mealie Parser", () => {
         parsedIngredients,
         mockInstructions,
         parsedLookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -290,7 +416,7 @@ describe("Mealie Parser", () => {
       expect(dto!.recipeIngredients![1].unit).toBe("tablespoon");
     });
 
-    it("uses parsed original_text description for parsed ingredients to avoid duplicated amount/unit text", async () => {
+    it("builds a structured line from its fields, never repeating the amount in its text", async () => {
       const parsedIngredients: MealieIngredient[] = [
         {
           id: 1,
@@ -314,7 +440,9 @@ describe("Mealie Parser", () => {
         parsedIngredients,
         mockInstructions,
         parsedLookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -324,7 +452,7 @@ describe("Mealie Parser", () => {
       expect(dto!.recipeIngredients![0].unit).toBe("tablespoon");
     });
 
-    it("falls back to Mealie quantity and unit when parsing original_text cannot extract them", async () => {
+    it("takes the amount and unit from Mealie's fields, not from original_text", async () => {
       const parsedIngredients: MealieIngredient[] = [
         {
           id: 1,
@@ -348,7 +476,9 @@ describe("Mealie Parser", () => {
         parsedIngredients,
         mockInstructions,
         parsedLookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -356,6 +486,43 @@ describe("Mealie Parser", () => {
       expect(dto!.recipeIngredients![0].ingredientName).toBe("butter, softened");
       expect(dto!.recipeIngredients![0].amount).toBe(2);
       expect(dto!.recipeIngredients![0].unit).toBe("tablespoon");
+    });
+
+    it("reads a line as Mealie holds it now, not as it was first scraped", async () => {
+      const parsedLookups = createEmptyLookups();
+
+      parsedLookups.foods.set("food-margarine", { id: "food-margarine", name: "margarine" });
+      parsedLookups.units.set("unit-cup", { id: "unit-cup", name: "cup" });
+
+      const dto = await parseMealieRecipeToDTO(
+        mockRecipe,
+        [
+          {
+            id: 1,
+            recipe_id: "recipe-1",
+            food_id: "food-margarine",
+            unit_id: "unit-cup",
+            quantity: 3,
+            // Corrected in Mealie after it was scraped.
+            original_text: "1 tbsp butter",
+            note: "softened",
+            position: 0,
+          },
+        ],
+        mockInstructions,
+        parsedLookups,
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
+      );
+
+      expect(dto.recipeIngredients[0]).toMatchObject({
+        ingredientName: "margarine, softened",
+        amount: 3,
+        unit: "cup",
+        // The food Mealie named is what the line resolves from.
+        foodTexts: ["margarine"],
+      });
     });
 
     it("throws error for recipe with all empty ingredients (no food_id, no original_text, no note)", async () => {
@@ -367,7 +534,6 @@ describe("Mealie Parser", () => {
           unit_id: "unit-cup",
           quantity: 0,
           note: "",
-          original_text: null as any,
           position: 0,
         },
         {
@@ -377,7 +543,6 @@ describe("Mealie Parser", () => {
           unit_id: "",
           quantity: 0,
           note: "",
-          original_text: null as any,
           position: 1,
         },
       ];
@@ -388,7 +553,9 @@ describe("Mealie Parser", () => {
           emptyIngredients,
           mockInstructions,
           lookups,
-          "123e4567-e89b-42d3-a456-426614174000"
+          "123e4567-e89b-42d3-a456-426614174000",
+          undefined,
+          BUILT_IN_CATEGORIES
         )
       ).rejects.toThrow("has no valid ingredients after filtering empty ones");
     });
@@ -408,7 +575,6 @@ describe("Mealie Parser", () => {
           unit_id: "",
           quantity: 0,
           note: "",
-          original_text: null as any,
           position: 1, // This empty one should be skipped
         },
         {
@@ -424,13 +590,14 @@ describe("Mealie Parser", () => {
         mixedIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
       expect(dto!.recipeIngredients).toHaveLength(2); // Empty ingredient skipped
       // Ingredients are now parsed - amount/unit extracted, description remains
-      // Note: parseIngredientWithDefaults normalizes units to singular form
       expect(dto!.recipeIngredients![0].ingredientName).toBe("tomatoes");
       expect(dto!.recipeIngredients![0].amount).toBe(2);
       expect(dto!.recipeIngredients![0].unit).toBe("cup");
@@ -451,7 +618,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookupsWithTags,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -471,12 +640,35 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookupsWithCategories,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
       expect(dto!.tags).toHaveLength(1);
       expect(dto!.tags![0].name).toBe("Italian");
+    });
+
+    it("makes a household Category of a category, keeping every name a Tag", async () => {
+      const lookups = createEmptyLookups();
+
+      lookups.categories.set("cat-1", { id: "cat-1", name: "drinks" });
+      lookups.categories.set("cat-2", { id: "cat-2", name: "Holiday" });
+      lookups.recipeCategories.set("recipe-1", ["cat-1", "cat-2"]);
+
+      const dto = await parseMealieRecipeToDTO(
+        mockRecipe,
+        mockIngredients,
+        mockInstructions,
+        lookups,
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        [...BUILT_IN_CATEGORIES, "Drinks"]
+      );
+
+      expect(dto!.categories).toEqual(["Drinks"]);
+      expect(dto!.tags!.map((tag) => tag.name)).toEqual(["drinks", "Holiday"]);
     });
 
     it("deduplicates tags and categories by name (case-insensitive)", async () => {
@@ -492,7 +684,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookupsWithDuplicates,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -508,7 +702,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         shuffled,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -526,7 +722,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -545,7 +743,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -564,7 +764,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -584,7 +786,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -604,7 +808,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -622,7 +828,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -639,7 +847,9 @@ describe("Mealie Parser", () => {
         mockIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -658,7 +868,10 @@ describe("Mealie Parser", () => {
         mockRecipe,
         mockIngredients,
         [...mockInstructions, emptyInstruction],
-        lookups
+        lookups,
+        undefined,
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -674,7 +887,9 @@ describe("Mealie Parser", () => {
           mockIngredients,
           mockInstructions,
           lookups,
-          "123e4567-e89b-42d3-a456-426614174000"
+          "123e4567-e89b-42d3-a456-426614174000",
+          undefined,
+          BUILT_IN_CATEGORIES
         )
       ).rejects.toThrow("Missing recipe name");
     });
@@ -687,11 +902,12 @@ describe("Mealie Parser", () => {
         mockInstructions,
         lookups,
         "123e4567-e89b-42d3-a456-426614174000",
-        imageBuffer
+        imageBuffer,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
-      expect(dto!.image).toBe("mocked-image-guid");
+      expect(dto!.images).toEqual([{ image: "mocked-image-guid", order: 0 }]);
     });
 
     it("falls back to note when original_text is missing", async () => {
@@ -709,7 +925,9 @@ describe("Mealie Parser", () => {
         noteOnlyIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();
@@ -724,7 +942,6 @@ describe("Mealie Parser", () => {
           recipe_id: "recipe-1",
           note: "500 g lean minced beef",
           quantity: 0,
-          original_text: null as any,
           position: 0,
         },
       ];
@@ -734,7 +951,9 @@ describe("Mealie Parser", () => {
         zeroQuantityIngredients,
         mockInstructions,
         lookups,
-        "123e4567-e89b-42d3-a456-426614174000"
+        "123e4567-e89b-42d3-a456-426614174000",
+        undefined,
+        BUILT_IN_CATEGORIES
       );
 
       expect(dto).not.toBeNull();

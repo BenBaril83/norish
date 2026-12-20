@@ -8,9 +8,10 @@
  * @vitest-environment node
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listAllTagNames } from "@norish/db/repositories/tags";
 import { getTagStrategy } from "@norish/shared-server/config/server-config-loader";
 
 // Mock dependencies before imports
@@ -18,12 +19,37 @@ vi.mock("@norish/shared-server/config/server-config-loader", () => ({
   getTagStrategy: vi.fn(),
 }));
 
-vi.mock("@norish/db/repositories/tags", () => ({
-  listAllTagNames: vi.fn(),
-}));
-
-const { buildAutoTaggingSections } =
+const { buildAutoTaggingSections, parsePredefinedTags } =
   await import("@norish/shared-server/ai/enrichment/auto-tagging-prompt");
+
+describe("parsePredefinedTags", () => {
+  it("reads every tag the shipped prompt lists", () => {
+    const prompt = readFileSync(
+      join(__dirname, "../../../src/ai/prompts/auto-tagging.txt"),
+      "utf-8"
+    );
+    const tags = parsePredefinedTags(prompt);
+
+    expect(tags).toHaveLength(37);
+    expect(tags.slice(0, 3)).toEqual(["vegetarian", "vegan", "gluten-free"]);
+    expect(tags).toContain("side dish");
+    expect(tags.at(-1)).toBe("kid-friendly");
+    // The rules after the list are not tags.
+    expect(tags.some((tag) => tag.includes("do not"))).toBe(false);
+  });
+
+  it("reads an edited list as it stands: on the heading's line, trimmed, lowercased, deduplicated", () => {
+    expect(
+      parsePredefinedTags(
+        "Tag it.\n\npredefined tags: Quick ,  Vegan,\nquick, ,Soup\n\nRules follow."
+      )
+    ).toEqual(["quick", "vegan", "soup"]);
+  });
+
+  it("lists nothing when the prompt has no predefined tags heading", () => {
+    expect(parsePredefinedTags("Assign any tags you like.")).toEqual([]);
+  });
+});
 
 describe("buildAutoTaggingSections", () => {
   const mockRecipe = {
@@ -31,10 +57,6 @@ describe("buildAutoTaggingSections", () => {
     description: "Classic Italian pasta dish",
     ingredients: ["spaghetti", "eggs", "pancetta", "parmesan", "black pepper"],
   };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
 
   describe("when automatic auto-tagging is switched off", () => {
     it("still builds sections, because the strategy is not an enablement check", async () => {
@@ -49,12 +71,6 @@ describe("buildAutoTaggingSections", () => {
   describe("predefined mode", () => {
     beforeEach(() => {
       vi.mocked(getTagStrategy).mockResolvedValue("predefined");
-    });
-
-    it("does not fetch DB tags", async () => {
-      await buildAutoTaggingSections({}, mockRecipe);
-
-      expect(listAllTagNames).not.toHaveBeenCalled();
     });
 
     it("appends no strategy addition, only the recipe", async () => {
@@ -92,29 +108,18 @@ describe("buildAutoTaggingSections", () => {
       vi.mocked(getTagStrategy).mockResolvedValue("predefined_db");
     });
 
-    it("fetches existing tags and includes them in a section", async () => {
-      vi.mocked(listAllTagNames).mockResolvedValue(["dinner", "lunch", "breakfast"]);
+    it("offers the household's Tags it is handed in a section", async () => {
+      const sections = await buildAutoTaggingSections(
+        { existingDbTags: ["dinner", "lunch", "breakfast"] },
+        mockRecipe
+      );
 
-      const sections = await buildAutoTaggingSections({}, mockRecipe);
-
-      expect(listAllTagNames).toHaveBeenCalled();
       expect(sections.join("\n")).toContain("ADDITIONAL ALLOWED TAGS");
       expect(sections.join("\n")).toContain("dinner, lunch, breakfast");
     });
 
-    it("uses pre-fetched tags if provided", async () => {
-      const providedTags = ["custom-tag-1", "custom-tag-2"];
-
-      const sections = await buildAutoTaggingSections({ existingDbTags: providedTags }, mockRecipe);
-
-      expect(listAllTagNames).not.toHaveBeenCalled();
-      expect(sections.join("\n")).toContain("custom-tag-1, custom-tag-2");
-    });
-
-    it("handles empty DB tags gracefully", async () => {
-      vi.mocked(listAllTagNames).mockResolvedValue([]);
-
-      const sections = await buildAutoTaggingSections({}, mockRecipe);
+    it("adds no section for a household without Tags", async () => {
+      const sections = await buildAutoTaggingSections({ existingDbTags: [] }, mockRecipe);
 
       expect(sections.join("\n")).not.toContain("ADDITIONAL ALLOWED TAGS");
     });
@@ -129,12 +134,6 @@ describe("buildAutoTaggingSections", () => {
       const sections = await buildAutoTaggingSections({}, mockRecipe);
 
       expect(sections.join("\n")).toContain("you may create new relevant tags");
-    });
-
-    it("does not fetch DB tags", async () => {
-      await buildAutoTaggingSections({}, mockRecipe);
-
-      expect(listAllTagNames).not.toHaveBeenCalled();
     });
   });
 

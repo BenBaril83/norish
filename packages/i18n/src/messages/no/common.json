@@ -12,6 +12,8 @@
     "apply": "Bruk",
     "reset": "Tilbakestill",
     "clear": "Tøm",
+    "selectAll": "Velg alle",
+    "deselectAll": "Fjern alle",
     "confirm": "Bekreft",
     "back": "Tilbake",
     "next": "Neste",
@@ -27,25 +29,27 @@
     "goHome": "Gå til forsiden",
     "test": "Test",
     "format": "Formater",
-    "restoreDefaults": "Gjenopprett standardinnstillinger",
-    "saveChanges": "Lagre endringer",
-    "revealSecret": "Vis hemmelighet",
-    "hideSecret": "Skjul hemmelighet",
-    "enterNewValue": "Skriv inn ny verdi",
-    "cancelEditing": "Avbryt redigering"
+    "saveChanges": "Lagre endringer"
+  },
+  "secret": {
+    "reveal": "Vis hemmelighet",
+    "hide": "Skjul hemmelighet",
+    "clear": "Fjern lagret verdi",
+    "keepsCurrent": "La feltet stå tomt for å beholde den lagrede verdien."
   },
   "status": {
     "loading": "Laster...",
     "saving": "Lagrer...",
-    "deleting": "Sletter...",
     "error": "Feil",
     "success": "Vellykket",
     "noResults": "Ingen resultater funnet",
-    "changing": "Endrer…"
+    "changing": "Endrer…",
+    "copied": "Kopiert"
   },
   "filters": {
     "title": "Filtre",
     "search": "Søk",
+    "searchIn": "Søk i",
     "sort": "Sorter",
     "mode": "Modus",
     "modeAll": "Alle",
@@ -54,21 +58,20 @@
     "searchTags": "Søk tags",
     "favoritesAndRating": "Favoritter og vurdering",
     "favorites": "Favoritter",
+    "pantry": "Spiskammer",
+    "pantryOnly": "Ingredienser hjemme",
     "cookingTime": "Tilberedningstid",
     "cookingTimeUnder15": "<15 min",
     "cookingTimeUnder30": "<30 min",
     "cookingTimeUnder60": "<60 min",
     "cookingTimeUnder120": "<120 min",
+    "from": "Fra",
     "categories": "Kategorier",
-    "category": {
-      "breakfast": "Frokost",
-      "lunch": "Lunsj",
-      "dinner": "Middag",
-      "snack": "Snacks"
-    },
     "sortByTitle": "Tittel",
     "sortByDate": "Dato",
-    "clearFilters": "Tøm filtre"
+    "clearFilters": "Tøm filtre",
+    "minRating": "Minimumsvurdering",
+    "minRatingStars": "Minst {count} av 5"
   },
   "time": {
     "minutes": "min",
@@ -76,12 +79,16 @@
   },
   "validation": {
     "required": "Dette feltet er påkrevd",
-    "invalidUrl": "Skriv inn en gyldig URL"
+    "invalidUrl": "Skriv inn en gyldig URL",
+    "invalidEmail": "Skriv inn en gyldig e-postadresse"
   },
   "errors": {
     "operationFailed": "Handlingen mislyktes",
     "nameCannotBeEmpty": "Navn kan ikke være tomt",
-    "technicalDetails": "Noe gikk galt. Sjekk nettleserkonsollen for tekniske detaljer."
+    "technicalDetails": "Noe gikk galt. Sjekk nettleserkonsollen for tekniske detaljer.",
+    "noAnswer": "Serveren svarte ikke. Prøv igjen.",
+    "notInDemo": "Ikke tilgjengelig i demoen.",
+    "demoRateLimited": "For mange endringer, prøv igjen senere."
   },
   "slots": {
     "breakfast": "Frokost",
@@ -92,12 +99,9 @@
   },
   "connection": {
     "connecting": "Kobler til Norish...",
-    "checkInternet": "Sjekk internettforbindelsen din",
-    "offlineBanner": "Du er frakoblet og ser bufrede data",
-    "serverUnreachableBanner": "Norish-serveren er ikke tilgjengelig, viser bufrede data",
     "live": "Tilkoblet",
     "offline": "Frakoblet",
-    "openDetails": "Connection details"
+    "openDetails": "Tilkoblingsdetaljer"
   },
   "language": {
     "title": "Språk"
@@ -106,7 +110,13 @@
     "code": "404",
     "title": "Nora er forvirret.",
     "message": "Hun snuser rundt for å finne ut hvor du skulle.",
-    "imageAlt": "Nora ser forvirret ut"
+    "imageAlt": "Nora ser forvirret ut",
+    "shareLink": "Denne lenken fungerer ikke lenger."
+  },
+  "errorPage": {
+    "title": "Noe gikk galt.",
+    "message": "Norish støtte på en feil på denne siden.",
+    "retry": "Prøv igjen"
   },
   "import": {
     "url": {
@@ -115,6 +125,9 @@
       "placeholder": "https://eksempel.no/din-oppskrift",
       "failed": "Kunne ikke importere oppskrift",
       "failedWithAI": "Kunne ikke importere oppskrift med AI"
+    },
+    "clipboard": {
+      "title": "Importere en oppskrift fra lenken du kopierte?"
     },
     "paste": {
       "title": "Importer fra liming",
@@ -132,7 +145,7 @@
       "title": "Importer fra bilde",
       "dropzone": "Slipp bilder her eller klikk for å bla",
       "paste": "for å lime inn",
-      "formats": "Støtter JPG, PNG, WebP. Maks. 10 MB per fil.",
+      "formats": "Støtter JPG, PNG, WebP, PDF. Maks. 10 MB per fil.",
       "invalidType": "Ugyldig filtype",
       "notSupported": "{name} er ikke et støttet bildeformat",
       "tooLarge": "Filen er for stor",
@@ -143,10 +156,7 @@
       "analyzing": "Analyserer bildene dine, vennligst vent...",
       "failed": "Import mislyktes",
       "selectedCount": "{count} bilder valgt – de kombineres til én oppskrift",
-      "library": "Bibliotek",
-      "takePhoto": "Ta bilde",
-      "counter": "{count} / {max} bilder",
-      "importFromCount": "Importer fra {count, plural, one {# bilde} other {# bilder}}"
+      "library": "Bibliotek"
     },
     "menu": {
       "description": "Importer fra en URL, skann et bilde eller start fra bunnen av."
@@ -171,16 +181,21 @@
     "daily": "Daglig",
     "weekly": "Ukentlig",
     "monthly": "Månedlig",
+    "yearly": "Årlig",
     "day": "dag",
     "days": "dager",
     "week": "uke",
     "weeks": "uker",
     "month": "måned",
     "months": "måneder",
+    "year": "år",
+    "years": "år",
     "next": "Neste:",
-    "every": "Hver",
-    "everyOther": "Annenhver",
-    "on": "på",
+    "everyDay": "{interval, plural, =1 {Hver dag} =2 {Annenhver dag} other {Hver #. dag}}",
+    "everyWeek": "{interval, plural, =1 {Hver uke} =2 {Annenhver uke} other {Hver #. uke}}",
+    "everyMonth": "{interval, plural, =1 {Hver måned} =2 {Annenhver måned} other {Hver #. måned}}",
+    "everyYear": "{interval, plural, =1 {Hvert år} =2 {Annethvert år} other {Hvert #. år}}",
+    "onWeekday": "{repeat} på {weekday}",
     "today": "i dag",
     "tomorrow": "i morgen",
     "weekdays": {
@@ -193,13 +208,13 @@
       "sat": "Lør"
     },
     "weekdaysFull": {
-      "0": "Mandag",
-      "1": "Tirsdag",
-      "2": "Onsdag",
-      "3": "Torsdag",
-      "4": "Fredag",
-      "5": "Lørdag",
-      "6": "Søndag"
+      "0": "Søndag",
+      "1": "Mandag",
+      "2": "Tirsdag",
+      "3": "Onsdag",
+      "4": "Torsdag",
+      "5": "Fredag",
+      "6": "Lørdag"
     }
   },
   "badges": {
@@ -207,65 +222,68 @@
   },
   "timer": {
     "done": "Ferdig",
+    "paused": "Satt på pause",
     "done_action": "Ferdig",
     "one": "Timer",
     "other": "Timere",
     "label_one": "1 timer",
     "label_other": "{count} timere",
-    "notification_title": "Timer ferdig",
-    "notification_body": "{label} er ferdig!",
+    "notification_body": "Timer ferdig",
     "notifications_disabled": "Varsler er deaktivert",
-    "notifications_disabled_hint": "Aktiver varsler i nettleserinnstillingene for å motta alarmer når timere avsluttes i bakgrunnen."
+    "notifications_disabled_hint": "Aktiver varsler i nettleserinnstillingene for å motta alarmer når timere avsluttes i bakgrunnen.",
+    "more": "+{count} til"
   },
   "offlineStatus": {
-    "title": "Connection & offline",
+    "title": "Tilkobling og frakoblet bruk",
     "connection": {
-      "heading": "Connection",
-      "live": "Live",
-      "offline": "Offline",
-      "forced": "Offline (forced)",
-      "liveDescription": "Connected to Norish. Changes sync as you make them.",
-      "offlineDescription": "Can't reach Norish. Showing cached data; changes are queued and sync when you're back.",
-      "forcedDescription": "Offline is forced for development. The backend is reachable but every request is blocked.",
+      "heading": "Tilkobling",
+      "live": "Tilkoblet",
+      "offline": "Frakoblet",
+      "forced": "Frakoblet (tvunget)",
+      "liveDescription": "Koblet til Norish. Endringer synkroniseres mens du gjør dem.",
+      "offlineDescription": "Får ikke kontakt med Norish. Viser bufrede data; endringer legges i kø og synkroniseres når du er tilkoblet igjen.",
+      "forcedDescription": "Frakoblet modus er tvunget for utvikling. Backend er tilgjengelig, men alle forespørsler blokkeres.",
       "devBadge": "dev"
     },
     "cache": {
-      "heading": "Offline cache",
-      "recipes": "Recipes",
-      "groceries": "Groceries",
-      "stores": "Stores",
-      "planned": "This week",
-      "dataAge": "Data from {when}",
-      "dataAgeUnknown": "Not warmed yet",
-      "wipe": "Clear cached data",
-      "wipeConfirmBody": "Remove the offline copy of your recipes, groceries, stores and plan? Your queued changes are kept.",
-      "wipeConfirmOfflineBody": "You're offline — clearing now leaves nothing to show until you reconnect. Your queued changes are kept.",
-      "wipeConfirm": "Clear",
-      "wipeCancel": "Keep"
+      "heading": "Buffer for frakoblet bruk",
+      "recipes": "Oppskrifter",
+      "cookbooks": "Kokebøker",
+      "groceries": "Handlevarer",
+      "stores": "Butikker",
+      "planned": "Denne uken",
+      "dataAge": "Data oppdatert {when}",
+      "dataAgeUnknown": "Ikke hentet ennå",
+      "wipe": "Tøm bufrede data",
+      "wipeConfirmBody": "Fjerne den frakoblede kopien av oppskriftene, handlevarene, butikkene og måltidsplanen din? Endringene dine i kø beholdes.",
+      "wipeConfirmOfflineBody": "Du er frakoblet. Tømmer du nå, er det ingenting å vise før du kobler til igjen. Endringene dine i kø beholdes.",
+      "wipeConfirm": "Tøm",
+      "wipeCancel": "Behold"
     },
     "outbox": {
-      "heading": "Queued changes",
-      "empty": "Nothing queued — everything's synced.",
-      "pending": "{count, plural, =0 {No changes waiting} one {# change waiting} other {# changes waiting}}",
-      "syncing": "{count, plural, =0 {Syncing} one {Syncing # change} other {Syncing # changes}}",
-      "syncNow": "Sync now",
-      "retryAll": "Retry all",
-      "discardAll": "Discard all",
-      "discardConfirmBody": "{count, plural, one {Permanently discard # queued change? It won't be sent.} other {Permanently discard # queued changes? They won't be sent.}}",
-      "discardConfirm": "Discard",
-      "discardCancel": "Keep",
+      "heading": "Endringer i kø",
+      "empty": "Ingenting i kø. Alt er synkronisert.",
+      "pending": "{count, plural, =0 {Ingen endringer venter} one {# endring venter} other {# endringer venter}}",
+      "syncing": "{count, plural, =0 {Synkroniserer} one {Synkroniserer # endring} other {Synkroniserer # endringer}}",
+      "syncNow": "Synkroniser nå",
+      "retryAll": "Prøv alle igjen",
+      "otherHousehold": "Noen endringer ble gjort for en annen husstand. «Prøv alle igjen» sender dem til husstanden du er i nå.",
+      "discardAll": "Forkast alle",
+      "discardConfirmBody": "{count, plural, one {Forkaste # endring i kø permanent? Den blir ikke sendt.} other {Forkaste # endringer i kø permanent? De blir ikke sendt.}}",
+      "discardConfirm": "Forkast",
+      "discardCancel": "Behold",
       "status": {
-        "pending": "Syncing",
-        "parked": "Needs attention",
-        "conflicted": "Conflict"
+        "pending": "Synkroniserer",
+        "parked": "Trenger oppmerksomhet",
+        "conflicted": "Konflikt"
       }
     },
     "devToggle": {
-      "heading": "Developer",
-      "force": "Force offline",
-      "description": "Blocks the backend transport to exercise the offline runtime. Dev builds only.",
-      "on": "On",
-      "off": "Off"
+      "heading": "Utvikler",
+      "force": "Tving frakoblet",
+      "description": "Blokkerer backend-transporten for å teste frakoblet kjøring. Bare i utviklingsbygg.",
+      "on": "På",
+      "off": "Av"
     }
   },
   "offlineFallback": {
@@ -279,5 +297,85 @@
   "queuedOffline": {
     "title": "Du er frakoblet",
     "description": "Lagt i kø — Norish fullfører dette automatisk når du er tilkoblet igjen."
+  },
+  "changedElsewhere": {
+    "title": "Ikke lagret: det ble endret et annet sted først"
+  },
+  "lateAnswer": {
+    "title": "Serveren svarte sent: det gikk likevel."
+  },
+  "storageUnavailable": {
+    "title": "Lagring utilgjengelig",
+    "description": "Norish kunne ikke lese nøkkelringen på denne iPhonen.",
+    "badgeLabel": "Lagring utilgjengelig. Trykk for å spille av igjen."
+  },
+  "aiKeyRejected": {
+    "title": "En AI-nøkkel har sluttet å virke",
+    "description": "Leverandøren har avvist API-nøkkelen for {blocks} siden {since}. Lagre en ny nøkkel for å få disse AI-funksjonene til å virke igjen.",
+    "openSettings": "Åpne innstillinger"
+  },
+  "household": {
+    "adminTransferred": "Overførte administrator til {name}",
+    "unknownMember": "Ukjent",
+    "removedTitle": "Fjernet fra husstanden",
+    "removedDescription": "En administrator har fjernet deg fra husstanden.",
+    "renameRefused": "Husstanden ble ikke gitt nytt navn.",
+    "joinRefused": {
+      "invalidCode": "Den koden er ikke gyldig.",
+      "expired": "Den koden har utløpt. Be om en ny.",
+      "alreadyMember": "Du er allerede i denne husstanden.",
+      "shared": "Forlat husstanden din først for å bli med i en annen.",
+      "busy": "Den husstanden ble endret akkurat da. Prøv igjen.",
+      "tooManyTries": "For mange forsøk med invitasjonskoder. Prøv igjen senere."
+    },
+    "shares": {
+      "accepted": "Deling godtatt",
+      "refused": {
+        "gone": "Denne invitasjonen virker ikke lenger.",
+        "used": "Denne invitasjonen er allerede brukt.",
+        "expired": "Denne invitasjonen har utløpt.",
+        "own": "Denne invitasjonen er fra denne husstanden.",
+        "already": "Denne husstanden deler allerede med dere.",
+        "notAdmin": "Bare husstandens administrator kan godta."
+      },
+      "failed": {
+        "create": "Delingen ble ikke opprettet.",
+        "invite": "Ingen ny invitasjonslenke ble laget.",
+        "change": "Delingen ble ikke endret.",
+        "extend": "Delingen ble ikke forlenget.",
+        "end": "Delingen ble ikke avsluttet.",
+        "accept": "Delingen ble ikke godtatt."
+      },
+      "what": {
+        "recipes": "Oppskrifter",
+        "mealPlan": "Måltidsplan"
+      },
+      "durations": {
+        "1day": "1 dag",
+        "1week": "1 uke",
+        "1month": "1 måned",
+        "1year": "1 år",
+        "forever": "For alltid"
+      },
+      "until": "Til {date, date, medium}",
+      "hoursLeft": "{hours} t igjen",
+      "expired": "Utløpt"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Kunne ikke velge bilde",
+    "pickFailedMessage": "Prøv igjen, eller velg et annet bilde.",
+    "cameraDeniedTitle": "Kameratilgang er slått av",
+    "cameraDeniedMessage": "Tillat kameratilgang i Innstillinger for å ta et bilde.",
+    "openSettings": "Åpne innstillinger"
+  },
+  "links": {
+    "openInApp": "Åpne i appen",
+    "otherServer": "Denne lenken hører til en annen server.",
+    "offline": "Denne lenken trenger tilkobling"
+  },
+  "completions": {
+    "label": "Forslag",
+    "fill": "Fyll inn {text}"
   }
 }

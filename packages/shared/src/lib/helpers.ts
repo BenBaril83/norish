@@ -1,15 +1,39 @@
 import { decode } from "html-entities";
 import { jsonrepair } from "jsonrepair";
-import { parseIngredient } from "parse-ingredient";
 
-import type { UnitsMap } from "@norish/config/zod/server-config";
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
+import { entryFold } from "@norish/shared/lib/fold-name";
 import { httpUrlSchema } from "@norish/shared/lib/schema";
-import { flattenForLibrary } from "@norish/shared/lib/unit-localization";
+
+/** A span holding no bracket of its own kind, per set of bracket kinds stripped. */
+const INNERMOST_BRACKETED = {
+  roundOrSquare: /\([^()]*\)|\[[^[\]]*\]/g,
+  roundSquareOrCurly: /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/g,
+} as const;
+
+/**
+ * The text with every bracketed span of `kinds` replaced by a space, brackets
+ * inside brackets included. Each pass peels one level off the innermost
+ * spans; a bracket that never closes stays.
+ */
+// ponytail: one pass per nesting level, fine for names; a depth scanner if long nested text ever comes through
+export function stripBracketed(
+  text: string,
+  kinds: keyof typeof INNERMOST_BRACKETED = "roundOrSquare"
+): string {
+  let previous: string;
+
+  do {
+    previous = text;
+    text = text.replace(INNERMOST_BRACKETED[kinds], " ");
+  } while (text !== previous);
+
+  return text;
+}
 
 export function stripHtmlTags(input: string): string {
   // 1. Remove HTML tags first (replace with space to preserve word boundaries)
-  const withoutTags = input.replace(/<[^>]*>/g, " ");
+  const withoutTags = input.replace(/<[^<>]*>/g, " ");
 
   // 2. Decode HTML entities
   const decoded = decode(withoutTags);
@@ -21,7 +45,7 @@ export function stripHtmlTags(input: string): string {
   const trimmed = normalized.trim();
 
   // 5. Remove space before closing punctuation at end (including Unicode quotes)
-  const cleaned = trimmed.replace(/\s+(["\u201D\u201C\u2019\u2018'»\]\)]+)$/g, "$1");
+  const cleaned = trimmed.replace(/(?<!\s)\s+(["\u201D\u201C\u2019\u2018'»\]\)]+)$/g, "$1");
 
   return cleaned;
 }
@@ -40,33 +64,6 @@ export const parseJsonWithRepair = (input: string): any | null => {
     return [];
   }
 };
-
-export function parseIngredientWithDefaults(
-  input: string | string[],
-  units: UnitsMap = {}
-): ReturnType<typeof parseIngredient> {
-  const lines = Array.isArray(input) ? input : [input];
-  const merged: any[] = [];
-
-  // Flatten locale-aware units for parse-ingredient library
-  const flatUnits = flattenForLibrary(units);
-
-  for (const line of lines) {
-    if (!line) continue;
-
-    // Normalize comma decimals to periods (European format => US format)
-    const normalizedLine = line.toString().replace(/(\d),(\d)/g, "$1.$2");
-
-    // Parse with flattened units
-    const parsed = parseIngredient(normalizedLine, {
-      additionalUOMs: flatUnits,
-    });
-
-    merged.push(...parsed);
-  }
-
-  return merged as any;
-}
 
 export const parseIsoDuration = (iso: string): number | undefined => {
   const m = /PT(?:(\d+)H)?(?:(\d+)M)?/i.exec(iso || "");
@@ -123,26 +120,10 @@ export function hasRecipeName(
   return Boolean(recipe?.name?.trim());
 }
 
-export const debounce = <F extends (...args: any[]) => any>(func: F, waitFor: number = 300) => {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
-
-  const debounced = (...args: Parameters<F>) => {
-    if (timeout) clearTimeout(timeout);
-    timeout = setTimeout(() => {
-      timeout = null;
-      func(...args);
-    }, waitFor);
-  };
-
-  (debounced as typeof debounced & { cancel: () => void }).cancel = () => {
-    if (timeout) {
-      clearTimeout(timeout);
-      timeout = null;
-    }
-  };
-
-  return debounced as typeof debounced & { cancel: () => void };
-};
+/** An extracted recipe may validly have no steps (#646). */
+export function hasSteps(recipe: FullRecipeInsertDTO): boolean {
+  return (recipe.steps?.length ?? 0) > 0;
+}
 
 export function isUrl(str: string): boolean {
   return httpUrlSchema.safeParse(str).success;
@@ -216,15 +197,22 @@ const VIDEO_PLATFORM_HOSTS = [
  * routed into the video pipeline.
  */
 export function isVideoUrl(str: string): boolean {
-  if (!isUrl(str)) return false;
+  return isUrl(str) && isOnDomain(str, ...VIDEO_PLATFORM_HOSTS);
+}
 
-  try {
-    const hostname = new URL(str).hostname.toLowerCase();
+/**
+ * Whether `hostname` is `domain` or a subdomain of it, matched at a dot boundary. A domain without
+ * a dot is a bare word or a top-level domain (`shop`), and no host is on it.
+ */
+export function isHostOnDomain(hostname: string, domain: string): boolean {
+  return domain.includes(".") && (hostname === domain || hostname.endsWith(`.${domain}`));
+}
 
-    return VIDEO_PLATFORM_HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`));
-  } catch {
-    return false;
-  }
+/** Whether the URL's host is one of `domains` or a subdomain of one (`instagram.com.example.net` is neither). */
+export function isOnDomain(url: string, ...domains: string[]): boolean {
+  const hostname = URL.parse(url)?.hostname.toLowerCase();
+
+  return !!hostname && domains.some((domain) => isHostOnDomain(hostname, domain));
 }
 
 export const toArr = (v: any) => (Array.isArray(v) ? v : []);
@@ -257,12 +245,27 @@ export function eachDayOfInterval(start: Date, end: Date): Date[] {
   return days;
 }
 
+/** `date`'s calendar day moved by `days`, at `hour` local time, so a daylight-saving change moves no hour. */
+export function addDays(date: Date, days: number, hour = 0): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, hour);
+}
+
 export function dateKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
 
   return `${y}-${m}-${day}`;
+}
+
+/** A `YYYY-MM-DD` key as local midnight on that day, the inverse of {@link dateKey}. */
+export function parseDateKey(key: string): Date {
+  return new Date(`${key}T00:00:00`);
+}
+
+/** The text without its trailing slashes, where they are not part of `//` (a bare `https://` keeps both). */
+export function withoutTrailingSlashes(text: string): string {
+  return text.replace(/(?<!\/)\/+$/, "");
 }
 
 /**
@@ -274,7 +277,7 @@ export function normalizeUrl(url: string): string {
     const parsed = new URL(url);
 
     // Remove trailing slash from pathname
-    parsed.pathname = parsed.pathname.replace(/\/+$/, "");
+    parsed.pathname = withoutTrailingSlashes(parsed.pathname);
 
     // Remove common tracking params
     parsed.searchParams.delete("utm_source");
@@ -290,6 +293,35 @@ export function normalizeUrl(url: string): string {
   }
 }
 
+/** The tags with a blank name dropped and each name, trimmed, kept once (case-insensitive) in its first place. */
+export function dedupeTagsByName(tags: readonly ({ name?: string | null } | null | undefined)[]) {
+  const seen = new Set<string>();
+  const deduped: { name: string }[] = [];
+
+  for (const tag of tags) {
+    const name = tag?.name?.trim();
+
+    if (!name || seen.has(name.toLowerCase())) continue;
+
+    seen.add(name.toLowerCase());
+    deduped.push({ name });
+  }
+
+  return deduped;
+}
+
+/** The tag names that don't repeat one of the recipe's stored Category names (any case). */
+export function tagsBesideCategories(tags: readonly string[], categories: readonly string[]) {
+  const named = new Set(categories.map((name) => name.toLowerCase()));
+
+  return tags.filter((tag) => !named.has(tag.toLowerCase()));
+}
+
+/** The allergies lower-cased, for a case-insensitive lookup. */
+export function allergenSet(allergies: readonly string[]): Set<string> {
+  return new Set(allergies.map(entryFold));
+}
+
 /**
  * Sort tags with allergy priority - allergens first, then rest in original order.
  *
@@ -301,14 +333,14 @@ export function sortTagsWithAllergyPriority<T extends { name: string }>(
   tags: T[],
   allergies: string[]
 ): T[] {
-  const allergySet = new Set(allergies.map((a) => a.toLowerCase()));
+  const allergySet = allergenSet(allergies);
 
   // Separate allergens and non-allergens while preserving original order
   const allergenTags: T[] = [];
   const nonAllergenTags: T[] = [];
 
   for (const tag of tags) {
-    if (allergySet.has(tag.name.toLowerCase())) {
+    if (allergySet.has(entryFold(tag.name))) {
       allergenTags.push(tag);
     } else {
       nonAllergenTags.push(tag);
@@ -319,16 +351,13 @@ export function sortTagsWithAllergyPriority<T extends { name: string }>(
   return [...allergenTags, ...nonAllergenTags];
 }
 
-/**
- * Check if a tag is an allergen (case-insensitive).
- *
- * @param tagName - The tag name to check
- * @param allergySet - Pre-computed Set of lowercase allergy names for O(1) lookup
- * @returns True if the tag is an allergen
- */
-export function isAllergenTag(tagName: string, allergySet: Set<string>): boolean {
-  return allergySet.has(tagName.toLowerCase());
+/** Whether a Tag is one of the allergies of `allergenSet`, matched on the folded name (ADR-0043). */
+export function isAllergenTag(tagName: string, allergySet: ReadonlySet<string>): boolean {
+  return allergySet.has(entryFold(tagName));
 }
+
+/** The allergy set of a reader without allergies, one shared instance so it never changes. */
+export const NO_ALLERGIES: ReadonlySet<string> = new Set();
 
 /**
  * Get the Monday (ISO week start) of the week containing the provided date.
@@ -379,6 +408,27 @@ export function addWeeks(date: Date, weeks: number): Date {
   return d;
 }
 
+/** The first and last day of a calendar read, as date keys. */
+export type CalendarRange = { startISO: string; endISO: string };
+
+/**
+ * The range a calendar opens on around `landOn`, the day a link opens it on, else around `today`
+ * (`YYYY-MM-DD`), the reader's date by default.
+ */
+export function getInitialCalendarRange(
+  mode: "desktop" | "mobile",
+  today: string = dateKey(new Date()),
+  landOn?: string
+): CalendarRange {
+  const now = parseDateKey(landOn ?? today);
+  const [start, end] =
+    mode === "desktop"
+      ? [getWeekStart(now), getWeekEnd(now)]
+      : [getWeekStart(addWeeks(now, -2)), getWeekEnd(addWeeks(now, 2))];
+
+  return { startISO: dateKey(start), endISO: dateKey(end) };
+}
+
 export function buildAvatarFilename(
   userId: string,
   extension: string,
@@ -389,4 +439,22 @@ export function buildAvatarFilename(
 
 export function isAvatarFilenameForUser(filename: string, userId: string): boolean {
   return filename.startsWith(`${userId}.`) || filename.startsWith(`${userId}-`);
+}
+
+/**
+ * Extract the filename from a `/avatars/<filename>` image path. External URLs
+ * (OAuth profile pictures) and anything with nested segments yield null.
+ */
+export function avatarFilenameFromImagePath(image: string | null | undefined): string | null {
+  if (!image || !image.startsWith("/avatars/")) {
+    return null;
+  }
+
+  const filename = image.slice("/avatars/".length);
+
+  if (!filename || filename.includes("/")) {
+    return null;
+  }
+
+  return filename;
 }

@@ -1,0 +1,124 @@
+"use client";
+
+import { useState } from "react";
+import Panel from "@/components/Panel/Panel";
+import { ActionButton, ActionButtonGroup } from "@/components/shared/action-button";
+import { useLastShown } from "@/hooks/use-last-shown";
+import { PlusIcon } from "@heroicons/react/16/solid";
+import { Button } from "@heroui/react";
+import { useTranslations } from "next-intl";
+
+import type { IngredientPick, Relocation } from "@norish/shared-react/ingredients";
+
+import { IngredientPicker } from "./ingredient-picker";
+
+/**
+ * The panel an Ingredient's panel opens over itself for an edit that names
+ * another Ingredient: what to merge into, what this is a kind of, or where a
+ * spelling goes, or that it becomes an Ingredient of its own. It owns the pick; the caller
+ * owns the save, which it is handed the pick for.
+ */
+export function IngredientRelocationPanel({
+  relocation,
+  ingredient,
+  onConfirm,
+  onClose,
+}: {
+  relocation: Relocation | null;
+  ingredient: { id: string; name: string };
+  onConfirm: (relocation: Relocation, target: IngredientPick) => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations("settings.ingredients");
+  const tActions = useTranslations("common.actions");
+  const [target, setTarget] = useState<IngredientPick | null>(null);
+  // What is asked stays on screen while the panel slides away.
+  const asked = useLastShown(relocation);
+
+  const close = () => {
+    setTarget(null);
+    onClose();
+  };
+
+  return (
+    <Panel
+      nested
+      open={relocation !== null}
+      title={
+        asked?.kind === "move"
+          ? t("moveTo")
+          : asked?.kind === "merge"
+            ? t("mergeInto")
+            : t("setParent")
+      }
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <Panel.Body>
+        {asked ? (
+          <div className="flex flex-col gap-3" data-testid="ingredient-relocation">
+            <p className="text-muted text-sm">
+              {asked.kind === "move"
+                ? t("moveTitle", { alias: asked.text })
+                : asked.kind === "merge"
+                  ? t("mergeTitle", { name: ingredient.name })
+                  : t("parentTitle", { name: ingredient.name })}
+            </p>
+            <IngredientPicker
+              // A new question starts with an empty field.
+              key={asked.kind === "move" ? asked.aliasId : asked.kind}
+              editableOnly={asked.kind === "merge"}
+              excludeId={ingredient.id}
+              label={
+                asked.kind === "move"
+                  ? t("moveTo")
+                  : asked.kind === "merge"
+                    ? t("mergeInto")
+                    : t("setParent")
+              }
+              onPick={setTarget}
+            />
+            {asked.kind === "move" ? (
+              // Not a search result: typing into the picker would filter it away.
+              <Button
+                className="self-start"
+                data-testid="ingredient-relocation-new"
+                size="sm"
+                variant="ghost"
+                onPress={() => onConfirm(asked, { id: null })}
+              >
+                <PlusIcon className="size-4" />
+                {t("newIngredient")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </Panel.Body>
+      <Panel.Footer>
+        <ActionButtonGroup
+          start={
+            <ActionButton action="cancel" onPress={close}>
+              {tActions("cancel")}
+            </ActionButton>
+          }
+        >
+          <ActionButton
+            action="apply"
+            data-testid="ingredient-relocation-confirm"
+            isDisabled={!target || !asked}
+            onPress={() => {
+              if (asked && target) onConfirm(asked, target);
+            }}
+          >
+            {asked?.kind === "move"
+              ? t("move")
+              : asked?.kind === "merge"
+                ? t("merge")
+                : tActions("apply")}
+          </ActionButton>
+        </ActionButtonGroup>
+      </Panel.Footer>
+    </Panel>
+  );
+}

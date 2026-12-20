@@ -1,40 +1,53 @@
-import { differenceInDays, format, parseISO } from "date-fns";
+import { differenceInDays } from "date-fns/differenceInDays";
+import { format } from "date-fns/format";
+import { parseISO } from "date-fns/parseISO";
 
-import type { RecurrencePattern } from "@norish/shared/contracts/recurrence";
+import type { RecurrencePattern, RecurrenceRule } from "@norish/shared/contracts/recurrence";
 
-/**
- * Translation function type for recurrence formatting.
- * Matches the signature of next-intl's useTranslations return type.
- */
+/** The words a recurrence reads in: a pattern's summary and weekday from the reader's messages. */
 export type RecurrenceTranslations = {
-  every: string;
-  everyOther: string;
-  on: string;
-  day: string;
-  days: string;
-  week: string;
-  weeks: string;
-  month: string;
-  months: string;
+  /** "Every other week": the rule at its interval, as the language counts it. */
+  summary: (rule: RecurrenceRule, interval: number) => string;
+  /** "Every week on Friday". */
+  onWeekday: (repeat: string, weekday: string) => string;
   today: string;
   tomorrow: string;
   weekdaysFull: Record<string, string>;
 };
 
-/**
- * Default English translations for recurrence formatting.
- * Used when no translations are provided (e.g., server-side rendering).
- */
+const SUMMARY_KEYS = {
+  day: "everyDay",
+  week: "everyWeek",
+  month: "everyMonth",
+  year: "everyYear",
+} as const;
+
+/** The words a formatter reads, from a `common.recurrence` message lookup that takes ICU values. */
+export function recurrenceTranslationsFrom(
+  t: (key: string, values?: Record<string, string | number>) => string
+): RecurrenceTranslations {
+  return {
+    summary: (rule, interval) => t(SUMMARY_KEYS[rule], { interval }),
+    onWeekday: (repeat, weekday) => t("onWeekday", { repeat, weekday }),
+    today: t("today"),
+    tomorrow: t("tomorrow"),
+    weekdaysFull: Object.fromEntries(
+      [0, 1, 2, 3, 4, 5, 6].map((day) => [String(day), t(`weekdaysFull.${day}`)])
+    ),
+  };
+}
+
+const UNIT_PLURALS = { day: "days", week: "weeks", month: "months", year: "years" } as const;
+
+/** English, for a caller with no messages (the server, and text the parser reads back). */
 const DEFAULT_TRANSLATIONS: RecurrenceTranslations = {
-  every: "Every",
-  everyOther: "Every other",
-  on: "on",
-  day: "day",
-  days: "days",
-  week: "week",
-  weeks: "weeks",
-  month: "month",
-  months: "months",
+  summary: (rule, interval) =>
+    interval === 1
+      ? `Every ${rule}`
+      : interval === 2
+        ? `Every other ${rule}`
+        : `Every ${interval} ${UNIT_PLURALS[rule]}`,
+  onWeekday: (repeat, weekday) => `${repeat} on ${weekday}`,
   today: "today",
   tomorrow: "tomorrow",
   weekdaysFull: {
@@ -48,6 +61,14 @@ const DEFAULT_TRANSLATIONS: RecurrenceTranslations = {
   },
 };
 
+/** The translation key of the unit word a pattern reads in, singular or plural. */
+export function recurrenceUnitKey({
+  rule,
+  interval,
+}: RecurrencePattern): RecurrenceRule | (typeof UNIT_PLURALS)[RecurrenceRule] {
+  return interval === 1 ? rule : UNIT_PLURALS[rule];
+}
+
 /**
  * Format a recurrence pattern into a human-readable summary.
  * Examples: "Every day", "Every 2 weeks on Monday", "Every month on Thursday"
@@ -60,37 +81,11 @@ export function formatRecurrenceSummary(
   translations: RecurrenceTranslations = DEFAULT_TRANSLATIONS
 ): string {
   const { rule, interval, weekday } = pattern;
-  const t = translations;
+  const summary = translations.summary(rule, interval);
 
-  // Build interval text
-  const intervalText =
-    interval === 1 ? t.every : interval === 2 ? t.everyOther : `${t.every} ${interval}`;
+  if (weekday === undefined) return summary;
 
-  // Build unit text
-  let unitText = "";
-
-  switch (rule) {
-    case "day":
-      unitText = interval === 1 ? t.day : t.days;
-      break;
-    case "week":
-      unitText = interval === 1 ? t.week : t.weeks;
-      break;
-    case "month":
-      unitText = interval === 1 ? t.month : t.months;
-      break;
-  }
-
-  // Build weekday text if applicable
-  let weekdayText = "";
-
-  if (weekday !== undefined) {
-    const weekdayName = t.weekdaysFull[weekday.toString()] ?? "";
-
-    weekdayText = ` ${t.on} ${weekdayName}`;
-  }
-
-  return `${intervalText} ${unitText}${weekdayText}`;
+  return translations.onWeekday(summary, translations.weekdaysFull[weekday.toString()] ?? "");
 }
 
 /**
@@ -167,7 +162,7 @@ export function formatRecurrenceWithNext(
  * For display purposes, use formatRecurrenceSummary instead.
  */
 export function formatRecurrenceAsText(pattern: RecurrencePattern): string {
-  const { rule, interval, weekday } = pattern;
+  const { interval, weekday } = pattern;
 
   let text = "every";
 
@@ -179,17 +174,7 @@ export function formatRecurrenceAsText(pattern: RecurrencePattern): string {
   }
 
   // Add unit
-  switch (rule) {
-    case "day":
-      text += interval === 1 ? " day" : " days";
-      break;
-    case "week":
-      text += interval === 1 ? " week" : " weeks";
-      break;
-    case "month":
-      text += interval === 1 ? " month" : " months";
-      break;
-  }
+  text += ` ${recurrenceUnitKey(pattern)}`;
 
   // Add weekday if specified
   if (weekday !== undefined) {

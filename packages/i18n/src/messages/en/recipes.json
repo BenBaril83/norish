@@ -1,10 +1,13 @@
 {
   "dashboard": {
-    "title": "All recipes",
+    "libraryTitle": "Your library",
+    "recipesTitle": "Your recipes",
+    "cookbooksTitle": "Your cookbooks",
     "searchPlaceholder": "Search or add recipe...",
     "searchRecipesPlaceholder": "Search recipes...",
-    "recipeCount": "{count, plural, one {# recipe} other {# recipes}}",
-    "addRecipe": "Add Recipe",
+    "clearSearch": "Clear search",
+    "libraryCount": "{count, plural, one {# item} other {# items}}",
+    "addRecipe": "Add recipe",
     "importFromUrl": "URL",
     "importFromPaste": "Paste",
     "importFromImage": "Image",
@@ -19,39 +22,65 @@
       "label": "Recipe view",
       "grid": "Grid",
       "list": "List"
-    }
+    },
+    "libraryType": {
+      "label": "Show",
+      "all": "All",
+      "recipes": "Recipes",
+      "cookbooks": "Cookbooks"
+    },
+    "importingCard": "Importing…",
+    "favourited": "Favourited"
+  },
+  "back": {
+    "all": "Back to library",
+    "recipes": "Back to recipes",
+    "cookbooks": "Back to cookbooks",
+    "named": "Back to {name}",
+    "cookbook": "Back to cookbook",
+    "generic": "Back"
   },
   "empty": {
-    "title": "Your recipe collection awaits",
-    "description": "Paste a recipe URL in the search field above and watch the magic happen.",
+    "title": "No recipes yet",
     "noResults": "No recipes found",
-    "noResultsHint": "Try adjusting or clearing your filters."
+    "noCookbooks": "No cookbooks yet"
   },
   "card": {
     "noImage": "No image available",
     "viewGroceries": "View groceries",
     "addToCalendar": "Add to calendar",
     "deleteRecipe": "Delete recipe",
-    "recipeOptions": "Recipe options"
+    "recipeOptions": "Recipe options",
+    "pantryCoverage": "{percent} of the ingredients at home"
   },
   "detail": {
-    "backToRecipes": "Back to recipes",
     "viewOriginal": "View original recipe",
     "ingredients": "Ingredients",
+    "ingredientOptions": "Ingredient options",
+    "showMore": "Show more",
+    "showLess": "Show less",
     "steps": "Steps",
     "notes": "Notes",
     "addToGroceries": "Add to groceries",
     "ratingPrompt": "What did you think of this recipe?",
     "notFound": "Recipe Not Found",
+    "offline": "This recipe needs a connection",
     "notFoundMessage": "This recipe doesn't exist or you don't have permission to view it.",
     "prep": "prep",
     "total": "total",
-    "planMeal": "Plan meal",
     "recipeActions": "Recipe actions",
     "instructions": "Instructions",
     "cook": "Cook",
     "switchToDecimal": "Show decimals",
-    "switchToFraction": "Show fractions"
+    "switchToFraction": "Show fractions",
+    "servingsCount": "{count, plural, one {# serving} other {# servings}}",
+    "source": "Source",
+    "addedBy": "Added by {name}",
+    "decreaseServings": "Fewer servings",
+    "increaseServings": "More servings",
+    "multiplier": "Multiplier",
+    "rateStars": "Rate {count} out of 5",
+    "stepPhoto": "Step photo"
   },
   "actions": {
     "plan": "Plan",
@@ -59,7 +88,6 @@
     "edit": "Edit",
     "delete": "Delete",
     "share": "Share",
-    "visitOriginal": "Visit Original Recipe",
     "addToCalendar": "Add to Calendar",
     "autoTag": "Auto-tag",
     "autoTagging": "Generating tags...",
@@ -76,18 +104,26 @@
     "inferringProvenance": "Working out provenance…",
     "linkIngredients": "Link Ingredients to Steps",
     "linkingIngredients": "Linking ingredients…",
-    "enrichmentFailed": "Last run failed"
+    "generateImage": "Generate Picture",
+    "generatingImage": "Generating picture…",
+    "cookbooks": "Cookbooks",
+    "favourite": "Favourite",
+    "unfavourite": "Unfavourite",
+    "ai": "AI",
+    "shareLink": "Share link"
   },
   "sharePanel": {
     "title": "Share recipe",
-    "description": "Create and manage public links for {recipeName}.",
+    "cookbookTitle": "Share cookbook",
+    "plannedRecipeTitle": "Share planned recipe",
+    "description": "Create and manage public links for {name}.",
     "expiryLabel": "Link expiration",
     "createLink": "Create link",
-    "latestLink": "Latest link",
     "currentLinks": "Current links",
     "empty": "No share links yet.",
     "createSuccess": "Share link created",
     "copySuccess": "Link copied",
+    "copyFailed": "Link not copied",
     "copyLink": "Copy",
     "openLink": "Open",
     "createdAt": "Created: {value}",
@@ -108,36 +144,56 @@
     },
     "revokeModal": {
       "title": "Revoke link",
-      "message": "This link for {recipeName} will stop working until you reactivate it.",
+      "message": "This link for {name} will stop working until you reactivate it.",
       "confirm": "Revoke"
     },
     "reactivateModal": {
       "title": "Reactivate link",
-      "message": "This link for {recipeName} will become active again.",
+      "message": "This link for {name} will become active again.",
       "confirm": "Reactivate"
     },
     "deleteModal": {
       "title": "Delete link",
-      "message": "Delete this share link for {recipeName}? This cannot be undone.",
+      "message": "Delete this share link for {name}? This cannot be undone.",
       "confirm": "Delete link"
-    }
+    },
+    "expiresAfter": "Expires after",
+    "expiresOn": "Expires {date}",
+    "expiredOn": "Expired {date}",
+    "revokedOn": "Revoked {date}",
+    "lastOpenedOn": "Last opened {date}",
+    "neverExpires": "Never expires",
+    "linkCreated": "Created {date}",
+    "kinds": {
+      "recipe": "Recipe",
+      "cookbook": "Cookbook",
+      "plannedRecipe": "Planned recipe"
+    },
+    "earlierLinks": "Earlier links",
+    "copyLinkButton": "Copy link"
   },
   "convert": {
     "ariaLabel": "Convert measurement system",
     "toMetric": "Convert to Metric",
-    "toUS": "Convert to US"
+    "toUS": "Convert to US",
+    "toMetricWithAI": "Convert to Metric with AI",
+    "toUSWithAI": "Convert to US with AI",
+    "converting": "Converting…",
+    "original": "Original"
   },
   "deleteModal": {
     "title": "Delete Recipe",
     "confirmMessage": "Are you sure you want to delete \"{recipeName}\"?",
-    "warning": "This action cannot be undone."
+    "warning": "This action cannot be undone.",
+    "confirmCount": "Delete {count, plural, one {# recipe} other {# recipes}}?",
+    "keptCount": "{count, plural, one {# recipe stays} other {# recipes stay}}, because you may not delete {count, plural, one {it} other {them}}.",
+    "alertTitle": "Delete {name}?"
   },
   "form": {
     "createTitle": "Create Recipe",
     "editTitle": "Edit Recipe",
     "createDescription": "Add a new recipe to your collection",
     "editDescription": "Update your recipe details",
-    "initializingForm": "Initializing form...",
     "photo": "Photo",
     "basicInfo": "Basic Information",
     "ingredients": "Ingredients",
@@ -155,9 +211,10 @@
     "notesPlaceholder": "Add prep notes, adjustments or serving tips for this recipe...",
     "ingredientsHelp": "Type ingredients like \"2 cups flour\" - we'll automatically parse amounts and units.",
     "instructionsHelp": "Write clear step-by-step instructions. Press Enter to move to the next step.",
-    "tagsHelp": "Type tags and click suggestions to add. Selected tags are blue, new tags have a dashed border.",
+    "tagsHelp": "Pick a tag or create a new one.",
     "tagsAndCategories": "Tags & Categories",
     "categoriesHelp": "Select meal categories for this recipe.",
+    "addCategory": "Add a category",
     "category": {
       "breakfast": "Breakfast",
       "lunch": "Lunch",
@@ -175,7 +232,7 @@
     "originRegion": "Region",
     "originRegionPlaceholder": "e.g. Sicily",
     "cuisines": "Cuisines",
-    "cuisinesHelp": "Pick from your deployment's list. Several make sense for a fusion dish.",
+    "cuisinesHelp": "Pick from the list or create your own. Several make sense for a fusion dish.",
     "provenanceNote": "Note",
     "provenanceNotePlaceholder": "A few sentences about where this dish comes from…",
     "servings": "Servings",
@@ -188,19 +245,12 @@
     "createRecipe": "Create Recipe",
     "saveChanges": "Save Changes",
     "uploading": "Uploading...",
-    "clickToUpload": "Click to upload or drag and drop",
-    "pasteToUpload": "to paste",
-    "imageFormats": "PNG, JPG, WEBP up to 5MB",
     "discardChangesConfirm": "You have unsaved changes. Discard them and leave this page?"
   },
   "gallery": {
-    "addImage": "Add image",
     "uploading": "Uploading...",
     "uploadFailed": "Upload failed",
-    "dragToReorder": "Drag to reorder",
-    "maxImagesReached": "Maximum {max} images allowed",
-    "maxVideosReached": "Maximum {max} videos allowed",
-    "invalidFileType": "Invalid file type"
+    "dragToReorder": "Drag to reorder"
   },
   "carousel": {
     "noImageAvailable": "No image available",
@@ -209,8 +259,14 @@
       "mute": "Mute",
       "unmute": "Unmute",
       "fullscreen": "Enter fullscreen",
-      "exitFullscreen": "Exit fullscreen"
-    }
+      "exitFullscreen": "Exit fullscreen",
+      "progress": "Video progress",
+      "play": "Play",
+      "pause": "Pause"
+    },
+    "recipeImage": "Recipe image",
+    "closeViewer": "Close image viewer",
+    "photoOf": "Photo {current} of {total}"
   },
   "validation": {
     "nameRequired": "Recipe name is required",
@@ -224,9 +280,34 @@
     "fat": "Fat",
     "carbs": "Carbs",
     "protein": "Protein",
+    "fiber": "Fiber",
+    "saturatedFat": "of which saturates",
+    "sugars": "of which sugars",
+    "sodium": "Sodium",
+    "moreNutrients": "More nutrients",
+    "fewerNutrients": "Fewer nutrients",
+    "starredMayBeHigher": "Not every ingredient has this value, so starred values may be higher",
+    "referenceIntake": "% of the daily reference intake for an adult ({calories} kcal)",
     "showingPortions": "Showing values for {count} {count, plural, one {portion} other {portions}}",
-    "noInfo": "No nutrition information available",
-    "estimateWithAI": "Estimate with AI"
+    "estimated": "Estimated",
+    "leftOut": "{count, plural, one {# line not counted} other {# lines not counted}}",
+    "leftOutStarred": "{count, plural, one {# line not counted} other {# lines not counted}}, so starred values may be higher",
+    "estimatedByAI": "estimated by AI",
+    "reasons": {
+      "seasoning": "seasoning",
+      "noAmount": "no amount",
+      "noSize": "no weight for this measure",
+      "noNumbers": "no numbers yet",
+      "noSpoonWeight": "no spoon weight yet",
+      "noPieceWeight": "no piece weight yet"
+    },
+    "workedOutFrom": "Worked out from the ingredients, with {sources}.",
+    "householdNumbers": "your household's numbers",
+    "decreasePortions": "Decrease portions",
+    "increasePortions": "Increase portions",
+    "portions": "{count, plural, one {# portion} other {# portions}}",
+    "percentOfReference": "{percent}% of {amount}",
+    "percentOfDailyReference": "{percent}% of {amount} daily reference"
   },
   "measurementSystem": {
     "label": "Measurement System",
@@ -241,7 +322,9 @@
   },
   "stepInput": {
     "stepPlaceholder": "Step {number}: Describe the step...",
-    "stepPlaceholderShort": "Step {number}"
+    "stepPlaceholderShort": "Step {number}",
+    "recipeSuggestions": "Recipe suggestions",
+    "ingredientSuggestions": "Ingredient suggestions"
   },
   "stepIngredients": {
     "rowLabel": "Linked ingredients",
@@ -272,14 +355,15 @@
   },
   "toasts": {
     "imported": "Recipe imported",
-    "converted": "Measurements converted",
-    "convertedDescription": "Recipe converted to {system} units",
-    "failed": "Recipe operation failed",
     "failedDescription": "Something went wrong while processing your recipe. Check the browser console for technical details.",
-    "batchImported": "Recipes imported",
-    "batchImportedDescription": "{count} recipes imported from archive",
+    "incomplete": "This recipe may be incomplete. Check it against the source.",
+    "notARecipe": "This page doesn't look like a recipe.",
+    "privateAddress": "Imports from private network addresses are not allowed on this server.",
     "view": "View",
-    "open": "Open"
+    "open": "Open",
+    "deleteKept": "{count, plural, one {# recipe was} other {# recipes were}} changed by someone else and kept.",
+    "deleted": "Recipe deleted",
+    "deletedDescription": "This recipe has been removed."
   },
   "tags": {
     "panel": {
@@ -294,9 +378,23 @@
     "servings": "Servings",
     "serving": "{count, plural, one {# serving} other {# servings}}",
     "stepCounter": "{current} / {total}",
-    "swipeSteps": "Swipe to navigate steps",
-    "swipeIngredients": "Swipe left for ingredients",
-    "swipeBackToSteps": "Swipe right for steps"
+    "readyAt": "Ready around {time}",
+    "timers": "Timers",
+    "nextStep": "Next step",
+    "stepLabel": "Step {number}",
+    "previousStep": "Previous step",
+    "startTimer": "Start a {duration} timer",
+    "pauseTimer": "Pause timer, {time} left",
+    "resumeTimer": "Resume timer, {time} left",
+    "dismissTimer": "Dismiss timer",
+    "restartTimer": "Restart timer",
+    "notificationsOff": "Notifications are off for Norish, so timers only ring while the app is open.",
+    "decreaseTimer": "Take {time} off",
+    "increaseTimer": "Add {time}",
+    "openTimer": "{timer}, open {recipe} in cook mode",
+    "openTimerAtStep": "{timer}, open {recipe} in cook mode at step {number}",
+    "timersLeft": "Timers, {time} left",
+    "spokenTime": "{hours, plural, =0 {} one {# hour } other {# hours }}{minutes, plural, =0 {} one {# minute } other {# minutes }}{seconds, plural, =0 {} one {# second } other {# seconds }}"
   },
   "enrichment": {
     "failed": "Enrichment failed",
@@ -312,19 +410,214 @@
       "auto-categorization": "Auto-categorization",
       "nutrition-estimation": "Nutrition estimation",
       "recipe-provenance": "Recipe Provenance",
-      "ingredient-linking": "Ingredient Linking"
+      "ingredient-linking": "Ingredient Linking",
+      "image-generation": "Image Generation"
     }
   },
   "provenance": {
     "title": "Provenance",
     "region": "Region",
-    "cuisines": "Cuisines",
-    "inferring": "Working out where this recipe comes from…",
-    "noInfo": "No provenance information yet",
-    "inferWithAI": "Work out with AI"
+    "cuisines": "Cuisines"
   },
   "import": {
     "alreadyExists": "You already have this recipe",
     "openExisting": "Open"
+  },
+  "glanceBar": {
+    "totalTime": "Total time",
+    "servings": "{count, plural, one {serving} other {servings}}"
+  },
+  "cookingTime": {
+    "title": "Cooking time",
+    "prep": "Prep",
+    "cook": "Cook",
+    "other": "Other time",
+    "total": "Total"
+  },
+  "cookbooks": {
+    "addCookbook": "Add cookbook",
+    "createTitle": "New cookbook",
+    "editTitle": "Edit cookbook",
+    "titleLabel": "Title",
+    "titlePlaceholder": "e.g. Weeknight dinners",
+    "options": "Cookbook options",
+    "deleteTitle": "Delete cookbook",
+    "deleteConfirm": "Are you sure you want to delete \"{title}\"?",
+    "deleteKeepsRecipes": "The recipes it holds stay in your library.",
+    "recipeCount": "{count, plural, one {# recipe} other {# recipes}}",
+    "empty": "No recipes yet",
+    "singular": "Cookbook",
+    "notFound": "Cookbook not found",
+    "notFoundHint": "It may have been deleted, or it is not visible to you.",
+    "panelTitle": "Add to cookbook",
+    "newWithRecipe": "New cookbook with this recipe",
+    "noneEditable": "There are no cookbooks you can edit yet.",
+    "cardTitle": "In cookbooks",
+    "removeFromCookbook": "Remove from cookbook",
+    "noMatchingMembers": "No recipes in this cookbook match your filters.",
+    "membersLabel": "Recipes in this cookbook",
+    "showMore": "Show more",
+    "willBeCreated": "Will be created when you save",
+    "manage": "Manage",
+    "addRecipes": "Add recipes",
+    "addRecipesTitle": "Add recipes to {title}",
+    "searchRecipes": "Search recipes",
+    "noRecipesToAdd": "No recipes found.",
+    "addCount": "{count, plural, one {Add # recipe} other {Add # recipes}}",
+    "everythingAlreadyIn": "Every recipe is already in this cookbook.",
+    "coverLabel": "Cover",
+    "chooseImage": "Choose image",
+    "changeImage": "Change image",
+    "removeImage": "Remove image",
+    "imageUploadFailed": "The image could not be uploaded.",
+    "imageNeedsConnection": "Images can be changed once you are back online.",
+    "rename": "Rename",
+    "deleteAlertTitle": "Delete {title}?",
+    "changeCover": "Change cover",
+    "renameTitle": "Rename cookbook",
+    "coverFromLibrary": "Choose from library",
+    "coverFromCamera": "Take photo"
+  },
+  "print": {
+    "title": "Print recipe",
+    "includePhoto": "Include photo",
+    "textSize": "Text size",
+    "print": "Print / Save PDF",
+    "continued": "continued",
+    "perServing": "Per serving"
+  },
+  "selection": {
+    "toolbar": "Selected recipes",
+    "count": "{count} selected",
+    "clear": "Clear selection",
+    "addToCookbook": "Add to cookbook",
+    "remove": "Remove",
+    "newCookbook": "New cookbook",
+    "filedInto": "{count, plural, one {# recipe} other {# recipes}} added to {title}",
+    "filedIntoMany": "{count, plural, one {# recipe} other {# recipes}} added to {cookbooks} cookbooks"
+  },
+  "addRecipe": {
+    "fromLink": "From a link",
+    "fromLinkHint": "Any recipe site or video",
+    "fromPhotos": "From photos",
+    "fromPhotosHint": "Cookbook pages or a screenshot",
+    "fromText": "From text",
+    "fromTextHint": "Paste a recipe or JSON-LD",
+    "writeYourself": "Write it yourself",
+    "writeYourselfHint": "Start from an empty recipe",
+    "fromClipboard": "From your clipboard",
+    "linkTitle": "Import from a link",
+    "textTitle": "Import from text",
+    "photosTitle": "Import from photos",
+    "camera": "Camera",
+    "photoLibrary": "Photo library",
+    "photoCount": "{count, plural, one {# photo, imported as one recipe} other {# photos, imported as one recipe}}",
+    "photoLimits": "Up to {max} photos, JPEG, PNG or WebP",
+    "removePhoto": "Remove photo {number}"
+  },
+  "shareExtension": {
+    "sending": "Sending to Norish…",
+    "sentTitle": "Importing in Norish",
+    "sentBody": "It shows up in your library in a moment.",
+    "savedTitle": "Saved for later",
+    "savedBody": "Norish imports it when your server is reachable.",
+    "signedOut": "Open Norish and sign in first.",
+    "tooOld": "Your Norish server needs an update first.",
+    "noAi": "Importing photos needs AI, which is off on your server.",
+    "failed": "Norish couldn't import this.",
+    "close": "Close",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "text": "Text"
+  },
+  "editor": {
+    "newTitle": "New recipe",
+    "editTitle": "Edit recipe",
+    "recipeName": "Recipe name",
+    "ingredient": "Ingredient",
+    "sectionHeading": "Section heading",
+    "step": "Step",
+    "steps": "Steps",
+    "notesHint": "Start a line with # for a heading; wrap words in **double asterisks** for bold.",
+    "ingredientsHint": "Type ingredients like 2 cups flour; amounts and units are read for you. Start a line with # for a section.",
+    "stepsHint": "Press return for the next step. Type @ to link an ingredient, # for a section.",
+    "addIngredient": "Add ingredient",
+    "removeIngredient": "Remove ingredient",
+    "addStep": "Add step",
+    "removeStep": "Remove step",
+    "addPhoto": "Add photo",
+    "addStepPhoto": "Add step photo",
+    "removePhoto": "Remove photo",
+    "mediaCount": "{images}/{maxImages} photos · {videos}/{maxVideos} videos",
+    "photosOffline": "Photos can be added when you are online.",
+    "tagsAndCategories": "Tags & categories",
+    "categories": "Categories",
+    "tags": "Tags",
+    "tagsHint": "Pick a tag from the list, or create a new one.",
+    "addTag": "Add a tag",
+    "removeNamed": "Remove {name}",
+    "servingsAndTime": "Servings & time",
+    "minutes": "min",
+    "perServing": "per serving, optional",
+    "kcal": "kcal",
+    "grams": "g",
+    "source": "Source",
+    "sourceUrl": "Source URL",
+    "measurementSystem": "Measurement system",
+    "measurementHint": "Detected from your ingredients. Changing it relabels, it does not convert; use Convert after saving.",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "You have unsaved changes.",
+    "keepEditing": "Keep editing",
+    "discard": "Discard"
+  },
+  "picker": {
+    "create": "Create \"{name}\"",
+    "createOffline": "You can create \"{name}\" when you are online.",
+    "tooLong": "Names can have at most {max} characters.",
+    "createFailed": "Could not create \"{name}\". Try again.",
+    "loadFailed": "Could not load the list."
+  },
+  "search": {
+    "sortBestMatch": "Best match",
+    "sortNewest": "Newest",
+    "sortOldest": "Oldest",
+    "sortAZ": "A–Z",
+    "sortZA": "Z–A",
+    "sortLabel": "Sort: {sort}",
+    "ratingChip": "{count}+ stars",
+    "removeFilter": "Remove {filter}",
+    "ingredientFilter": "Ingredient filter",
+    "count": "{count, plural, one {# recipe} other {# recipes}}",
+    "noMatch": "No recipes match “{text}”",
+    "searchAllFields": "Search all fields",
+    "filtersOn": "Filters, {count} on",
+    "matchTitle": "In the title",
+    "matchTag": "Tag:",
+    "matchIngredient": "Ingredient:",
+    "matchStep": "Step {number}:",
+    "searchFor": "Search for “{text}”",
+    "recipes": "Recipes",
+    "narrowTo": "Narrow to",
+    "typeIngredient": "Ingredient",
+    "typeTag": "Tag",
+    "typeCategory": "Category",
+    "recent": "Recent",
+    "quickFilters": "Quick filters",
+    "underThirty": "Under 30 min",
+    "fourAndUp": "4 and up",
+    "editRecent": "Edit “{text}”",
+    "offline": "Search needs a connection"
+  },
+  "savedCopy": {
+    "save": "Save",
+    "saveCookbook": "Save cookbook",
+    "open": "Open copy",
+    "openRecipe": "Open recipe",
+    "openCookbook": "Open cookbook",
+    "notSaved": "The recipe was not saved.",
+    "cookbookNotSaved": "The cookbook was not saved.",
+    "plan": "Plan",
+    "openPlan": "Open plan",
+    "notPlanned": "The recipe was not added to the plan.",
+    "sharedBy": "Shared by {name}"
   }
 }

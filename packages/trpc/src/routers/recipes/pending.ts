@@ -1,45 +1,55 @@
 import type { Job } from "bullmq";
 
-import type { RecipeImportJobData } from "@norish/queue/contracts/job-types";
 import type { PendingRecipeDTO } from "@norish/shared/contracts";
 import { getQueues } from "@norish/queue/registry";
-import { getRecipePermissionPolicy } from "@norish/shared-server/config/server-config-loader";
 import { trpcLogger as log } from "@norish/shared-server/logger";
 
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
+import { canViewImportOf } from "./helpers";
+
+const RUNNING_STATES = ["waiting", "active", "delayed"] as const;
+
+type ImportJob = Job<{ userId: string }>;
 
 const getPending = authedProcedure.query(async ({ ctx }) => {
   log.debug({ userId: ctx.user.id }, "Fetching pending recipe imports");
 
-  const policy = await getRecipePermissionPolicy();
   const queues = getQueues();
 
-  const jobs = await queues.recipeImport.getJobs(["waiting", "active", "delayed"]);
+  // Every import kind has a placeholder card, so a reread must list them all.
+  const [urlJobs, imageJobs, pasteJobs] = await Promise.all([
+    queues.recipeImport.getJobs([...RUNNING_STATES]),
+    queues.imageImport.getJobs([...RUNNING_STATES]),
+    queues.pasteImport.getJobs([...RUNNING_STATES]),
+  ]);
+  // Each import is its account's, in the household that account is in now.
+  const viewable = new Set<string>();
 
-  const filteredJobs = jobs.filter((job: Job<RecipeImportJobData>) => {
-    const data = job.data;
+  for (const userId of new Set(
+    [...urlJobs, ...imageJobs, ...pasteJobs].map((j) => j.data.userId)
+  )) {
+    if (await canViewImportOf(ctx, userId)) viewable.add(userId);
+  }
+  const visible = (job: ImportJob): boolean => viewable.has(job.data.userId);
 
-    switch (policy.view) {
-      case "everyone":
-        // Everyone can see all pending imports
-        return true;
-      case "household":
-        // User can only see jobs from their household
-        return data.householdKey === ctx.householdKey;
-      case "owner":
-        // User can only see their own jobs
-        return data.userId === ctx.user.id;
-    }
-
-    return false;
-  });
-
-  const pendingRecipes: PendingRecipeDTO[] = filteredJobs.map((job: Job<RecipeImportJobData>) => ({
-    recipeId: job.data.recipeId,
-    url: job.data.url,
-    addedAt: job.timestamp,
-  }));
+  const pendingRecipes: PendingRecipeDTO[] = [
+    ...urlJobs.filter(visible).map((job) => ({
+      recipeId: job.data.recipeId,
+      url: job.data.url,
+      addedAt: job.timestamp,
+    })),
+    ...imageJobs.filter(visible).map((job) => ({
+      recipeId: job.data.recipeId,
+      url: "",
+      addedAt: job.timestamp,
+    })),
+    ...pasteJobs
+      .filter(visible)
+      .flatMap((job) =>
+        job.data.recipeIds.map((recipeId) => ({ recipeId, url: "", addedAt: job.timestamp }))
+      ),
+  ];
 
   log.debug({ userId: ctx.user.id, count: pendingRecipes.length }, "Found pending recipe imports");
 

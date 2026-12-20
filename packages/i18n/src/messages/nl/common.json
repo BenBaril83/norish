@@ -12,6 +12,8 @@
     "apply": "Toepassen",
     "reset": "Resetten",
     "clear": "Wissen",
+    "selectAll": "Alles selecteren",
+    "deselectAll": "Niets selecteren",
     "confirm": "Bevestigen",
     "back": "Terug",
     "next": "Volgende",
@@ -25,27 +27,29 @@
     "aiImport": "AI Importeren",
     "importWithAI": "Importeren met AI",
     "goHome": "Ga naar home",
-    "test": "Test",
+    "test": "Testen",
     "format": "Formatteren",
-    "restoreDefaults": "Resetten",
-    "saveChanges": "Wijzigingen opslaan",
-    "revealSecret": "Geheim tonen",
-    "hideSecret": "Geheim verbergen",
-    "enterNewValue": "Nieuwe waarde invoeren",
-    "cancelEditing": "Bewerking annuleren"
+    "saveChanges": "Wijzigingen opslaan"
+  },
+  "secret": {
+    "reveal": "Geheim tonen",
+    "hide": "Geheim verbergen",
+    "clear": "Opgeslagen waarde verwijderen",
+    "keepsCurrent": "Laat leeg om de opgeslagen waarde te behouden."
   },
   "status": {
     "loading": "Laden...",
     "saving": "Opslaan...",
-    "deleting": "Verwijder...",
     "error": "Fout",
     "success": "Succes",
     "noResults": "Geen resultaten gevonden",
-    "changing": "Wijzigen..."
+    "changing": "Wijzigen...",
+    "copied": "Gekopieerd"
   },
   "filters": {
     "title": "Filters",
     "search": "Zoeken",
+    "searchIn": "Zoeken in",
     "sort": "Sorteren",
     "mode": "Modus",
     "modeAll": "Alles",
@@ -54,21 +58,20 @@
     "searchTags": "Zoek tags",
     "favoritesAndRating": "Favorieten & Beoordeling",
     "favorites": "Favorieten",
+    "pantry": "Voorraadkast",
+    "pantryOnly": "Ingrediënten in huis",
     "cookingTime": "Kooktijd",
     "cookingTimeUnder15": "<15 min",
     "cookingTimeUnder30": "<30 min",
     "cookingTimeUnder60": "<60 min",
     "cookingTimeUnder120": "<120 min",
+    "from": "Van",
     "categories": "Categorieën",
-    "category": {
-      "breakfast": "Ontbijt",
-      "lunch": "Lunch",
-      "dinner": "Diner",
-      "snack": "Snack"
-    },
     "sortByTitle": "Titel",
     "sortByDate": "Datum",
-    "clearFilters": "Filters wissen"
+    "clearFilters": "Filters wissen",
+    "minRating": "Minimale beoordeling",
+    "minRatingStars": "Minstens {count} van de 5"
   },
   "time": {
     "minutes": "min",
@@ -76,12 +79,16 @@
   },
   "validation": {
     "required": "Dit veld is verplicht",
-    "invalidUrl": "Voer een geldige URL in"
+    "invalidUrl": "Voer een geldige URL in",
+    "invalidEmail": "Voer een geldig e-mailadres in"
   },
   "errors": {
     "operationFailed": "Bewerking mislukt",
     "nameCannotBeEmpty": "Naam mag niet leeg zijn",
-    "technicalDetails": "Er ging iets mis. Bekijk de browserconsole voor technische details."
+    "technicalDetails": "Er ging iets mis. Bekijk de browserconsole voor technische details.",
+    "noAnswer": "De server gaf geen antwoord. Probeer het opnieuw.",
+    "notInDemo": "Niet beschikbaar in de demo.",
+    "demoRateLimited": "Te veel wijzigingen, probeer het later opnieuw."
   },
   "slots": {
     "breakfast": "Ontbijt",
@@ -92,12 +99,9 @@
   },
   "connection": {
     "connecting": "Verbinden met Norish...",
-    "checkInternet": "Controleer uw internetverbinding",
-    "offlineBanner": "Je bent offline, opgeslagen gegevens worden getoond",
-    "serverUnreachableBanner": "Kan de Norish-server niet bereiken, opgeslagen gegevens worden getoond",
     "live": "Verbonden",
     "offline": "Offline",
-    "openDetails": "Connection details"
+    "openDetails": "Verbindingsdetails"
   },
   "language": {
     "title": "Taal"
@@ -106,15 +110,24 @@
     "code": "404",
     "title": "Nora is in de war.",
     "message": "Ze snuffelt rond om te vinden waar je naartoe wilde.",
-    "imageAlt": "Nora kijkt verward"
+    "imageAlt": "Nora kijkt verward",
+    "shareLink": "Deze link werkt niet meer."
+  },
+  "errorPage": {
+    "title": "Er ging iets mis.",
+    "message": "Norish liep op deze pagina tegen een fout aan.",
+    "retry": "Opnieuw proberen"
   },
   "import": {
     "url": {
       "title": "Recept importeren",
       "label": "Recept URL",
-      "placeholder": "https://example.com/your-recipe",
+      "placeholder": "https://example.com/jouw-recept",
       "failed": "Importeren van recept mislukt",
       "failedWithAI": "Importeren van recept met AI mislukt"
+    },
+    "clipboard": {
+      "title": "Recept importeren van de link die je hebt gekopieerd?"
     },
     "paste": {
       "title": "Importeren vanuit klembord",
@@ -132,7 +145,7 @@
       "title": "Importeren vanuit afbeelding",
       "dropzone": "Sleep afbeeldingen hierheen of klik om te bladeren",
       "paste": "om te plakken",
-      "formats": "Ondersteunt JPG, PNG, WebP. Maximaal 10MB per bestand.",
+      "formats": "Ondersteunt JPG, PNG, WebP, PDF. Maximaal 10MB per bestand.",
       "invalidType": "Ongeldig bestandstype",
       "notSupported": "{name} is geen ondersteund afbeeldingsformaat",
       "tooLarge": "Bestand te groot",
@@ -143,10 +156,7 @@
       "analyzing": "Afbeeldingen analyseren, even geduld...",
       "failed": "Importeren mislukt",
       "selectedCount": "{count} afbeeldingen geselecteerd - ze worden gecombineerd als één recept",
-      "library": "Bibliotheek",
-      "takePhoto": "Foto maken",
-      "counter": "{count} / {max} foto's",
-      "importFromCount": "Importeren van {count, plural, one {# foto} other {# foto's}}"
+      "library": "Bibliotheek"
     },
     "menu": {
       "description": "Importeer via een URL, scan een foto of begin vanaf nul."
@@ -171,16 +181,21 @@
     "daily": "Dagelijks",
     "weekly": "Wekelijks",
     "monthly": "Maandelijks",
+    "yearly": "Jaarlijks",
     "day": "dag",
     "days": "dagen",
     "week": "week",
     "weeks": "weken",
     "month": "maand",
     "months": "maanden",
+    "year": "jaar",
+    "years": "jaar",
     "next": "Volgende:",
-    "every": "Elke",
-    "everyOther": "Om de",
-    "on": "op",
+    "everyDay": "{interval, plural, =1 {Elke dag} =2 {Om de dag} other {Elke # dagen}}",
+    "everyWeek": "{interval, plural, =1 {Elke week} =2 {Om de week} other {Elke # weken}}",
+    "everyMonth": "{interval, plural, =1 {Elke maand} =2 {Om de maand} other {Elke # maanden}}",
+    "everyYear": "{interval, plural, =1 {Elk jaar} =2 {Om het jaar} other {Elke # jaar}}",
+    "onWeekday": "{repeat} op {weekday}",
     "today": "vandaag",
     "tomorrow": "morgen",
     "weekdays": {
@@ -207,65 +222,68 @@
   },
   "timer": {
     "done": "Klaar",
+    "paused": "Gepauzeerd",
     "done_action": "Klaar",
     "one": "Timer",
     "other": "Timers",
-    "label_one": "1 Timer",
-    "label_other": "{count} Timers",
-    "notification_title": "Timer afgelopen",
-    "notification_body": "{label} is klaar!",
+    "label_one": "1 timer",
+    "label_other": "{count} timers",
+    "notification_body": "Timer afgelopen",
     "notifications_disabled": "Meldingen zijn uitgeschakeld",
-    "notifications_disabled_hint": "Schakel meldingen in via je browserinstellingen om waarschuwingen te ontvangen wanneer timers op de achtergrond aflopen."
+    "notifications_disabled_hint": "Schakel meldingen in via je browserinstellingen om waarschuwingen te ontvangen wanneer timers op de achtergrond aflopen.",
+    "more": "+{count} meer"
   },
   "offlineStatus": {
-    "title": "Connection & offline",
+    "title": "Verbinding & offline",
     "connection": {
-      "heading": "Connection",
-      "live": "Live",
+      "heading": "Verbinding",
+      "live": "Verbonden",
       "offline": "Offline",
-      "forced": "Offline (forced)",
-      "liveDescription": "Connected to Norish. Changes sync as you make them.",
-      "offlineDescription": "Can't reach Norish. Showing cached data; changes are queued and sync when you're back.",
-      "forcedDescription": "Offline is forced for development. The backend is reachable but every request is blocked.",
+      "forced": "Offline (geforceerd)",
+      "liveDescription": "Verbonden met Norish. Wijzigingen worden meteen gesynchroniseerd.",
+      "offlineDescription": "Kan Norish niet bereiken. Opgeslagen gegevens worden getoond; wijzigingen komen in de wachtrij en worden gesynchroniseerd zodra je weer online bent.",
+      "forcedDescription": "Offline is geforceerd voor ontwikkeling. De backend is bereikbaar, maar elk verzoek wordt geblokkeerd.",
       "devBadge": "dev"
     },
     "cache": {
-      "heading": "Offline cache",
-      "recipes": "Recipes",
-      "groceries": "Groceries",
-      "stores": "Stores",
-      "planned": "This week",
-      "dataAge": "Data from {when}",
-      "dataAgeUnknown": "Not warmed yet",
-      "wipe": "Clear cached data",
-      "wipeConfirmBody": "Remove the offline copy of your recipes, groceries, stores and plan? Your queued changes are kept.",
-      "wipeConfirmOfflineBody": "You're offline — clearing now leaves nothing to show until you reconnect. Your queued changes are kept.",
-      "wipeConfirm": "Clear",
-      "wipeCancel": "Keep"
+      "heading": "Offlinecache",
+      "recipes": "Recepten",
+      "cookbooks": "Kookboeken",
+      "groceries": "Boodschappen",
+      "stores": "Winkels",
+      "planned": "Deze week",
+      "dataAge": "Bijgewerkt {when}",
+      "dataAgeUnknown": "Nog niet gevuld",
+      "wipe": "Opgeslagen gegevens wissen",
+      "wipeConfirmBody": "De offline kopie van je recepten, boodschappen, winkels en planning verwijderen? Je wijzigingen in de wachtrij blijven bewaard.",
+      "wipeConfirmOfflineBody": "Je bent offline. Als je nu wist, is er niets meer te zien tot je weer verbinding hebt. Je wijzigingen in de wachtrij blijven bewaard.",
+      "wipeConfirm": "Wissen",
+      "wipeCancel": "Behouden"
     },
     "outbox": {
-      "heading": "Queued changes",
-      "empty": "Nothing queued — everything's synced.",
-      "pending": "{count, plural, =0 {No changes waiting} one {# change waiting} other {# changes waiting}}",
-      "syncing": "{count, plural, =0 {Syncing} one {Syncing # change} other {Syncing # changes}}",
-      "syncNow": "Sync now",
-      "retryAll": "Retry all",
-      "discardAll": "Discard all",
-      "discardConfirmBody": "{count, plural, one {Permanently discard # queued change? It won't be sent.} other {Permanently discard # queued changes? They won't be sent.}}",
-      "discardConfirm": "Discard",
-      "discardCancel": "Keep",
+      "heading": "Wijzigingen in de wachtrij",
+      "empty": "Niets in de wachtrij, alles is gesynchroniseerd.",
+      "pending": "{count, plural, =0 {Geen wachtende wijzigingen} one {# wijziging wacht} other {# wijzigingen wachten}}",
+      "syncing": "{count, plural, =0 {Synchroniseren} one {# wijziging synchroniseren} other {# wijzigingen synchroniseren}}",
+      "syncNow": "Nu synchroniseren",
+      "retryAll": "Alles opnieuw proberen",
+      "otherHousehold": "Sommige wijzigingen zijn gemaakt voor een ander huishouden. „Alles opnieuw proberen” stuurt ze naar het huishouden waar je nu in zit.",
+      "discardAll": "Alles verwerpen",
+      "discardConfirmBody": "{count, plural, one {# wijziging in de wachtrij definitief verwerpen? Deze wordt niet verzonden.} other {# wijzigingen in de wachtrij definitief verwerpen? Ze worden niet verzonden.}}",
+      "discardConfirm": "Verwerpen",
+      "discardCancel": "Behouden",
       "status": {
-        "pending": "Syncing",
-        "parked": "Needs attention",
+        "pending": "Synchroniseren",
+        "parked": "Vraagt aandacht",
         "conflicted": "Conflict"
       }
     },
     "devToggle": {
-      "heading": "Developer",
-      "force": "Force offline",
-      "description": "Blocks the backend transport to exercise the offline runtime. Dev builds only.",
-      "on": "On",
-      "off": "Off"
+      "heading": "Ontwikkelaar",
+      "force": "Offline forceren",
+      "description": "Blokkeert het backendtransport om de offline-runtime te testen. Alleen in dev-builds.",
+      "on": "Aan",
+      "off": "Uit"
     }
   },
   "offlineFallback": {
@@ -279,5 +297,85 @@
   "queuedOffline": {
     "title": "Je bent offline",
     "description": "In de wachtrij gezet — Norish maakt dit automatisch af zodra je weer online bent."
+  },
+  "changedElsewhere": {
+    "title": "Niet opgeslagen: het is eerst ergens anders gewijzigd"
+  },
+  "lateAnswer": {
+    "title": "De server antwoordde laat: het is toch gelukt."
+  },
+  "storageUnavailable": {
+    "title": "Opslag niet beschikbaar",
+    "description": "Norish kon de sleutelhanger van deze iPhone niet lezen.",
+    "badgeLabel": "Opslag niet beschikbaar. Tik om opnieuw af te spelen."
+  },
+  "aiKeyRejected": {
+    "title": "Een AI-sleutel werkt niet meer",
+    "description": "De provider weigert de API-sleutel voor {blocks} sinds {since}. Sla een nieuwe sleutel op om die AI-functies weer te laten werken.",
+    "openSettings": "Instellingen openen"
+  },
+  "household": {
+    "adminTransferred": "Adminrechten overgedragen aan {name}",
+    "unknownMember": "Onbekend",
+    "removedTitle": "Verwijderd uit huishouden",
+    "removedDescription": "Een admin heeft je uit het huishouden verwijderd.",
+    "renameRefused": "Het huishouden is niet hernoemd.",
+    "joinRefused": {
+      "invalidCode": "Die join code is niet geldig.",
+      "expired": "Die join code is verlopen. Vraag om een nieuwe.",
+      "alreadyMember": "Je zit al in dit huishouden.",
+      "shared": "Verlaat eerst je huishouden om bij een ander te komen.",
+      "busy": "Dat huishouden was net iets aan het wijzigen. Probeer het opnieuw.",
+      "tooManyTries": "Te veel join codes geprobeerd. Probeer het later opnieuw."
+    },
+    "shares": {
+      "accepted": "Deling geaccepteerd",
+      "refused": {
+        "gone": "Deze uitnodiging werkt niet meer.",
+        "used": "Deze uitnodiging is al gebruikt.",
+        "expired": "Deze uitnodiging is verlopen.",
+        "own": "Deze uitnodiging komt van dit huishouden.",
+        "already": "Dit huishouden deelt al met jullie.",
+        "notAdmin": "Alleen de beheerder van het huishouden kan accepteren."
+      },
+      "failed": {
+        "create": "De deling is niet gemaakt.",
+        "invite": "Er is geen nieuwe uitnodigingslink gemaakt.",
+        "change": "De deling is niet gewijzigd.",
+        "extend": "De deling is niet verlengd.",
+        "end": "De deling is niet gestopt.",
+        "accept": "De deling is niet geaccepteerd."
+      },
+      "what": {
+        "recipes": "Recepten",
+        "mealPlan": "Maaltijdplanning"
+      },
+      "durations": {
+        "1day": "1 dag",
+        "1week": "1 week",
+        "1month": "1 maand",
+        "1year": "1 jaar",
+        "forever": "Voor altijd"
+      },
+      "until": "Tot {date, date, medium}",
+      "hoursLeft": "Nog {hours} u",
+      "expired": "Verlopen"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Foto kiezen mislukt",
+    "pickFailedMessage": "Probeer het opnieuw of kies een andere foto.",
+    "cameraDeniedTitle": "Cameratoegang staat uit",
+    "cameraDeniedMessage": "Sta cameratoegang toe in Instellingen om een foto te maken.",
+    "openSettings": "Instellingen openen"
+  },
+  "links": {
+    "openInApp": "Openen in app",
+    "otherServer": "Deze link hoort bij een andere server.",
+    "offline": "Deze link heeft een verbinding nodig"
+  },
+  "completions": {
+    "label": "Aanvullingen",
+    "fill": "Vul {text} in"
   }
 }

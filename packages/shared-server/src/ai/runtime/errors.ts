@@ -11,7 +11,8 @@
  * how Norish reacts to it.
  */
 
-import { APICallError, NoObjectGeneratedError } from "ai";
+import { InvalidResponseDataError } from "@ai-sdk/provider";
+import { APICallError, NoImageGeneratedError, NoObjectGeneratedError, RetryError } from "ai";
 
 export abstract class AIError extends Error {
   /** Whether the same request could succeed on a retry, without operator action. */
@@ -78,15 +79,86 @@ function describeAPICallError(error: APICallError): string {
   return error.message;
 }
 
-/** A timeout from `AbortSignal.timeout` or the shared transport. */
+/**
+ * The provider's own failure: read through a typed AI error to its cause, and
+ * through the SDK's RetryError to the last attempt's error.
+ */
+function providerFailure(error: unknown): unknown {
+  const cause = error instanceof AIError ? error.cause : error;
+
+  return RetryError.isInstance(cause) ? cause.lastError : cause;
+}
+
+const TIMEOUT_NAMES = new Set(["TimeoutError", "HeadersTimeoutError", "BodyTimeoutError"]);
+
+/** A timeout from `AbortSignal.timeout` or the shared transport, or an aborted request. */
 function isTimeout(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (error.name === "TimeoutError" ||
-      error.name === "AbortError" ||
-      error.name === "HeadersTimeoutError" ||
-      error.name === "BodyTimeoutError")
-  );
+  return error instanceof Error && (error.name === "AbortError" || TIMEOUT_NAMES.has(error.name));
+}
+
+/**
+ * Whether a request ran out of time, as opposed to a stopped job or any other
+ * failure. Reads through a typed AI error to its cause.
+ */
+export function isTimedOut(error: unknown): boolean {
+  const cause = error instanceof AIError ? error.cause : error;
+
+  return cause instanceof Error && TIMEOUT_NAMES.has(cause.name);
+}
+
+/**
+ * Statuses that say the provider rejected the *shape* of the request rather
+ * than the caller, the credential, or its own health — the class a refused
+ * structured-output request falls into.
+ *
+ * OpenRouter answers 404 ("no endpoints available matching your guardrail
+ * restrictions") when no permitted upstream can serve a required parameter, so
+ * a missing capability arrives looking like a wrong URL (#538). Both readings
+ * are worth one plain-JSON retry and neither is worth a queue retry, so they
+ * are classified together.
+ */
+export function isRequestShapeRejection(error: unknown): boolean {
+  const cause = providerFailure(error);
+
+  if (!APICallError.isInstance(cause)) return false;
+
+  const status = cause.statusCode;
+
+  return status === 400 || status === 404 || status === 422 || status === 501;
+}
+
+/**
+ * Whether the provider refused the credential itself, as opposed to the
+ * request or its own health — the one failure an administrator can only fix
+ * by typing a different key. Reads through a typed AI error to its cause.
+ */
+export function isCredentialRejection(error: unknown): boolean {
+  const cause = providerFailure(error);
+
+  if (!APICallError.isInstance(cause)) return false;
+
+  return cause.statusCode === 401 || cause.statusCode === 403;
+}
+
+/**
+ * How long the provider asked to be left alone before trying again, when it
+ * refused a request for its rate limit (429), from its `retry-after-ms` or
+ * `retry-after` header; null for any other failure. A provider that gives no
+ * header gets a guess of fifteen seconds.
+ */
+export function rateLimitWaitMs(error: unknown): number | null {
+  const cause = providerFailure(error);
+
+  if (!APICallError.isInstance(cause) || cause.statusCode !== 429) return null;
+
+  const headers = cause.responseHeaders ?? {};
+  const ms = Number(headers["retry-after-ms"]);
+  const seconds = Number(headers["retry-after"]);
+
+  if (Number.isFinite(ms) && ms > 0) return ms;
+  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+
+  return 15_000;
 }
 
 /**
@@ -96,8 +168,25 @@ function isTimeout(error: unknown): boolean {
 export function toAIError(error: unknown): AIError {
   if (error instanceof AIError) return error;
 
+  // The SDK's own retries gave up: classify the last attempt, so a 429 stays a rate limit (#645).
+  if (RetryError.isInstance(error)) return toAIError(error.lastError);
+
   if (NoObjectGeneratedError.isInstance(error)) {
     return new AIResponseError("The model's response did not match the expected shape.", {
+      cause: error,
+    });
+  }
+
+  if (NoImageGeneratedError.isInstance(error)) {
+    // The provider answered but produced no usable image — the image-model
+    // sibling of a schema mismatch, and just as worth a retry.
+    return new AIResponseError("The model returned no usable image.", { cause: error });
+  }
+
+  if (InvalidResponseDataError.isInstance(error)) {
+    // The Decision Model answered, but not every question, or not with a
+    // usable distribution — the evaluation sibling of a schema mismatch.
+    return new AIResponseError("The Decision Model's answers did not match the questions asked.", {
       cause: error,
     });
   }

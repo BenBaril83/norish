@@ -141,6 +141,7 @@ export function reconcile(input: {
   // First pairing: link an untracked reminder to an untracked grocery with the
   // same text instead of duplicating both.
   const availableReminders = [...unlinkedReminders];
+
   for (const grocery of unlinkedGroceries) {
     const key = normalizeText(grocery.text);
     const matchIndex = availableReminders.findIndex((r) => normalizeText(r.title) === key);

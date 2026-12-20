@@ -12,6 +12,8 @@
     "apply": "Применить",
     "reset": "Сбросить",
     "clear": "Очистить",
+    "selectAll": "Выбрать все",
+    "deselectAll": "Снять выбор",
     "confirm": "Подтвердить",
     "back": "Назад",
     "next": "Далее",
@@ -27,25 +29,27 @@
     "goHome": "На главную",
     "test": "Тест",
     "format": "Форматировать",
-    "restoreDefaults": "Восстановить по умолчанию",
-    "saveChanges": "Сохранить изменения",
-    "revealSecret": "Показать секрет",
-    "hideSecret": "Скрыть секрет",
-    "enterNewValue": "Введите новое значение",
-    "cancelEditing": "Отменить редактирование"
+    "saveChanges": "Сохранить изменения"
+  },
+  "secret": {
+    "reveal": "Показать секрет",
+    "hide": "Скрыть секрет",
+    "clear": "Удалить сохранённое значение",
+    "keepsCurrent": "Оставьте поле пустым, чтобы сохранить записанное значение."
   },
   "status": {
     "loading": "Загрузка...",
     "saving": "Сохранение...",
-    "deleting": "Удаление...",
     "error": "Ошибка",
     "success": "Успешно",
     "noResults": "Ничего не найдено",
-    "changing": "Изменение…"
+    "changing": "Изменение…",
+    "copied": "Скопировано"
   },
   "filters": {
     "title": "Фильтры",
     "search": "Поиск",
+    "searchIn": "Искать в",
     "sort": "Сортировка",
     "mode": "Режим",
     "modeAll": "Все",
@@ -54,21 +58,20 @@
     "searchTags": "Поиск тегов",
     "favoritesAndRating": "Избранное и рейтинг",
     "favorites": "Избранное",
+    "pantry": "Кладовая",
+    "pantryOnly": "Ингредиенты дома",
     "cookingTime": "Время приготовления",
     "cookingTimeUnder15": "<15 мин",
     "cookingTimeUnder30": "<30 мин",
     "cookingTimeUnder60": "<60 мин",
     "cookingTimeUnder120": "<120 мин",
+    "from": "От",
     "categories": "Категории",
-    "category": {
-      "breakfast": "Завтрак",
-      "lunch": "Обед",
-      "dinner": "Ужин",
-      "snack": "Перекус"
-    },
     "sortByTitle": "Название",
     "sortByDate": "Дата",
-    "clearFilters": "Очистить фильтры"
+    "clearFilters": "Очистить фильтры",
+    "minRating": "Минимальная оценка",
+    "minRatingStars": "Не менее {count} из 5"
   },
   "time": {
     "minutes": "мин",
@@ -76,7 +79,8 @@
   },
   "validation": {
     "required": "Это поле обязательно",
-    "invalidUrl": "Введите корректный URL"
+    "invalidUrl": "Введите корректный URL",
+    "invalidEmail": "Введите действительный адрес электронной почты"
   },
   "slots": {
     "breakfast": "Завтрак",
@@ -87,12 +91,9 @@
   },
   "connection": {
     "connecting": "Подключение к Norish...",
-    "checkInternet": "Пожалуйста, проверьте подключение к интернету",
-    "offlineBanner": "Вы офлайн, показываем сохранённые данные",
-    "serverUnreachableBanner": "Не удаётся связаться с сервером Norish, показываем сохранённые данные",
     "live": "На связи",
     "offline": "Не в сети",
-    "openDetails": "Connection details"
+    "openDetails": "Подробности подключения"
   },
   "language": {
     "title": "Язык"
@@ -101,7 +102,13 @@
     "code": "404",
     "title": "Нора в замешательстве.",
     "message": "Она принюхивается, чтобы понять, куда вы хотели попасть.",
-    "imageAlt": "Озадаченная Нора"
+    "imageAlt": "Озадаченная Нора",
+    "shareLink": "Эта ссылка больше не работает."
+  },
+  "errorPage": {
+    "title": "Что-то пошло не так.",
+    "message": "Norish столкнулся с ошибкой на этой странице.",
+    "retry": "Повторить"
   },
   "import": {
     "url": {
@@ -110,6 +117,9 @@
       "placeholder": "https://example.com/your-recipe",
       "failed": "Не удалось импортировать рецепт",
       "failedWithAI": "Не удалось импортировать рецепт с помощью ИИ"
+    },
+    "clipboard": {
+      "title": "Импортировать рецепт по скопированной ссылке?"
     },
     "paste": {
       "title": "Импорт из текста",
@@ -127,7 +137,7 @@
       "title": "Импорт из изображения",
       "dropzone": "Перетащите изображения сюда или нажмите для выбора",
       "paste": "для вставки",
-      "formats": "Поддерживаются JPG, PNG, WebP. Максимум 10 МБ на файл.",
+      "formats": "Поддерживаются JPG, PNG, WebP, PDF. Максимум 10 МБ на файл.",
       "invalidType": "Недопустимый тип файла",
       "notSupported": "{name} не поддерживается",
       "tooLarge": "Файл слишком большой",
@@ -138,10 +148,7 @@
       "analyzing": "Анализ изображений, пожалуйста подождите...",
       "failed": "Ошибка импорта",
       "selectedCount": "Выбрано {count} изображений — они будут объединены в один рецепт",
-      "library": "Галерея",
-      "takePhoto": "Сделать фото",
-      "counter": "{count} / {max} фото",
-      "importFromCount": "Импорт из {count, plural, one {# фото} few {# фото} many {# фото} other {# фото}}"
+      "library": "Галерея"
     },
     "menu": {
       "description": "Импортируйте по URL, отсканируйте фото или начните с нуля."
@@ -166,16 +173,21 @@
     "daily": "Ежедневно",
     "weekly": "Еженедельно",
     "monthly": "Ежемесячно",
+    "yearly": "Ежегодно",
     "day": "день",
     "days": "дней",
     "week": "неделя",
     "weeks": "недель",
     "month": "месяц",
     "months": "месяцев",
+    "year": "год",
+    "years": "лет",
     "next": "Следующее:",
-    "every": "Каждый",
-    "everyOther": "Каждый второй",
-    "on": "в",
+    "everyDay": "{interval, plural, =1 {Каждый день} =2 {Через день} one {Раз в # день} few {Раз в # дня} other {Раз в # дней}}",
+    "everyWeek": "{interval, plural, =1 {Каждую неделю} =2 {Раз в две недели} one {Раз в # неделю} few {Раз в # недели} other {Раз в # недель}}",
+    "everyMonth": "{interval, plural, =1 {Каждый месяц} =2 {Раз в два месяца} one {Раз в # месяц} few {Раз в # месяца} other {Раз в # месяцев}}",
+    "everyYear": "{interval, plural, =1 {Каждый год} =2 {Раз в два года} one {Раз в # год} few {Раз в # года} other {Раз в # лет}}",
+    "onWeekday": "{repeat}, {weekday}",
     "today": "сегодня",
     "tomorrow": "завтра",
     "weekdays": {
@@ -203,69 +215,75 @@
   "errors": {
     "operationFailed": "Операция не выполнена",
     "nameCannotBeEmpty": "Имя не может быть пустым",
-    "technicalDetails": "Что-то пошло не так. Проверьте консоль браузера для получения технических подробностей."
+    "technicalDetails": "Что-то пошло не так. Проверьте консоль браузера для получения технических подробностей.",
+    "noAnswer": "Сервер не ответил. Попробуйте ещё раз.",
+    "notInDemo": "Недоступно в демоверсии.",
+    "demoRateLimited": "Слишком много изменений, попробуйте позже."
   },
   "timer": {
     "done": "Готово",
+    "paused": "На паузе",
     "done_action": "Готово",
     "one": "Таймер",
     "other": "Таймеры",
     "label_one": "1 таймер",
     "label_other": "{count} таймеров",
-    "notification_title": "Таймер завершён",
-    "notification_body": "{label} завершён!",
+    "notification_body": "Таймер завершён",
     "notifications_disabled": "Уведомления отключены",
-    "notifications_disabled_hint": "Включите уведомления в настройках браузера, чтобы получать оповещения при завершении таймеров в фоновом режиме."
+    "notifications_disabled_hint": "Включите уведомления в настройках браузера, чтобы получать оповещения при завершении таймеров в фоновом режиме.",
+    "more": "ещё {count}"
   },
   "offlineStatus": {
-    "title": "Connection & offline",
+    "title": "Подключение и офлайн",
     "connection": {
-      "heading": "Connection",
-      "live": "Live",
-      "offline": "Offline",
-      "forced": "Offline (forced)",
-      "liveDescription": "Connected to Norish. Changes sync as you make them.",
-      "offlineDescription": "Can't reach Norish. Showing cached data; changes are queued and sync when you're back.",
-      "forcedDescription": "Offline is forced for development. The backend is reachable but every request is blocked.",
-      "devBadge": "dev"
+      "heading": "Подключение",
+      "live": "На связи",
+      "offline": "Не в сети",
+      "forced": "Не в сети (принудительно)",
+      "liveDescription": "Подключено к Norish. Изменения синхронизируются сразу.",
+      "offlineDescription": "Не удаётся связаться с Norish. Показаны сохранённые данные; изменения ставятся в очередь и синхронизируются, когда связь вернётся.",
+      "forcedDescription": "Офлайн-режим включён принудительно для разработки. Сервер доступен, но все запросы блокируются.",
+      "devBadge": "разраб."
     },
     "cache": {
-      "heading": "Offline cache",
-      "recipes": "Recipes",
-      "groceries": "Groceries",
-      "stores": "Stores",
-      "planned": "This week",
-      "dataAge": "Data from {when}",
-      "dataAgeUnknown": "Not warmed yet",
-      "wipe": "Clear cached data",
-      "wipeConfirmBody": "Remove the offline copy of your recipes, groceries, stores and plan? Your queued changes are kept.",
-      "wipeConfirmOfflineBody": "You're offline — clearing now leaves nothing to show until you reconnect. Your queued changes are kept.",
-      "wipeConfirm": "Clear",
-      "wipeCancel": "Keep"
+      "heading": "Офлайн-кэш",
+      "recipes": "Рецепты",
+      "cookbooks": "Кулинарные книги",
+      "groceries": "Покупки",
+      "stores": "Магазины",
+      "planned": "Эта неделя",
+      "dataAge": "Обновлено {when}",
+      "dataAgeUnknown": "Ещё не загружено",
+      "wipe": "Очистить сохранённые данные",
+      "wipeConfirmBody": "Удалить офлайн-копию ваших рецептов, покупок, магазинов и плана? Изменения в очереди сохранятся.",
+      "wipeConfirmOfflineBody": "Вы офлайн: если очистить сейчас, до повторного подключения показать будет нечего. Изменения в очереди сохранятся.",
+      "wipeConfirm": "Очистить",
+      "wipeCancel": "Оставить"
     },
     "outbox": {
-      "heading": "Queued changes",
-      "empty": "Nothing queued — everything's synced.",
-      "pending": "{count, plural, =0 {No changes waiting} one {# change waiting} other {# changes waiting}}",
-      "syncing": "{count, plural, =0 {Syncing} one {Syncing # change} other {Syncing # changes}}",
-      "syncNow": "Sync now",
-      "retryAll": "Retry all",
-      "discardAll": "Discard all",
-      "discardConfirmBody": "{count, plural, one {Permanently discard # queued change? It won't be sent.} other {Permanently discard # queued changes? They won't be sent.}}",
-      "discardConfirm": "Discard",
-      "discardCancel": "Keep",
+      "heading": "Изменения в очереди",
+      "empty": "Очередь пуста, всё синхронизировано.",
+      "pending": "{count, plural, =0 {Нет ожидающих изменений} one {# изменение ожидает} few {# изменения ожидают} many {# изменений ожидают} other {# изменения ожидают}}",
+      "syncing": "{count, plural, =0 {Синхронизация} one {Синхронизация # изменения} few {Синхронизация # изменений} many {Синхронизация # изменений} other {Синхронизация # изменения}}",
+      "syncNow": "Синхронизировать сейчас",
+      "retryAll": "Повторить все",
+      "otherHousehold": "Некоторые изменения были сделаны для другого домохозяйства. «Повторить все» отправит их в домохозяйство, в котором вы сейчас.",
+      "discardAll": "Удалить все",
+      "discardConfirmBody": "{count, plural, one {Безвозвратно удалить # изменение из очереди? Оно не будет отправлено.} few {Безвозвратно удалить # изменения из очереди? Они не будут отправлены.} many {Безвозвратно удалить # изменений из очереди? Они не будут отправлены.} other {Безвозвратно удалить # изменения из очереди? Они не будут отправлены.}}",
+      "discardConfirm": "Удалить",
+      "discardCancel": "Оставить",
       "status": {
-        "pending": "Syncing",
-        "parked": "Needs attention",
-        "conflicted": "Conflict"
+        "pending": "Синхронизация",
+        "parked": "Требует внимания",
+        "conflicted": "Конфликт"
       }
     },
     "devToggle": {
-      "heading": "Developer",
-      "force": "Force offline",
-      "description": "Blocks the backend transport to exercise the offline runtime. Dev builds only.",
-      "on": "On",
-      "off": "Off"
+      "heading": "Разработка",
+      "force": "Принудительный офлайн",
+      "description": "Блокирует связь с сервером, чтобы проверить работу офлайн. Только в сборках для разработки.",
+      "on": "Вкл.",
+      "off": "Выкл."
     }
   },
   "offlineFallback": {
@@ -279,5 +297,85 @@
   "queuedOffline": {
     "title": "Вы офлайн",
     "description": "Добавлено в очередь — Norish автоматически завершит это, когда вы снова будете в сети."
+  },
+  "changedElsewhere": {
+    "title": "Не сохранено: сначала изменено в другом месте"
+  },
+  "lateAnswer": {
+    "title": "Сервер ответил с опозданием: всё-таки получилось."
+  },
+  "storageUnavailable": {
+    "title": "Хранилище недоступно",
+    "description": "Norish не смог прочитать связку ключей этого iPhone.",
+    "badgeLabel": "Хранилище недоступно. Нажмите, чтобы повторить."
+  },
+  "aiKeyRejected": {
+    "title": "Ключ ИИ перестал работать",
+    "description": "Провайдер отклоняет API-ключ для {blocks} с {since}. Сохраните новый ключ, чтобы эти функции ИИ снова заработали.",
+    "openSettings": "Открыть настройки"
+  },
+  "household": {
+    "adminTransferred": "Права администратора переданы пользователю {name}",
+    "unknownMember": "Неизвестно",
+    "removedTitle": "Удалены из домохозяйства",
+    "removedDescription": "Администратор удалил вас из домохозяйства.",
+    "renameRefused": "Домохозяйство не переименовано.",
+    "joinRefused": {
+      "invalidCode": "Этот код приглашения недействителен.",
+      "expired": "Срок действия этого кода истёк. Попросите новый.",
+      "alreadyMember": "Вы уже состоите в этом домохозяйстве.",
+      "shared": "Сначала покиньте своё домохозяйство, чтобы присоединиться к другому.",
+      "busy": "Это домохозяйство как раз изменялось. Попробуйте ещё раз.",
+      "tooManyTries": "Слишком много попыток ввести код приглашения. Попробуйте позже."
+    },
+    "shares": {
+      "accepted": "Доступ принят",
+      "refused": {
+        "gone": "Это приглашение больше не работает.",
+        "used": "Это приглашение уже использовано.",
+        "expired": "Срок этого приглашения истёк.",
+        "own": "Это приглашение от этой семейной группы.",
+        "already": "Эта семейная группа уже делится с вами.",
+        "notAdmin": "Принять может только администратор семейной группы."
+      },
+      "failed": {
+        "create": "Доступ не создан.",
+        "invite": "Новая ссылка-приглашение не создана.",
+        "change": "Доступ не изменён.",
+        "extend": "Доступ не продлён.",
+        "end": "Доступ не закрыт.",
+        "accept": "Доступ не принят."
+      },
+      "what": {
+        "recipes": "Рецепты",
+        "mealPlan": "План питания"
+      },
+      "durations": {
+        "1day": "1 день",
+        "1week": "1 неделя",
+        "1month": "1 месяц",
+        "1year": "1 год",
+        "forever": "Навсегда"
+      },
+      "until": "До {date, date, medium}",
+      "hoursLeft": "Осталось {hours} ч",
+      "expired": "Истёк"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Не удалось выбрать фото",
+    "pickFailedMessage": "Попробуйте ещё раз или выберите другое фото.",
+    "cameraDeniedTitle": "Доступ к камере выключен",
+    "cameraDeniedMessage": "Разрешите доступ к камере в настройках, чтобы сделать фото.",
+    "openSettings": "Открыть настройки"
+  },
+  "links": {
+    "openInApp": "Открыть в приложении",
+    "otherServer": "Эта ссылка относится к другому серверу.",
+    "offline": "Для этой ссылки нужно подключение"
+  },
+  "completions": {
+    "label": "Подсказки",
+    "fill": "Вставить {text}"
   }
 }

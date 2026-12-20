@@ -281,6 +281,454 @@
       "when": 1785709646509,
       "tag": "0039_step_ingredients",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1787304565820,
+      "tag": "0040_dish_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1787351370601,
+      "tag": "0041_generated_recipe_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1787661168219,
+      "tag": "0042_cookbooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1788354876718,
+      "tag": "0043_site_auth_token_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1788517874841,
+      "tag": "0044_store_search_address",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1788519125577,
+      "tag": "0045_store_products",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1788705212828,
+      "tag": "0046_pending_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1788706520173,
+      "tag": "0047_pack_size",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1788708141497,
+      "tag": "0048_sale",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1788770323663,
+      "tag": "0049_grocery_purchase_amount",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1788806993586,
+      "tag": "0050_aisles",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1788940423951,
+      "tag": "0051_drop_store_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1788961054113,
+      "tag": "0052_step_ingredient_share_precision",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1789853837958,
+      "tag": "0053_store_product_link_suggestion",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1790003549831,
+      "tag": "0054_pantry_ingredients",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1790455395575,
+      "tag": "0055_ingredient_aliases",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1790456114780,
+      "tag": "0056_pantry_ingredient_aliases",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1790456522651,
+      "tag": "0057_grocery_ingredient_aliases",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1790457019339,
+      "tag": "0058_links_keyed_on_ingredient",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1790576839518,
+      "tag": "0059_ingredient_reference_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1790577058926,
+      "tag": "0060_contract_folded_name_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1790588553735,
+      "tag": "0061_parent_ingredient",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1790589575319,
+      "tag": "0062_ingredient_seed",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1790619086308,
+      "tag": "0063_flag_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1790776098639,
+      "tag": "0064_ingredient_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1790848811971,
+      "tag": "0065_kept_distinct",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1790850342014,
+      "tag": "0066_ingredient_nutrition",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1790851602671,
+      "tag": "0067_recipe_nutrition_estimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1790857623207,
+      "tag": "0068_recipe_nutrition_estimate_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1790861742924,
+      "tag": "0069_ingredient_suggestion_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1791268874929,
+      "tag": "0070_ingredient_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1791464914057,
+      "tag": "0071_original_system",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1791469115788,
+      "tag": "0072_cookbook_image",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1791620600687,
+      "tag": "0073_ingredient_plain_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1792044549132,
+      "tag": "0074_recipe_image_into_gallery",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1792060282831,
+      "tag": "0075_links_keyed_by_ingredient",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1792270971924,
+      "tag": "0076_foods_leave_the_catalogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1792314211540,
+      "tag": "0077_recipe_line_foods",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1792423694532,
+      "tag": "0078_ai_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1792440949479,
+      "tag": "0079_ai_deletes",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1792589993944,
+      "tag": "0080_ingredient_words_ends_before",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1792673372827,
+      "tag": "0081_junk_pile",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1792794957107,
+      "tag": "0082_ingredient_nutrition_estimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1793258265709,
+      "tag": "0083_parked_name_keyed_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1793647791062,
+      "tag": "0084_caldav_trusted_certificate",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1794039412223,
+      "tag": "0085_categories_become_rows",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1795171967880,
+      "tag": "0086_extra_nutrients",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1795505073921,
+      "tag": "0087_recipe_share_token_enc",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1795598239073,
+      "tag": "0088_every_account_has_a_household",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1795605639349,
+      "tag": "0089_household_things_belong_to_the_household",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1795612906711,
+      "tag": "0090_recipes_carry_their_owners_household",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1795613201715,
+      "tag": "0091_permission_policy_levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795630569573,
+      "tag": "0092_household_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795646210831,
+      "tag": "0093_household_catalogues",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795799243881,
+      "tag": "0094_share_links_rename",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795799575646,
+      "tag": "0095_share_link_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1795804406822,
+      "tag": "0096_planned_recipe_share_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1795807924264,
+      "tag": "0097_share_link_copies",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1795813392226,
+      "tag": "0098_planned_item_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1795822140237,
+      "tag": "0099_household_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1795830786345,
+      "tag": "0100_household_share_copies",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1795886714026,
+      "tag": "0101_saved_copies",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1795955744818,
+      "tag": "0102_archived_groceries",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796405278148,
+      "tag": "0103_recipe_ingredient_amount_max",
+      "breakpoints": true
     }
   ]
 }

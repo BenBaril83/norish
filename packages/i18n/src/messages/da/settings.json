@@ -1,40 +1,63 @@
 {
   "page": {
     "title": "Indstillinger",
-    "loading": "Indlæser...",
     "ariaLabel": "Indstillingsfaner"
   },
   "tabs": {
-    "user": "Bruger",
+    "account": "Konto",
     "household": "Husstand",
     "caldav": "CalDAV",
-    "admin": "Admin"
+    "admin": "Admin",
+    "content": "Indhold"
   },
   "user": {
+    "signInMethods": {
+      "title": "Loginmetoder",
+      "description": "Forbind din konto med SSO.",
+      "password": "Adgangskode",
+      "addAnother": "Tilføj en anden måde at logge ind på",
+      "addProvider": "Forbind {provider}",
+      "added": "Tilføjet {date}",
+      "remove": "Afbryd",
+      "unavailable": "Ikke tilgængelig i øjeblikket",
+      "changePassword": "Skift adgangskode",
+      "currentPassword": "Nuværende adgangskode",
+      "newPassword": "Ny adgangskode",
+      "confirmPassword": "Bekræft ny adgangskode",
+      "signOutOthers": "Log andre sessioner ud",
+      "passwordChanged": "Adgangskoden er ændret.",
+      "errors": {
+        "usedByAnotherAccount": "Dette login bruges allerede af en anden konto.",
+        "lastMethod": "Du skal have mindst én måde at logge ind på.",
+        "signInAgain": "Log ind igen for at fjerne dette.",
+        "addFailed": "Loginmetoden kunne ikke tilføjes.",
+        "removeFailed": "Loginmetoden kunne ikke fjernes.",
+        "wrongPassword": "Den nuværende adgangskode er forkert.",
+        "changeFailed": "Adgangskoden kunne ikke ændres. Prøv igen."
+      }
+    },
     "profile": {
       "title": "Profil",
       "nameLabel": "Navn",
       "namePlaceholder": "Dit navn",
       "emailLabel": "E-mail",
       "avatarHint": "Klik på dit avatar for at skifte billede",
-      "deleteAvatar": "Slet profilbillede",
-      "saveChanges": "Gem ændringer"
+      "deleteAvatar": "Slet profilbillede"
     },
     "allergies": {
       "title": "Allergier",
-      "description": "Tilføj dine fødevareallergier for at modtage advarsler, når du planlægger opskrifter, der indeholder allergener. Disse oplysninger bruges til at advare dig, når en planlagt opskrift indeholder ingredienser, der matcher dine allergier.",
-      "placeholder": "Skriv allergier (f.eks. gluten, nødder, mejeriprodukter)...",
-      "saveButton": "Gem allergier"
+      "description": "Tilføj dine fødevareallergier for at få advarsler, når du planlægger opskrifter med allergener.",
+      "placeholder": "Skriv allergier (f.eks. gluten, nødder, mejeriprodukter)..."
     },
     "apiKeys": {
       "title": "API-nøgler",
-      "description": "API-nøgler giver programmatisk adgang til Norish API. Brug dem til integrationer, genveje og automatisering.",
+      "description": "API-nøgler kan bruges til at bygge egne integrationer, genveje og automatiseringer.",
       "docsLink": "Åbn API-dokumentation",
       "keyNameLabel": "Nøglenavn (valgfrit)",
       "keyNamePlaceholder": "f.eks. iOS-genvej",
       "createKey": "Opret nøgle",
       "yourKeys": "Dine API-nøgler",
-      "noKeys": "Ingen API-nøgler endnu. Opret en for at komme i gang.",
+      "noKeys": "Ingen API-nøgler endnu",
       "tableHeaders": {
         "name": "NAVN",
         "keyPrefix": "NØGLEPRÆFIKS",
@@ -52,23 +75,37 @@
         "title": "API-nøgle genereret",
         "warning": "Gem denne nøgle nu! Du vil ikke kunne se den igen. Vi gemmer kun en hash og kan ikke gendanne denne nøgle.",
         "hint": "Brug denne nøgle i <code>x-api-key</code>-headeren, når du laver API-anmodninger.",
-        "confirmButton": "Jeg har gemt den"
+        "confirmButton": "Jeg har gemt den",
+        "copyButton": "Kopier nøgle",
+        "copied": "Nøgle kopieret"
       },
       "deleteModal": {
         "title": "Slet API-nøgle",
         "message": "Er du sikker på, at du vil slette denne API-nøgle? Alle applikationer, der bruger den, mister straks adgang. Dette kan ikke fortrydes.",
         "confirmButton": "Slet nøgle"
-      }
+      },
+      "createNoAnswer": "Serveren svarede ikke. Nøglen er måske oprettet: tjek dine nøgler.",
+      "shownOnce": "Vises én gang"
     },
     "archiveImport": {
       "title": "Importer opskriftarkiv",
-      "description": "Importer opskrifter fra Mela (.melarecipes), Paprika (.paprikarecipes) eller Mealie/Tandoor (.zip)-eksporter"
+      "description": "Importer opskrifter eksporteret fra Norish, Mela, Paprika, Mealie, Tandoor eller Recipe Keeper."
+    },
+    "archiveExport": {
+      "title": "Eksportér opskriftsarkiv",
+      "description": "Download alle de opskrifter, du kan se.",
+      "button": "Eksportér"
     },
     "siteAuthTokens": {
       "title": "Websteds-godkendelsestokens",
-      "description": "Tilføj headere eller cookies, der sendes ved import af opskrifter fra specifikke websteder. Nyttigt for websteder, der kræver login (f.eks. Instagram, Facebook).",
+      "description": "Headere eller cookies, der sendes ved import fra websteder, der kræver login, f.eks. Instagram eller Facebook.",
+      "accountsDescription": "Navngiv en konto, når du har mere end ét login til et websted. Hver import bruger så en af webstedets konti, valgt tilfældigt, så ét login ikke bærer alle importer. Et token uden kontonavn sendes med hver import for dets domæne.",
       "domain": "Domæne",
       "domainPlaceholder": "f.eks. instagram.com",
+      "domainNotFull": "Indtast hele domænet, f.eks. instagram.com.",
+      "account": "Konto",
+      "accountPlaceholder": "f.eks. mit_handle (valgfrit)",
+      "accountShared": "Alle konti",
       "name": "Navn",
       "namePlaceholder": "f.eks. Cookie eller Authorization",
       "value": "Værdi",
@@ -77,9 +114,10 @@
       "typeHeader": "Header",
       "typeCookie": "Cookie",
       "addButton": "Tilføj token",
-      "noTokens": "Ingen websteds-godkendelsestokens konfigureret.",
+      "noTokens": "Ingen webstedstokens endnu",
       "tableHeaders": {
         "domain": "DOMÆNE",
+        "account": "KONTO",
         "name": "NAVN",
         "type": "TYPE",
         "created": "OPRETTET",
@@ -89,61 +127,98 @@
         "title": "Slet token",
         "message": "Er du sikker på, at du vil slette dette godkendelsestoken? Import fra dette websted kan stoppe med at fungere.",
         "confirmButton": "Slet token"
-      }
+      },
+      "accountsHelp": "Om konti"
     },
     "dangerZone": {
-      "title": "Farezone",
-      "description": "Når du sletter din konto, er der ingen vej tilbage. Vær venligst sikker.",
+      "title": "Slet konto",
+      "description": "Denne handling kan ikke fortrydes, alle data, der tilhører dig, bliver fjernet",
       "deleteButton": "Slet min konto",
       "deleteModal": {
-        "title": "Slet konto",
-        "permanentWarning": "Denne handling er permanent og kan ikke fortrydes!",
-        "dataWarning": "Dine personlige data inklusiv indkøbslister, kalenderbegivenheder og noter slettes permanent.",
-        "recipesNote": "Opskrifter, du har oprettet, bevares, men vil ikke længere være knyttet til din konto.",
-        "adminNote": "Hvis du er administrator for en husstand med andre medlemmer, skal du overføre administratorrettigheder først.",
         "confirmButton": "Slet min konto"
       }
     },
     "preferences": {
       "title": "Præferencer",
       "description": "Tilpas din oplevelse.",
+      "deviceKind": {
+        "help": "Sådan gemmes præferencer",
+        "phone": "“{language}”, “{afterPlanning}” og “{measurements}” gælder pr. konto. Resten pr. enhedstype.",
+        "desktop": "“{language}”, “{afterPlanning}” og “{measurements}” gælder pr. konto. Resten pr. enhedstype."
+      },
       "language": {
         "title": "Sprog",
         "description": "Vælg dit foretrukne sprog"
       },
-      "timers": {
-        "title": "Aktivér opskrifttimere",
-        "description": "Vis interaktive timere i opskriftinstruktioner"
-      },
-      "conversion": {
-        "title": "Vis knap til ingredienskonvertering",
-        "description": "Vis en knap på opskriftsider til at konvertere mellem målesystemer"
-      },
-      "ratings": {
-        "title": "Vis bedømmelser",
-        "description": "Vis stjernebedømmelser på opskriftskort og detaljesider"
-      },
-      "favorites": {
-        "title": "Vis favoritter",
-        "description": "Vis favorit/hjerte-ikoner på opskriftskort og detaljesider"
+      "hidden": {
+        "title": "Skjulte elementer",
+        "description": "Skjul elementer, du ikke vil se",
+        "placeholder": "Intet skjult",
+        "options": {
+          "provenance": "Oprindelse",
+          "nutrition": "Næring",
+          "notes": "Noter",
+          "rating": "Bedømmelser",
+          "favorites": "Favoritter",
+          "conversion": "Ingredienskonvertering",
+          "timers": "Opskriftstimere",
+          "cookbooks": "Kogebøger",
+          "ingredientIcons": "Ingrediensikoner"
+        }
       },
       "todaySection": {
         "title": "I dag-sektion",
-        "description": "Vælg hvordan I dag-sektionen på forsiden vises på denne enhed",
+        "description": "Hvordan I dag-sektionen på forsiden opfører sig",
         "options": {
           "always": "Altid synlig",
           "planned": "Kun planlagte måltider",
           "hidden": "Skjult"
         }
       },
-      "applyError": "Kunne ikke anvende præference"
+      "recipePageColor": {
+        "title": "Farve på opskriftssider",
+        "description": "Ton opskriftssiden dynamisk eller følg temaets farver",
+        "options": {
+          "dish": "Fra rettens foto",
+          "theme": "Temaets farver"
+        }
+      },
+      "unitStyle": {
+        "title": "Enheder",
+        "description": "Skriv enheder fuldt ud eller forkortet, som g og ml",
+        "options": {
+          "written": "Fuldt ud",
+          "abbreviated": "Forkortet"
+        }
+      },
+      "afterPlanning": {
+        "title": "Efter planlægning af en opskrift",
+        "description": "Hvad der sker, når du planlægger en opskrift",
+        "options": {
+          "nothing": "Intet",
+          "openGroceries": "Åbn indkøbspanelet",
+          "addGroceries": "Tilføj ingredienserne til indkøb"
+        }
+      },
+      "measurements": {
+        "title": "Måleenheder",
+        "description": "Standardmålesystemet for opskrifter",
+        "options": {
+          "off": "Konverter ikke",
+          "metric": "Metrisk",
+          "us": "Amerikansk",
+          "metricWithAI": "Metrisk med AI",
+          "usWithAI": "Amerikansk med AI"
+        }
+      }
     },
     "shareLinks": {
-      "title": "Opskriftdelelinks",
-      "description": "Gennemse og administrer alle offentlige opskriftlinks, du har oprettet.",
-      "empty": "Ingen delelinks fundet.",
+      "title": "Delelinks",
+      "description": "Gennemse og administrer alle offentlige links, du har oprettet.",
+      "empty": "Ingen delelinks endnu",
       "table": {
-        "recipe": "OPSKRIFT",
+        "name": "NAVN",
+        "kind": "TYPE",
         "status": "STATUS",
         "created": "OPRETTET",
         "expires": "UDLØBER",
@@ -151,35 +226,46 @@
       },
       "revokeModal": {
         "title": "Tilbagekald link",
-        "message": "Dette link til {recipeName} holder op med at virke, indtil du genaktiverer det.",
+        "message": "Dette link til {name} holder op med at virke, indtil du genaktiverer det.",
+        "finalMessage": "Dette link til {name} holder op med at virke, og du kan ikke genaktivere det.",
         "confirm": "Tilbagekald"
       },
       "reactivateModal": {
         "title": "Genaktiver link",
-        "message": "Dette link til {recipeName} bliver aktivt igen.",
+        "message": "Dette link til {name} bliver aktivt igen.",
         "confirm": "Genaktiver"
       },
       "deleteModal": {
         "title": "Slet link",
-        "message": "Slet dette delelink til {recipeName}? Dette kan ikke fortrydes.",
+        "message": "Slet dette delelink til {name}? Dette kan ikke fortrydes.",
         "confirm": "Slet link"
-      }
+      },
+      "endedGroup": "Udløbne og tilbagekaldte"
+    },
+    "details": {
+      "status": "Status",
+      "created": "Oprettet",
+      "shared": "Delt",
+      "lastOpened": "Sidst åbnet"
     }
   },
   "household": {
-    "pageTitle": "Husstandsindstillinger",
     "info": {
       "yourRole": "Din rolle",
       "admin": "Administrator",
       "member": "Medlem",
+      "justYou": "Din husstand (kun dig)",
       "members": "Medlemmer",
       "leaveButton": "Forlad husstand",
       "leaveModal": {
         "title": "Forlad husstand",
         "confirmMessage": "Er du sikker på, at du vil forlade {name}?",
+        "goesAndStays": "Dine opskrifter og kogebøger følger med dig, med deres tags og ingredienser. Indkøb, spisekammer, madplan og butikker bliver i husstanden.",
         "adminWarning": "Du er administrator. Du skal overføre administratorrettigheder, inden du forlader.",
         "confirmButton": "Forlad husstand"
-      }
+      },
+      "nameLabel": "Navn",
+      "renameTitle": "Omdøb husstand"
     },
     "members": {
       "title": "Medlemmer",
@@ -194,7 +280,7 @@
       "kickModal": {
         "title": "Fjern bruger",
         "confirmMessage": "Er du sikker på, at du vil fjerne {name} fra husstanden?",
-        "warning": "De mister adgang til alle delte opskrifter, indkøbslister og kalenderbegivenheder.",
+        "warning": "Vedkommendes opskrifter og kogebøger følger med, med deres tags og ingredienser. Indkøb, spisekammer, madplan og butikker bliver i husstanden.",
         "confirmButton": "Fjern bruger"
       },
       "transferModal": {
@@ -203,11 +289,7 @@
         "warning": "Du bliver et almindeligt medlem og vil ikke længere kunne smide brugere ud eller administrere tilmeldingskoder.",
         "confirmButton": "Overfør administrator"
       },
-      "toasts": {
-        "kickFailed": "Kunne ikke fjerne brugeren",
-        "transferSuccess": "Overførte administrator til {name}",
-        "transferFailed": "Kunne ikke overføre administrator"
-      }
+      "unknown": "Ukendt"
     },
     "joinCode": {
       "title": "Tilmeldingskode",
@@ -215,24 +297,71 @@
       "expiresIn": "Udløber om:",
       "regenerateButton": "Generer ny",
       "expired": "Udløbet",
+      "countdown": "{minutes} min. {seconds} sek.",
       "noCodeDescription": "Ingen aktiv tilmeldingskode. Generer én for at invitere nye medlemmer.",
       "generateButton": "Generer tilmeldingskode",
       "copySuccess": "Tilmeldingskode kopieret",
-      "copyFailed": "Kunne ikke kopiere tilmeldingskoden"
-    },
-    "create": {
-      "title": "Opret husstand",
-      "description": "Opret en ny husstand for at dele opskrifter og indkøbslister med familie eller venner.",
-      "nameLabel": "Husstandsnavn",
-      "namePlaceholder": "f.eks. Familien Hansen",
-      "submitButton": "Opret husstand"
+      "copyFailed": "Kunne ikke kopiere tilmeldingskoden",
+      "copyButton": "Kopier tilmeldingskode"
     },
     "join": {
       "title": "Tilmeld husstand",
-      "description": "Indtast en tilmeldingskode for at tilmelde dig en eksisterende husstand.",
+      "description": "Indtast en tilmeldingskode for at tilmelde dig en eksisterende husstand. Din husstand lægges sammen med den: dine opskrifter, indkøb, spisekammer, madplan og butikker følger med.",
       "codeLabel": "Tilmeldingskode",
-      "codePlaceholder": "8-tegn kode",
+      "codePlaceholder": "6-cifret kode",
       "submitButton": "Tilmeld husstand"
+    },
+    "shares": {
+      "given": {
+        "title": "Delt med",
+        "description": "Husstande, der kan se jeres opskrifter eller madplan.",
+        "empty": "Ikke delt med nogen husstand"
+      },
+      "received": {
+        "title": "Delt med os",
+        "description": "Husstande, hvis opskrifter eller madplan I kan se."
+      },
+      "share": "Del",
+      "shareWithHousehold": "Del med en husstand",
+      "inviteLink": "Invitationslink",
+      "since": "Siden {date, date, medium}",
+      "recipesAndCookbooks": "Opskrifter og kogebøger",
+      "everyoneSeesRecipes": "Alle på denne server kan allerede se dem",
+      "shareLabel": "Del",
+      "sharedLabel": "Delt",
+      "sharesLabel": "Deler",
+      "theyShare": "De deler",
+      "for": "I",
+      "ends": "Slutter",
+      "never": "Aldrig",
+      "extendFor": "Forlæng med",
+      "linkWorks": "Linket virker",
+      "onceFor24Hours": "Én gang, i 24 timer",
+      "newShare": "Ny deling",
+      "createInvite": "Opret invitation",
+      "newInviteLink": "Nyt invitationslink",
+      "save": "Gem",
+      "extend": "Forlæng",
+      "change": "Skift",
+      "endShare": "Stop deling",
+      "endModal": {
+        "givenTitle": "Stop med at dele med {name}?",
+        "givenMessage": "De mister adgangen med det samme. Kopier, de har gemt, forbliver deres.",
+        "receivedTitle": "Stop delingen fra {name}?",
+        "receivedMessage": "I mister adgangen med det samme. Kopier, I har gemt, forbliver jeres.",
+        "inviteTitle": "Stop denne invitation?",
+        "inviteMessage": "Linket holder op med at virke.",
+        "confirm": "Stop deling"
+      },
+      "invite": {
+        "title": "Husstandsdeling",
+        "wantsToShare": "vil dele med {name}",
+        "forUntil": "{duration}, indtil {date}",
+        "onlyAdmin": "Kun {name}, husstandens administrator, kan acceptere.",
+        "onlyAdminUnnamed": "Kun husstandens administrator kan acceptere.",
+        "accept": "Acceptér",
+        "decline": "Afvis"
+      }
     }
   },
   "caldav": {
@@ -259,8 +388,12 @@
       "lunchTime": "Frokoststidspunkt",
       "dinnerTime": "Aftensmadstidspunkt",
       "snackTime": "Snacktidspunkt",
-      "testConnection": "Test forbindelse",
-      "saveConfiguration": "Gem konfiguration"
+      "untrustedCertificate": {
+        "title": "Certifikat, der ikke er tillid til",
+        "description": "Ingen offentlig certifikatudsteder står inde for {name}. Hav kun tillid til det, hvis det er din egen server.",
+        "fingerprint": "SHA-256-fingeraftryk",
+        "trust": "Hav tillid"
+      }
     },
     "config": {
       "title": "CalDAV-konfiguration",
@@ -270,14 +403,12 @@
       "disabled": "Deaktiveret",
       "editButton": "Rediger",
       "deleteButton": "Slet",
-      "saveChanges": "Gem ændringer",
       "advancedSettings": "Avancerede indstillinger",
       "timezone": "Tidszone: {timezone}",
       "connectionStatus": {
         "connected": "Forbundet",
         "checking": "Tjekker...",
-        "disconnected": "Ikke forbundet",
-        "unknown": "Ukendt"
+        "disconnected": "Ikke forbundet"
       }
     },
     "deleteModal": {
@@ -308,19 +439,236 @@
         "failed": "Mislykkedes",
         "removed": "Fjernet"
       },
-      "emptyFiltered": "Ingen {status}-elementer fundet",
+      "emptyFiltered": "Ingen elementer med denne status",
       "emptyDefault": "Ingen synkroniseringsposter fundet",
       "errorDetails": "Fejldetaljer",
-      "pagination": "Page {current} of {total}"
+      "pagination": "Side {current} af {total}",
+      "paginationLabel": "Sider med synkroniseringsstatus"
     }
+  },
+  "ingredients": {
+    "title": "Ingredienser",
+    "sheetTitle": "Ingrediens",
+    "loadFailed": "Ingrediensen kunne ikke indlæses",
+    "loadOffline": "Denne ingrediens kræver en forbindelse",
+    "search": "Søg i ingredienser",
+    "searchMatch": "Match",
+    "searchIn": "Søg i",
+    "searchMatches": {
+      "contains": "Indeholder",
+      "exact": "Præcis"
+    },
+    "searchFields": {
+      "name": "Navn",
+      "translations": "Oversættelser",
+      "parent": "Overordnet"
+    },
+    "flaggedOnly": "Kun markerede",
+    "flagged": "Markeret",
+    "flagReasons": {
+      "unknown": "Norish var ikke sikker på, at dette er en ingrediens for sig.",
+      "unknown-food": "Ingen kendt ingrediens deler et ord med dette navn, så AI blev ikke spurgt.",
+      "ai-unsure": "AI blev spurgt, om det er en kendt ingrediens, og var ikke sikker.",
+      "food-gone": "AI knyttede det til en ingrediens, der blev flettet, før navnet kunne komme med.",
+      "upgrade": "Der blev ikke fundet nogen kendt ingrediens, der passer.",
+      "seed-ambiguous": "Kataloget kender flere ingredienser, dette kunne være.",
+      "ai-junk": "AI troede, at dette ikke er en ingrediens, som et køkkenredskab eller et stykke af en opskriftslinje."
+    },
+    "emptyFlagged": "Intet er markeret",
+    "rename": "Omdøb",
+    "delete": "Slet",
+    "deleteTitle": "Slet {name}?",
+    "deleteConfirm": "Dens oversættelser følger med, og det din husstand har lært Norish om den.",
+    "deleteTouches": {
+      "recipeLines": "{count, plural, one {# opskriftslinje beholder sin tekst, uden ingrediensen} other {# opskriftslinjer beholder deres tekst, uden ingrediensen}}",
+      "groceries": "{count, plural, one {# indkøbsvare beholder sin tekst, uden ingrediensen} other {# indkøbsvarer beholder deres tekst, uden ingrediensen}}",
+      "pantry": "{count, plural, one {# vare i spisekammeret fjernes} other {# varer i spisekammeret fjernes}}"
+    },
+    "markDistinct": "Marker som selvstændig",
+    "summary": "{spellings, plural, one {# stavemåde} other {# stavemåder}}{kinds, plural, =0 {} one {, # slags} other {, # slags}}{parent, select, none {} other {, overordnet: {parent}}}",
+    "addAlias": "Tilføj en stavemåde",
+    "removeAlias": "Fjern {alias}",
+    "mergeInto": "Flet med…",
+    "merge": "Flet",
+    "mergedToast": "{name} er nu en oversættelse af {into}. Fortryd ved at åbne {into} og flytte {name} ud igen.",
+    "mergeTitle": "{name} forsvinder og bliver en oversættelse af den ingrediens, du vælger.",
+    "moveTo": "Flyt til",
+    "move": "Flyt",
+    "moveAlias": "Flyt {alias}",
+    "moveTitle": "Flyt {alias} til en anden ingrediens.",
+    "newIngredient": "Gør den til en basisingrediens",
+    "pickIngredient": "Søg efter en ingrediens",
+    "pickerHint": "Skriv for at søge i kataloget",
+    "pickerSearching": "Søger…",
+    "pickerEmpty": "Ingen ingrediens fundet",
+    "setParent": "Vælg overordnet…",
+    "parentTitle": "Vælg den ingrediens, {name} er en slags.",
+    "clearParent": "Fjern overordnet",
+    "nameSection": "Navn",
+    "parentSection": "Overordnet",
+    "spellingsSection": "Stavemåder",
+    "shownAs": "Vises for dig som {name}",
+    "changeParent": "Skift overordnet…",
+    "spellingsCount": "{count, plural, one {# stavemåde} other {# stavemåder}}",
+    "dataSources": {
+      "title": "Datakilder",
+      "notice": "Ingredienskataloget bygger på ingredienstaksonomien fra <off>Open Food Facts</off>, tilgængelig under <odbl>Open Database License (ODbL)</odbl>. Det katalog, Norish bygger ud fra den, tilbydes under samme licens.",
+      "nutritionNotice": "Næringsindholdet pr. 100 g kommer fra <ciqual>CIQUAL 2025</ciqual> og CALNUT (ANSES), <usda>USDA FoodData Central</usda> og <cofid>CoFID</cofid>, koblet via de koder Open Food Facts giver hver ingrediens. En husstands rettelser er dens egne værdier, ikke datasættenes.",
+      "download": "Download ingredienskataloget (JSON)",
+      "downloadOffline": "Du kan downloade kataloget, når du er online.",
+      "downloadFailed": "Kataloget kunne ikke downloades."
+    },
+    "nutrition": {
+      "section": "Næringsindhold",
+      "per100g": "Pr. 100 g",
+      "calories": "Kalorier",
+      "fat": "Fedt",
+      "carbs": "Kulhydrater",
+      "protein": "Protein",
+      "kcal": "{value} kcal",
+      "grams": "{value} g",
+      "spoonGrams": {
+        "teaspoon": "{value} g pr. teske",
+        "tablespoon": "{value} g pr. spiseske",
+        "cup": "{value} g pr. kop",
+        "hundredMl": "{value} g pr. 100 ml"
+      },
+      "none": "Norish har endnu ikke næringsindhold for denne ingrediens. Ret den for at give den noget.",
+      "noNumbers": "Endnu ingen værdier pr. 100 g.",
+      "borrowed": "Fra {name}: {source}",
+      "source": {
+        "code": "{food} · {dataset}",
+        "fix": "{food} · {dataset}, valgt af Norish",
+        "name": "{food} · {dataset}, fundet på navnet",
+        "householdFood": "{food} · {dataset}, valgt af din husstand",
+        "household": "Din husstands egne værdier",
+        "taxonomy": "Open Food Facts",
+        "ai": "Anslået af AI"
+      },
+      "correct": "Ret",
+      "correctTitle": "Ret {name}",
+      "facts": {
+        "numbers": "Pr. 100 g",
+        "pieceWeight": "Ét stk."
+      },
+      "useSources": "Ingen rettelse",
+      "pickFood": "En fødevare fra datasættene",
+      "typeLabel": "Fra en etiket",
+      "label": {
+        "calories": "Kalorier (kcal)",
+        "fat": "Fedt (g)",
+        "carbs": "Kulhydrater (g)",
+        "protein": "Protein (g)",
+        "pieceGrams": "Ét stk. vejer (g)",
+        "spoonGrams": {
+          "teaspoon": "En teske vejer (g)",
+          "tablespoon": "En spiseske vejer (g)",
+          "cup": "En kop vejer (g)",
+          "hundredMl": "100 ml vejer (g)"
+        }
+      },
+      "overHundred": "Fedt, kulhydrater og protein kan ikke være mere end 100 g pr. 100 g.",
+      "searchFood": "Søg i datasættene (på engelsk), fx milk semi-skimmed",
+      "foodHint": "Skriv et par ord af navnet",
+      "searchingFoods": "Søger…",
+      "noFoods": "Ingen fødevare i datasættene har alle de ord.",
+      "remove": "Fjern vores rettelse",
+      "saved": "Rettelse gemt",
+      "removed": "Tilbage til datasættenes værdier",
+      "errors": {
+        "title": "Rettelsen blev ikke gemt",
+        "unknown-food": "Den fødevare findes ikke længere i Norish.",
+        "empty": "Ret mindst én af de tre.",
+        "not-found": "Denne ingrediens findes ikke længere.",
+        "unknown": "Noget gik galt. Prøv igen."
+      },
+      "onePieceLabel": "Ét stk.",
+      "spoon": {
+        "teaspoon": "En teske",
+        "tablespoon": "En spiseske",
+        "cup": "En kop",
+        "hundredMl": "100 ml"
+      },
+      "spoonAsk": "Tilføj vægt",
+      "summary": "{value} kcal pr. 100 g",
+      "summaryNone": "Ingen næringsindhold endnu",
+      "current": "Nu {value} · {source}",
+      "currentNone": "Norish har ikke noget til dette endnu"
+    },
+    "errors": {
+      "title": "Ingrediensen kunne ikke ændres",
+      "forbidden": "Du må ikke redigere denne ingrediens",
+      "not-found": "Denne ingrediens findes ikke længere",
+      "name-taken": "En anden ingrediens har allerede dette navn",
+      "spelling-taken": "Denne oversættelse hører allerede til en anden ingrediens",
+      "last-alias": "En ingrediens beholder mindst én oversættelse",
+      "same-ingredient": "En ingrediens kan ikke flettes med sig selv",
+      "cycle": "En ingrediens kan ikke være en slags af sig selv",
+      "empty": "Indtast et navn",
+      "unknown": "Noget gik galt. Prøv igen."
+    },
+    "uses": {
+      "show": "Vis hvor",
+      "title": "Hvor {name} bruges",
+      "recipes": "Opskrifter",
+      "groceries": "Indkøb",
+      "done": "købt",
+      "repeats": "gentages",
+      "pantry": "I spisekammeret",
+      "none": "Intet bruger den længere"
+    },
+    "keepAlias": "Behold {alias}",
+    "junkTitle": "Markér {alias} som ikke en ingrediens?",
+    "junkBody": "Ingen anden ingrediens har denne oversættelse. Nye opskrifter springer tekst over, der er markeret som ikke en ingrediens.",
+    "junkRemove": "Fjern bare",
+    "junkMark": "Ikke en ingrediens",
+    "expandKinds": "Vis slags af {name}",
+    "collapseKinds": "Skjul slags af {name}",
+    "layoutSection": "Visning",
+    "asTree": "Hierarkisk visning",
+    "showOnly": "Vis kun",
+    "standaloneOnly": "Uden forælder eller slags",
+    "changedByAI": {
+      "title": "Ændret af AI",
+      "open": "{count, plural, =0 {Ændret af AI} other {Ændret af AI · # at tjekke}}",
+      "openCompact": "{count, plural, =0 {Ændret af AI} other {# at tjekke}}",
+      "unsure": "Ikke sikker",
+      "sure": "Ændret",
+      "empty": "AI har ikke ændret noget den seneste måned.",
+      "keep": "Behold",
+      "undo": "Fortryd",
+      "keepAll": "Behold alle",
+      "undoAll": "Fortryd alle",
+      "clear": "Ryd",
+      "merge": "{from} lagt sammen hermed",
+      "parent": "Placeret under {of}",
+      "parentDropped": "Ikke længere under {of}",
+      "plainName": "Omdøbt fra {from}",
+      "notAFood": "Slettet, da det ikke er en ingrediens. Opskriftslinjerne og indkøbene beholder deres tekst.",
+      "spellingRemoved": "Oversættelsen {from} fjernet",
+      "spellingMoved": "Oversættelsen {from} flyttet til {of}",
+      "toCheck": "{count, plural, other {# at tjekke}}"
+    },
+    "icon": {
+      "change": "Skift ikonet",
+      "upload": "Upload et billede",
+      "remove": "Fjern ikonet",
+      "failed": "Billedet kunne ikke laves til et ikon.",
+      "generate": "Generér med AI",
+      "generateFailed": "Ikonet kunne ikke genereres."
+    },
+    "keepDistinct": "Hold adskilt",
+    "offline": "Du kan ændre denne ingrediens, når du er online."
   },
   "admin": {
     "shareLinks": {
-      "title": "Moderation af opskriftdeling",
-      "description": "Gennemse offentlige opskriftlinks på tværs af instansen og moderer deres livscyklus.",
+      "title": "Moderation af delelinks",
+      "description": "Gennemse offentlige links på tværs af instansen og moderer deres livscyklus.",
       "empty": "Ingen delelinks fundet.",
+      "inactive": "Inaktiv",
       "table": {
-        "recipe": "OPSKRIFT",
+        "name": "NAVN",
+        "kind": "TYPE",
         "owner": "EJER",
         "status": "STATUS",
         "created": "OPRETTET",
@@ -329,17 +677,18 @@
       },
       "revokeModal": {
         "title": "Tilbagekald link",
-        "message": "Dette link til {recipeName} holder op med at virke, indtil det genaktiveres.",
+        "message": "Dette link til {name} holder op med at virke, indtil det genaktiveres.",
+        "finalMessage": "Dette link til {name} holder op med at virke og kan ikke genaktiveres.",
         "confirm": "Tilbagekald"
       },
       "reactivateModal": {
         "title": "Genaktiver link",
-        "message": "Dette link til {recipeName} bliver aktivt igen.",
+        "message": "Dette link til {name} bliver aktivt igen.",
         "confirm": "Genaktiver"
       },
       "deleteModal": {
         "title": "Slet link",
-        "message": "Slet dette delelink til {recipeName}? Dette kan ikke fortrydes.",
+        "message": "Slet dette delelink til {name}? Dette kan ikke fortrydes.",
         "confirm": "Slet link"
       }
     },
@@ -351,10 +700,33 @@
       "localesDescription": "Vælg hvilke sprog brugere kan vælge imellem",
       "defaultLocale": "Standardsprog",
       "defaultLocaleDescription": "Sprog anvendt for nye brugere og som backup",
-      "saveLocales": "Gem sprogindstillinger",
-      "localesSaved": "Sprogindstillinger gemt",
-      "localesError": "Kunne ikke gemme sprogindstillinger",
       "atLeastOneLocale": "Mindst ét sprog skal være aktiveret"
+    },
+    "users": {
+      "title": "Brugere",
+      "description": "Administrer alle med en konto på denne server.",
+      "table": {
+        "user": "Bruger",
+        "role": "Rolle",
+        "household": "Husstand",
+        "joined": "Tilmeldt",
+        "actions": "Handlinger"
+      },
+      "roles": {
+        "owner": "Ejer",
+        "admin": "Admin"
+      },
+      "loading": "Indlæser brugere…",
+      "empty": "Ingen brugere endnu.",
+      "loadFailed": "Brugerlisten kunne ikke indlæses.",
+      "actions": {
+        "makeAdmin": "Gør til admin",
+        "revokeAdmin": "Fjern adminadgang",
+        "delete": "Slet bruger"
+      },
+      "deleteTitle": "Slet {name}?",
+      "deleteConfirm": "Dette sletter permanent brugerens konto og fjerner dem fra deres husstand. Dette kan ikke fortrydes.",
+      "countSummary": "{count, plural, one {# bruger} other {# brugere}} i alt"
     },
     "registration": {
       "title": "Registrering",
@@ -362,8 +734,9 @@
       "description": "Når deaktiveret, kan kun eksisterende brugere logge ind"
     },
     "permissions": {
-      "title": "Opskrifttilladelser",
-      "description": "Kontrollér, hvem der kan se, redigere og slette opskrifter. Serveradministratorer har altid fuld adgang.",
+      "title": "Tilladelser",
+      "description": "Hvem uden for en husstand der må se og ændre dens opskrifter og kogebøger. Serveradministratorer følger de samme regler.",
+      "recipes": "Opskrifter",
       "viewRecipes": "Se opskrifter",
       "viewDescription": "Hvem kan se opskrifter i oversigten",
       "editRecipes": "Rediger opskrifter",
@@ -374,24 +747,26 @@
         "everyone": "Alle",
         "everyoneDescription": "Alle godkendte brugere",
         "household": "Husstand",
-        "householdDescription": "Opskriftens ejer og deres husstandsmedlemmer",
-        "owner": "Kun ejeren",
-        "ownerDescription": "Kun opskriftens ejer"
+        "householdDescription": "Opskriftens ejer og deres husstandsmedlemmer"
       },
-      "note": "Bemærk: Indkøbslister og kalenderbegivenheder følger husstandsregler automatisk; husstandsmedlemmer kan altid redigere/slette elementer, der tilhører enhver i samme husstand."
+      "note": "Indkøb og kalenderelementer følger altid husstandens regler: husstandsmedlemmer kan redigere eller slette hinandens elementer."
     },
     "system": {
       "title": "Systemindstillinger",
       "cleanup": {
-        "title": "Oprydningsplanlægger",
         "label": "Oprydningsmåneder",
         "description": "Slet planlagte måltider, der er ældre end dette antal måneder"
       },
       "server": {
-        "title": "Serveradministration",
         "restartLabel": "Genstart server",
         "restartDescription": "Anvend konfigurationsændringer, der kræver en genstart",
         "restartButton": "Genstart server"
+      },
+      "masterKey": {
+        "label": "Skift hovednøgle",
+        "description": "Krypter alt med en ny nøgle, og pensioner den gamle",
+        "button": "Skift hovednøgle",
+        "pinned": "<code>MASTER_KEY</code> er sat, så skift den der: flyt den nuværende nøgle til <code>MASTER_KEY_PREVIOUS</code>, sæt en ny <code>MASTER_KEY</code>, og genstart."
       }
     },
     "restart": {
@@ -401,12 +776,19 @@
       "warning1": "Alle aktive forbindelser vil blive afbrudt",
       "warning2": "Serveren vil være utilgængelig i et par sekunder",
       "warning3": "Sørg for, at din opsætning har <code>restart: always</code> konfigureret, ellers vil serveren ikke komme online igen automatisk",
-      "confirmButton": "Genstart nu"
+      "confirmButton": "Genstart"
+    },
+    "rotateMasterKey": {
+      "title": "Skift hovednøgle",
+      "confirmMessage": "Serveren skriver en ny hovednøgle og genstarter. Når den starter, krypterer den alt med den nye nøgle.",
+      "sessions": "Alle sessioner afsluttes, også din, så alle skal logge ind igen",
+      "shareLinks": "Delelinks oprettet før 0.28 holder op med at virke og kan kun slettes",
+      "confirmButton": "Skift"
     },
     "authProviders": {
       "title": "Godkendelsesudbydere",
       "requiresRestart": "Kræver genstart",
-      "description": "Konfigurer godkendelsesmetoder. Ændringer kræver en servergenstart for at træde i kraft.",
+      "description": "Konfigurer, hvordan folk logger ind.",
       "passwordAuth": {
         "title": "E-mail og adgangskode",
         "description": "Tillad brugere at logge ind med e-mail og adgangskode"
@@ -427,7 +809,7 @@
         },
         "claimMapping": {
           "title": "Krav-mapping",
-          "description": "Tildel automatisk roller og husstande baseret på OIDC-krav. Brugere med administratorgruppen får serveradministratorrettigheder. Brugere med en husstandsgruppe tilmeldes automatisk den husstand.",
+          "description": "Tildel administratorrettigheder og husstande ud fra din udbyders gruppekrav.",
           "securityWarning": "Advarsel: Aktivering af krav-mapping giver din identitetsudbyder kontrol over administratorrettigheder og husstandsmedlemskab. Aktivér kun dette, hvis du fuldt ud stoler på din OIDC-udbyder og har konfigureret gruppekravene korrekt.",
           "scopes": "Yderligere scopes",
           "scopesPlaceholder": "groups, roles",
@@ -484,16 +866,22 @@
         "subtitle": "Definitioner af måleenheder til analyse",
         "description": "Definer måleenheder med deres kortform, flertal og alternative stavninger. Bruges ved analyse af ingrediensmængder."
       },
+      "ingredientWords": {
+        "title": "Ingrediensord",
+        "subtitle": "Ord som ingrediensnavne læses efter, pr. sprog",
+        "description": "Ord, som Norish springer over, når det matcher ingrediensnavne, f.eks. “hakket”, “stor” eller “er” i “tomater”."
+      },
       "recurrence": {
         "title": "Gentagelsesmønstre",
         "subtitle": "Mønstre i naturligt sprog for tilbagevendende elementer",
-        "description": "Definer sprogspecifikke mønstre til analyse af gentagelsesregler fra naturligt sprog (f.eks. 'hver uge', 'hver dag')."
+        "description": "Ord pr. sprog, der får en vare til at gentage sig, f.eks. “hver uge” eller “hver anden dag”."
       },
       "timerKeywords": {
         "title": "Timer-nøgleord",
         "subtitle": "Tidsenhedsnøgleord til timerregistrering",
         "description": "Konfigurer nøgleord, der bruges til at registrere timere i opskriftinstruktioner. Understøtter flere sprog.",
         "enableToggle": "Aktivér timerregistrering",
+        "keywordRequired": "Mindst ét nøgleord kræves for timer, minutter eller sekunder",
         "hoursLabel": "Time-nøgleord",
         "hoursPlaceholder": "time, timer, t",
         "hoursHelp": "Nøgleord for timer (f.eks. time, stunde, heure, uur)",
@@ -517,26 +905,87 @@
         "title": "Videobehandling",
         "subtitle": "Udtrækning og transskription fra sociale medier"
       },
+      "imageGeneration": {
+        "title": "Billedgenerering",
+        "subtitle": "Tegn et billede af retten til opskrifter uden billede"
+      },
+      "decisionModel": {
+        "title": "Beslutningsmodel",
+        "subtitle": "Hurtige, billige svar på lukkede spørgsmål"
+      },
       "prompts": {
         "title": "Prompt-tekster",
         "subtitle": "Tilpas AI-instruktioner til opskriftbehandling"
       },
-      "cuisines": {
-        "title": "Køkkener",
-        "subtitle": "Ordforrådet som opskrifter og AI vælger fra"
-      },
       "bulkEnrichment": {
         "title": "Masseberigelse",
         "subtitle": "Kør aktiveret berigelse på alle opskrifter",
-        "description": "Sæt hver berigelsestype, hvis automatiske kontakt er slået til, i kø for alle opskrifter på denne server. Opskrifter beholder de data, de allerede har, kun huller udfyldes.",
-        "button": "Berig alle opskrifter",
+        "description": "Sæt alle aktiverede berigelser i kø",
+        "button": "Berig",
         "confirmTitle": "Kør berigelse på alle opskrifter?",
         "confirmMessage": "Dette sætter AI-arbejde i kø for hver opskrift på denne server. Hver berigelsestype, hvis automatiske kontakt er slået til, kører hvor der mangler data.",
+        "replaceExisting": "Overskriv eksisterende data",
+        "replaceExistingDescription": "Lav kategorier, næringsindhold, oprindelse og triningredienser om, også hvor en opskrift allerede har dem. Tags og allergiangivelser bliver kun tilføjet.",
+        "replaceWarning": "Dette kan ikke fortrydes. Data, du selv har indtastet, bliver også erstattet, inklusive triningredienser, du har knyttet manuelt: intet registrerer, hvilke værdier der kom fra AI.",
         "costWarning": "Dette kan være en dyr operation: Med mange opskrifter kan det tage lang tid og hos en betalt AI-udbyder bruge betydelig kredit.",
-        "confirmButton": "Kør på alle opskrifter",
-        "queued": "{queued, plural, =0 {Ingen kørsler i kø} one {# kørsel i kø} other {# kørsler i kø}} for {recipes, plural, one {# opskrift} other {# opskrifter}}",
+        "confirmButton": "Kør",
+        "confirmButtonReplace": "Overskriv",
+        "started": "Startet i baggrunden. Jobovervågningen viser fremskridtet.",
         "aiDisabled": "AI er deaktiveret på denne server. Aktivér AI først.",
-        "error": "Kunne ikke starte masseberigelse"
+        "error": "Kunne ikke starte masseberigelse",
+        "imageCount": "{count, plural, =0 {Der genereres ingen billeder.} one {Der genereres # billede.} other {Der genereres # billeder.}}"
+      },
+      "ingredientCatalogue": {
+        "title": "Ingredienskatalog",
+        "subtitle": "Hvad AI gør ved nye ingredienser",
+        "automatic": "Automatisk for nye ingredienser",
+        "automaticDescription": "Hvad AI gør, når en ingrediens tilføjes til kataloget.",
+        "automaticPlaceholder": "Intet kører automatisk",
+        "kinds": {
+          "cleanUp": "Ryd op i nye ingredienser",
+          "cleanUpDescription": "Flet stavemåder, angiv en forælder og et enkelt navn, fjern det, der ikke er mad",
+          "nutrition": "Udfyld manglende næringsindhold",
+          "nutritionDescription": "Estimér makroer pr. 100 g, hvor ingrediensen ikke har nogen",
+          "conversions": "Udfyld manglende omregninger",
+          "conversionsDescription": "Estimér densitet og stykvægt, hvor ingrediensen ikke har nogen",
+          "icon": "Tegn manglende ikoner",
+          "iconDescription": "Kun for en ingrediens uden ikon, heller ikke dens forælders"
+        },
+        "cleanUpCatalogue": {
+          "title": "Ryd op i kataloget",
+          "description": "Spørg AI om de ingredienser, der allerede er i kataloget.",
+          "running": "En oprydning kører. Følg den i jobkøen.",
+          "button": "Ryd op i kataloget",
+          "intro": "AI slår stavemåder sammen, sætter overordnede og enkle navne og fjerner det, der ikke er mad. Hver ændring står under Ændret af AI, med Fortryd.",
+          "scopeLabel": "Hvilke ingredienser",
+          "scopes": {
+            "recipe-foods": "Opskriftsingredienser",
+            "recipe-foods-description": "Ingredienser fra opskrifter, som ingen har taget stilling til",
+            "whole-catalogue": "Hele kataloget",
+            "whole-catalogue-description": "Alle ingredienser, også de indbyggede, uanset hvad folk har besluttet eller fortrudt. Indbyggede fjernes aldrig."
+          },
+          "count": "{count, plural, one {AI spørger om # ingrediens.} other {AI spørger om # ingredienser.}}",
+          "start": "Ryd op",
+          "started": "{count, plural, one {Rydder op i # ingrediens} other {Rydder op i # ingredienser}}",
+          "error": "Oprydningen kunne ikke startes"
+        },
+        "fillGaps": {
+          "title": "Udfyld huller",
+          "description": "Lad AI udfylde det, ingredienserne mangler.",
+          "running": "Udfyldningen kører. Følg den i jobkøen.",
+          "button": "Udfyld huller",
+          "intro": "For hver ingrediens i kataloget udfylder AI kun det, den ikke selv har. Det, en ingrediens allerede har, erstattes aldrig.",
+          "kindsLabel": "Hvad der udfyldes",
+          "kinds": {
+            "nutrition": "Næringsindhold",
+            "conversions": "Omregninger",
+            "icons": "Ikoner"
+          },
+          "count": "{count, plural, =0 {Intet at udfylde} one {# ingrediens} other {# ingredienser}}",
+          "start": "Udfyld huller",
+          "started": "Udfylder huller. Følg det i jobkøen.",
+          "error": "Udfyldningen kunne ikke startes"
+        }
       }
     },
     "aiConfig": {
@@ -566,16 +1015,17 @@
       "apiKey": "API-nøgle",
       "apiKeyPlaceholder": "Indtast API-nøgle",
       "temperature": "Temperatur: {value}",
+      "temperatureLabel": "Temperatur",
       "temperatureHint": "Lavere = mere fokuseret, Højere = mere kreativ",
       "maxTokens": "Maks. tokens",
       "requestTimeout": "Timeout for anmodning (ms)",
       "alwaysUseAI": "Brug altid AI-import",
       "alwaysUseAIDescription": "Spring strukturerede analysatorer over og udtræk opskrifter med AI alene",
       "connectionSuccess": "Forbindelse lykkedes",
-      "testConnection": "Test forbindelse",
       "vision": "vision",
       "automaticEnrichment": "Automatisk opskriftsberigelse",
-      "automaticEnrichmentDescription": "Vælg hvilken AI-berigelse der kører automatisk for nye opskrifter. Medlemmer kan stadig køre hver enkelt manuelt, når AI er slået til.",
+      "automaticEnrichmentDescription": "Hvilke AI-berigelser der kører på nye opskrifter. Medlemmer kan stadig køre hver enkelt manuelt.",
+      "automaticEnrichmentPlaceholder": "Intet kører automatisk",
       "automaticEnrichmentKinds": {
         "autoTagging": "Automatiske tags",
         "autoTaggingDescription": "Tilføj AI-foreslåede tags til nye opskrifter uden at fjerne eksisterende tags",
@@ -588,7 +1038,9 @@
         "recipeProvenance": "Opskriftens oprindelse",
         "recipeProvenanceDescription": "Udled land, region, køkkener og en kort note for nye opskrifter, kun det der mangler udfyldes, det du selv har angivet bevares",
         "ingredientLinking": "Ingredienstilknytning",
-        "ingredientLinkingDescription": "Tilknytter hvert trin de ingredienslinjer, det bruger, kun for trin uden tilknytninger"
+        "ingredientLinkingDescription": "Tilknytter hvert trin de ingredienslinjer, det bruger, kun for trin uden tilknytninger",
+        "imageGeneration": "Billedgenerering",
+        "imageGenerationDescription": "Tegn et billede af retten til nye opskrifter helt uden billede"
       },
       "tagStrategy": "Tagstrategi",
       "tagStrategyDescription": "Hvilke tags automatisk tagging må bruge, uanset om den kører automatisk eller manuelt",
@@ -604,6 +1056,11 @@
         "extend": "AI må oprette nye køkkener"
       }
     },
+    "modelListing": {
+      "empty": "Ingen modeller kom retur. Tjek API-nøglen eller endpointet, eller skriv et modelnavn.",
+      "refused": "{provider} afviste anmodningen ({status}). Tjek API-nøglen.",
+      "unreachable": "Kunne ikke nå {provider}. Tjek endpointet."
+    },
     "videoConfig": {
       "enableVideo": "Aktivér videoanalyse",
       "enableVideoDescription": "Udtræk opskrifter fra TikTok, Instagram, YouTube Shorts, Facebook, Pinterest med flere",
@@ -612,6 +1069,7 @@
       "maxLength": "Maks. videolængde (sekunder)",
       "maxLengthDescription": "Længere videoer tager mere tid og ressourcer at behandle",
       "maxFileSize": "Maks. videofilstørrelse",
+      "maxFileSizeUnit": "MB",
       "maxFileSizeDescription": "Maksimal størrelse for downloadede videofiler",
       "ytDlpVersion": "yt-dlp-version",
       "ytDlpVersionDescription": "Version af yt-dlp som denne server kører. Kan ikke ændres her.",
@@ -623,19 +1081,20 @@
       "transcription": "Transskription",
       "transcriptionDescription": "Konverter videoens lyd til tekst til opskriftudtrækning",
       "transcriptionProvider": "Transskriptionsudbyder",
-      "transcriptionProviderDescription": "Kun OpenAI og OpenAI-kompatible endpoints understøtter Whisper-transskription",
       "transcriptionProviders": {
         "disabled": "Deaktiveret",
         "openai": "OpenAI Whisper",
         "groq": "Groq Whisper",
+        "mistral": "Mistral Voxtral",
         "azure": "Azure OpenAI Whisper",
         "ollama": "Ollama",
         "genericOpenai": "Generisk OpenAI-kompatibel"
       },
       "transcriptionEndpoint": "Endpoint-URL",
+      "transcriptionEndpointPlaceholderGeneric": "http://localhost:8000 (faster-whisper-server) eller http://localhost:8080 (LocalAI)",
       "transcriptionEndpointDescription": "OpenAI-kompatibelt endpoint med Whisper-understøttelse, eller Ollama-endpoint",
       "transcriptionModel": "Model",
-      "transcriptionModelDescription": "Whisper-model til brug ved transskription",
+      "transcriptionModelDescription": "Model til brug ved transskription",
       "transcriptionModelPlaceholder": "Vælg eller indtast modelnavn",
       "transcriptionApiKey": "API-nøgle",
       "transcriptionApiKeyDescription": "Falder tilbage på AI-konfigurationens API-nøgle, hvis ikke angivet",
@@ -643,6 +1102,80 @@
       "transcriptionApiKeyOptional": "API-nøgle (valgfrit)",
       "transcriptionApiKeyOptionalDescription": "De fleste lokale Whisper-servere kræver ikke en API-nøgle",
       "transcriptionApiKeyOptionalPlaceholder": "Lad stå tomt for lokale servere"
+    },
+    "pageRenderers": {
+      "title": "Siderenderere",
+      "description": "Browsere, der læser sider, som en almindelig hentning ikke kan læse. Først Obscura, derefter Chromium-browseren og til sidst solveren.",
+      "obscura": "Obscura",
+      "obscuraDescription": "Den headless browser, der følger med Norish.",
+      "obscuraEndpoint": "Obscura-endpoint",
+      "cdpToken": "CDP-token",
+      "cdpTokenDescription": "Det samme token som på obscura-tjenesten.",
+      "chromium": "Chromium-browser",
+      "chromiumDescription": "Enhver Chromium med et CDP-endpoint.",
+      "chromiumEndpoint": "Chromium-endpoint",
+      "solver": "FlareSolverr eller Byparr",
+      "solverDescription": "Prøves, når browserne fejler. Den får aldrig godkendelsestokens til websteder.",
+      "solverEndpoint": "Solver-endpoint",
+      "allowPrivateAddresses": "Tillad private adresser",
+      "allowPrivateAddressesDescription": "Lader importer nå dit lokale netværk. Obscura afviser dem under alle omstændigheder.",
+      "navigationTimeout": "Navigationstimeout (ms)",
+      "navigationTimeoutDescription": "Hvor lang tid en renderer får til at indlæse en side.",
+      "connectionSuccess": "Forbindelse lykkedes"
+    },
+    "imageGenerationConfig": {
+      "description": "Billeder kræver deres egen udbyder, da de fleste AI-udbydere ikke kan tegne.",
+      "provider": "Billedudbyder",
+      "providers": {
+        "disabled": "Deaktiveret",
+        "openai": "OpenAI",
+        "google": "Google AI",
+        "azure": "Azure OpenAI",
+        "ollama": "Ollama (Lokal)",
+        "lmStudio": "LM Studio",
+        "genericOpenai": "Generisk OpenAI-kompatibel"
+      },
+      "endpoint": "Endpoint-URL",
+      "endpointOptional": "Valgfrit: brugerdefineret Azure-ressource-URL",
+      "apiKey": "API-nøgle",
+      "apiKeyPlaceholder": "Indtast API-nøgle...",
+      "apiKeyInherited": "Bruger API-nøglen fra din AI-konfiguration.",
+      "model": "Billedmodel",
+      "modelPlaceholder": "f.eks. gpt-image-1",
+      "modelDescription": "Modellen der tegner billedet. Det skal være en billedmodel, ikke en tekstmodel.",
+      "fallbackHint": "Samme udbyder som din AI-konfiguration: endpoint og API-nøgle falder tilbage til den, medmindre du angiver dem her."
+    },
+    "decisionConfig": {
+      "provider": "Beslutningsudbyder",
+      "providers": {
+        "disabled": "Deaktiveret",
+        "typesafe": "TypeSafe AI"
+      },
+      "apiKey": "API-nøgle",
+      "apiKeyPlaceholder": "Indtast API-nøgle...",
+      "apiKeyDescription": "Hent en nøgle fra din konto på typesafe.ai",
+      "model": "Beslutningsmodel",
+      "endpoint": "Endpoint-URL",
+      "endpointDescription": "Til en proxy eller gateway; lad ellers feltet stå tomt.",
+      "uses": "Brug beslutningsmodellen til",
+      "usesPlaceholder": "Intet",
+      "useNames": {
+        "autoCategorization": "Automatisk kategorisering",
+        "autoCategorizationDescription": "Afgør hvilke af husstandens kategorier en opskrift hører til i",
+        "autoTagging": "Automatiske tags",
+        "autoTaggingDescription": "Vælg tags fra den foruddefinerede liste, og bekræft hvert tag, AI'en foreslår",
+        "allergyDetection": "Allergiregistrering",
+        "allergyDetectionDescription": "Afgør hvilke af husstandens allergener en opskrift indeholder",
+        "recipeProvenance": "Opskriftens oprindelse",
+        "recipeProvenanceDescription": "Fastlæg land og Køkkener, før noten skrives",
+        "groceryLinking": "Kobling af varer",
+        "groceryLinkingDescription": "Sortér en butiks tilbudte produkter og kobl et, den er sikker på",
+        "ingredientResolution": "Genkendelse af ingredienser",
+        "ingredientResolutionDescription": "Afgør, om et nyt ingrediensnavn er en fødevare, Norish allerede kender",
+        "validateEnrichments": "Validér berigelser",
+        "validateEnrichmentsDescription": "Kontrollér hver berigelseskørsels egne påstande, før de gemmes"
+      },
+      "connectionSuccess": "Forbindelse lykkedes"
     },
     "promptsConfig": {
       "recipeExtraction": "Prompt til opskriftudtrækning",
@@ -661,7 +1194,7 @@
       "autoTaggingDescription": "Denne prompt bruges til at generere tags for importerede opskrifter. Definer tagningregler og liste over foruddefinerede tags.",
       "autoTaggingPlaceholder": "Indtast prompt til auto-tagging...",
       "autoCategorization": "Prompt til auto-kategorisering",
-      "autoCategorizationDescription": "Denne prompt bruges til at sortere opskrifter i måltidskategorier (morgenmad, frokost, aftensmad, snack).",
+      "autoCategorizationDescription": "Denne prompt bruges til at sortere opskrifter i husstandens kategorier.",
       "autoCategorizationPlaceholder": "Indtast prompt til auto-kategorisering...",
       "allergyDetection": "Prompt til allergidetektion",
       "allergyDetectionDescription": "Denne prompt bruges til at finde husstandens konfigurerede allergener i en opskrifts ingredienser.",
@@ -671,133 +1204,291 @@
       "recipeProvenancePlaceholder": "Indtast prompten til opskriftens oprindelse ...",
       "ingredientLinking": "Prompt til ingredienstilknytning",
       "ingredientLinkingDescription": "Bruges når hvert trin tilknyttes de ingredienslinjer, det bruger",
-      "ingredientLinkingPlaceholder": "Prompt til at tilknytte ingredienser til trin..."
+      "ingredientLinkingPlaceholder": "Prompt til at tilknytte ingredienser til trin...",
+      "ingredientResolution": "Prompt til genkendelse af ingredienser",
+      "ingredientResolutionDescription": "Sendes til sprogmodellen, når AI læser en ny ingrediens’ navn, med navnet og den ingrediens, den hører under nu, tilføjet efter. Siger, om det er én ingrediens, flere eller ingen.",
+      "ingredientResolutionPlaceholder": "Prompt til at genkende ingrediensnavne...",
+      "ingredientMatch": "Prompt til matchning af ingredienser",
+      "ingredientMatchDescription": "Sendes til sprogmodellen, når AI’s navne finder flere ingredienser i kataloget eller kun ingredienser stavet et bogstav anderledes, med navnet og de ingredienser tilføjet efter. Siger, hvilken af dem navnet er, hvis nogen.",
+      "ingredientMatchPlaceholder": "Prompt til at matche ingrediensnavne med kataloget...",
+      "imageGenerationBrief": "Billedbeskrivelses-prompt",
+      "imageGenerationBriefDescription": "Bruges til at omdanne en opskrift til en kort visuel beskrivelse, før billedet genereres. Opskriften tilføjes efter prompten.",
+      "imageGenerationBriefPlaceholder": "Prompt til den visuelle beskrivelse...",
+      "imageGenerationStyle": "Billedstil-prompt",
+      "imageGenerationStyleDescription": "Sendes til billedmodellen med den visuelle beskrivelse tilføjet efter. Bestemmer det udtryk, alle genererede billeder deler.",
+      "imageGenerationStylePlaceholder": "Prompt til billedstilen...",
+      "ingredientIconStyle": "Prompt til stil for ingrediensikoner",
+      "ingredientIconStyleDescription": "Sendes til billedmodellen, når en ingrediens får tegnet et ikon, med fødevarens navn og hvad den er en slags af tilføjet bagefter. Bestemmer det udseende, alle tegnede ikoner deler.",
+      "ingredientIconStylePlaceholder": "Prompt til stilen for ingrediensikoner...",
+      "ingredientPlainName": "Prompt til oprydning af ingrediensnavne",
+      "ingredientPlainNameDescription": "Sendes til sprogmodellen, når AI rydder op i en ingrediens’ navn, med navnet og dets andre stavemåder tilføjet efter. Siger, hvad der skal fjernes fra et navn, og hvad der skal blive.",
+      "ingredientPlainNamePlaceholder": "Prompt til oprydning af ingrediensnavne...",
+      "ingredientSpellingCheck": "Prompt til kontrol af oversættelser",
+      "ingredientSpellingCheckDescription": "Sendes til sprogmodellen, når hele kataloget ryddes op, for hver ingrediens fra kataloget med oversættelser, som personer, importer eller sammenlægninger har tilføjet, med ingrediensen, de oversættelser og en opskriftslinje for hver tilføjet efter. Siger, hvilke der navngiver ingrediensen, ingen ingrediens eller en anden ingrediens.",
+      "ingredientSpellingCheckPlaceholder": "Prompt til kontrol af oversættelser...",
+      "ingredientNutrition": "Prompt til ingrediensers næringsindhold",
+      "ingredientNutritionDescription": "Sendes til sprogmodellen for en ingrediens uden eget næringsindhold, massefylde eller stykvægt, hvor AI må udfylde dem, med ingrediensen og hvad den er en slags af tilføjet efter. Anslår kun det, ingrediensen mangler.",
+      "ingredientNutritionPlaceholder": "Prompt til at anslå en ingrediens' næringsindhold..."
     },
     "unsavedChanges": "Ugemte ændringer",
     "jsonEditor": {
       "placeholder": "Indtast JSON-konfiguration...",
-      "invalidJson": "Ugyldigt JSON-format",
-      "failedToSave": "Kunne ikke gemme",
-      "failedToRestore": "Kunne ikke gendanne standardindstillinger"
+      "invalidJson": "Ugyldigt JSON-format"
     },
     "jobQueue": {
-      "title": "Job Queues",
-      "description": "Monitor background jobs across all queues: status, current step, duration, and failures.",
-      "empty": "No jobs found",
+      "title": "Jobkøer",
+      "description": "Overvåg baggrundsjob på tværs af alle køer: status, aktuelt trin, varighed og fejl.",
+      "empty": "Ingen job fundet",
       "filters": {
-        "queue": "Queue",
-        "allQueues": "All queues"
+        "queue": "Kø",
+        "allQueues": "Alle køer"
       },
       "status": {
-        "waiting": "Waiting",
-        "active": "Active",
-        "delayed": "Delayed",
-        "completed": "Completed",
-        "failed": "Failed",
-        "paused": "Paused",
-        "prioritized": "Prioritized",
-        "unknown": "Unknown",
-        "hanging": "Hanging"
+        "waiting": "Venter",
+        "active": "Aktiv",
+        "delayed": "Udskudt",
+        "completed": "Fuldført",
+        "failed": "Mislykkedes",
+        "cancelled": "Annulleret",
+        "prioritized": "Prioriteret",
+        "unknown": "Ukendt",
+        "hanging": "Hænger"
       },
       "stepStatus": {
-        "done": "Done",
-        "failed": "Failed",
-        "running": "Running",
-        "skipped": "Skipped",
-        "pending": "Pending"
+        "done": "Færdig",
+        "failed": "Mislykkedes",
+        "running": "Kører",
+        "skipped": "Sprunget over",
+        "pending": "Afventer"
       },
       "steps": {
-        "dedupe-check": "Check existing",
-        "fetch-allergies": "Fetch allergies",
-        "parsing": "Parse recipe",
-        "saving": "Save recipe",
-        "post-processing": "Post processing",
-        "preparing-images": "Prepare images",
-        "ai-extraction": "AI extraction",
-        "parsing-text": "Parse pasted text",
-        "creating-recipes": "Create recipes",
-        "ai-request": "AI request",
-        "syncing-event": "Sync calendar event",
-        "deleting-event": "Delete calendar event",
-        "running": "Run task"
+        "dedupe-check": "Tjek eksisterende",
+        "fetch-allergies": "Hent allergier",
+        "parsing": "Analysér opskrift",
+        "saving": "Gem opskrift",
+        "post-processing": "Efterbehandling",
+        "preparing-images": "Forbered billeder",
+        "ai-extraction": "AI-udtrækning",
+        "parsing-text": "Analysér indsat tekst",
+        "creating-recipes": "Opret opskrifter",
+        "ai-request": "AI-forespørgsel",
+        "syncing-event": "Synkroniser kalenderbegivenhed",
+        "deleting-event": "Slet kalenderbegivenhed",
+        "running": "Kør opgave",
+        "searching": "Søg i butikken",
+        "reading-product": "Læs produktsiden",
+        "saving-link": "Gem linket",
+        "asking-ai": "Spørg AI om fødevaren",
+        "drawing-icon": "Tegn fødevarens ikon",
+        "filling-gaps": "Udfyld fødevarens huller",
+        "naming": "Ryd op i fødevarens navn"
       },
       "queues": {
-        "recipe-import": "Recipe import",
-        "image-recipe-import": "Image import",
-        "paste-recipe-import": "Paste import",
-        "nutrition-estimation": "Nutrition estimation",
-        "auto-tagging": "Auto-tagging",
-        "auto-categorization": "Auto-categorization",
-        "allergy-detection": "Allergy detection",
+        "recipe-import": "Opskriftsimport",
+        "image-recipe-import": "Billedimport",
+        "paste-recipe-import": "Import af indsat tekst",
+        "nutrition-estimation": "Estimering af næringsindhold",
+        "auto-tagging": "Automatiske tags",
+        "auto-categorization": "Automatisk kategorisering",
+        "allergy-detection": "Allergiregistrering",
         "recipe-provenance": "Opskriftens oprindelse",
         "ingredient-linking": "Ingredienstilknytning",
-        "caldav-sync": "CalDAV sync",
-        "scheduled-tasks": "Scheduled tasks"
+        "caldav-sync": "CalDAV-synkronisering",
+        "scheduled-tasks": "Planlagte opgaver",
+        "image-generation": "Billedgenerering",
+        "store-lookup": "Butiksopslag",
+        "ingredient-review": "Spørg AI om ingredienser",
+        "ingredient-icons": "Tegn ingrediensikoner",
+        "ingredient-fill": "Udfyld huller i ingredienser",
+        "enrich-all-recipes": "Masseberigelse"
       },
       "summary": {
-        "failed": "{count} failed"
+        "failed": "{count} mislykkedes"
       },
       "table": {
         "job": "Job",
         "status": "Status",
-        "step": "Step",
-        "duration": "Duration",
-        "created": "Created",
-        "runsAt": "Runs {time}"
+        "step": "Trin",
+        "duration": "Varighed",
+        "created": "Oprettet",
+        "runsAt": "Kører {time}"
       },
       "detail": {
-        "title": "Job Details",
-        "notFound": "Job not found. It may have been cleaned up.",
+        "title": "Jobdetaljer",
+        "notFound": "Jobbet blev ikke fundet. Det er muligvis blevet ryddet op.",
+        "cancelledNote": "En administrator annullerede dette job.",
         "sections": {
-          "error": "Error",
-          "pipelineSteps": "Pipeline Steps",
+          "error": "Fejl",
+          "pipelineSteps": "Pipelinetrin",
           "input": "Input",
-          "logs": "Logs",
-          "errors": "Errors"
+          "logs": "Log",
+          "errors": "Fejl"
         },
         "fields": {
-          "queue": "Queue",
-          "jobId": "Job ID",
-          "description": "Description",
-          "recipe": "Recipe",
-          "created": "Created",
-          "started": "Started",
-          "finished": "Finished",
-          "duration": "Duration",
-          "attempts": "Attempts",
-          "runsAt": "Runs at",
-          "nextRun": "Next run"
+          "queue": "Kø",
+          "jobId": "Job-id",
+          "description": "Beskrivelse",
+          "recipe": "Opskrift",
+          "created": "Oprettet",
+          "started": "Startet",
+          "finished": "Afsluttet",
+          "duration": "Varighed",
+          "attempts": "Forsøg",
+          "models": "Modeller",
+          "tokens": "Tokens",
+          "runsAt": "Planlagt til",
+          "nextRun": "Næste kørsel"
         },
-        "attempt": "Attempt {number}",
+        "modelTokens": "{tokens} tokens",
+        "attempt": "Forsøg {number}",
         "stackTrace": "Stack trace"
       },
       "actions": {
-        "retry": "Retry",
-        "remove": "Remove"
+        "retry": "Prøv igen",
+        "cancel": "Stop",
+        "cancelling": "Stopper…",
+        "remove": "Fjern"
       },
       "removeModal": {
-        "message": "Permanently remove this job?",
-        "confirm": "Remove job"
+        "message": "Fjern dette job permanent?"
       },
       "retention": {
-        "title": "Job Retention",
-        "keepCompleted": "Keep completed jobs",
-        "keepFailed": "Keep failed jobs",
-        "maxAgeDays": "Max age (days)",
-        "description": "How many finished jobs to keep per queue for monitoring. Changes require a server restart."
+        "title": "Opbevaring af job",
+        "keepCompleted": "Behold fuldførte job",
+        "keepFailed": "Behold mislykkede job",
+        "maxAgeDays": "Maks. alder (dage)",
+        "description": "Hvor mange færdige job der gemmes pr. kø."
       },
-      "pagination": "Page {current} of {total}"
+      "pagination": "Side {current} af {total}"
     },
-    "cuisineVocabulary": {
-      "description": "Køkkener er et kurateret ordforråd, du ejer. Navne vises præcis som skrevet her, på alle sprog.",
-      "namePlaceholder": "Køkkenets navn",
-      "addLabel": "Tilføj et køkken",
-      "renameLabel": "Omdøb {name}",
-      "deleteLabel": "Slet {name}",
-      "deleteConfirm": "Slet \"{name}\"? Opskrifter, der bruger det, mister det.",
-      "empty": "Ingen køkkener endnu.",
-      "duplicate": "Der findes allerede et køkken med det navn.",
-      "saveFailed": "Kunne ikke gemme det køkken."
+    "toasts": {
+      "localesSaved": "Sprogindstillinger gemt",
+      "localesError": "Kunne ikke gemme sprogindstillinger",
+      "userDeleted": "{name} blev slettet",
+      "pageRenderersSaved": "Siderenderere gemt",
+      "pageRenderersError": "Kunne ikke gemme siderenderere"
+    }
+  },
+  "archiveExport": {
+    "progress": "Eksporterer… {size}",
+    "errors": {
+      "failedTitle": "Eksport mislykkedes",
+      "failedDescription": "Opskriftsarkivet kunne ikke downloades. Prøv igen.",
+      "signedOut": "Din session er udløbet. Log ind igen for at eksportere."
+    }
+  },
+  "mobile": {
+    "connections": "Forbindelser",
+    "app": "App",
+    "server": "Server",
+    "support": "Support",
+    "changeServer": {
+      "title": "Skift server?",
+      "description": "Du bliver logget ud af denne server.",
+      "action": "Skift server"
+    },
+    "versionServer": "Server {server}",
+    "offlineReason": "Offline · ændringer er sat på pause",
+    "avatarHint": "Tryk på dit billede for at ændre det",
+    "changePhoto": "Skift billede",
+    "accountGroup": "Din konto",
+    "phonesGroup": "På telefoner"
+  },
+  "content": {
+    "ariaLabel": "Indhold",
+    "listPicker": "Liste",
+    "lists": {
+      "tags": "Tags",
+      "cuisines": "Køkkener",
+      "categories": "Kategorier",
+      "ingredients": "Ingredienser"
+    },
+    "search": {
+      "tags": "Søg i tags",
+      "cuisines": "Søg i køkkener",
+      "categories": "Søg i kategorier"
+    },
+    "show": "Vis",
+    "all": "Alle",
+    "unused": "Ubrugte",
+    "recipes": "{count, plural, =0 {Ikke brugt} one {# opskrift} other {# opskrifter}}",
+    "sections": {
+      "ownCuisines": "Dine køkkener",
+      "ownCategories": "Dine kategorier",
+      "builtIn": "Indbygget"
+    },
+    "help": {
+      "server": "Din serveradministrator vedligeholder disse for alle husstande",
+      "serverAdmin": "Alle husstande på denne server får disse tilbudt. Som administrator vedligeholder du dem.",
+      "builtIn": "Indbyggede kategorier er ens på alle servere og kan ikke ændres"
+    },
+    "readOnly": "Skrivebeskyttet",
+    "empty": {
+      "tags": "Ingen tags endnu",
+      "cuisines": "Ingen køkkener endnu",
+      "categories": "Ingen kategorier endnu"
+    },
+    "nothingUnused": "Intet er ubrugt",
+    "noMatch": "Intet passer",
+    "loadFailed": "Listen kunne ikke indlæses",
+    "listOffline": "Denne liste kræver en forbindelse",
+    "offline": "Du kan ændre denne liste, når du er online.",
+    "panel": {
+      "addTitle": {
+        "tag": "Tilføj tag",
+        "cuisine": "Tilføj køkken",
+        "category": "Tilføj kategori",
+        "ingredient": "Tilføj ingrediens"
+      },
+      "editTitle": {
+        "tag": "Rediger tag",
+        "cuisine": "Rediger køkken",
+        "category": "Rediger kategori"
+      },
+      "server": "Server",
+      "name": "Navn",
+      "usedBy": "Bruges af",
+      "usedByOwn": "{count, plural, =0 {Ikke brugt i dine opskrifter} one {# af dine opskrifter} other {# af dine opskrifter}}",
+      "already": {
+        "tag": "Allerede et tag",
+        "cuisine": "Allerede et køkken",
+        "category": "Allerede en kategori",
+        "ingredient": "Allerede en ingrediens"
+      },
+      "addTo": "Tilføj til",
+      "toHousehold": "Din husstand",
+      "toServer": "Alle husstande på denne server",
+      "serverReadOnly": "Din serveradministrator vedligeholder dette køkken for alle husstande.",
+      "serverEditable": "Alle husstande på denne server får dette køkken tilbudt.",
+      "merge": "“{target}” findes allerede. Når du fletter, {count, plural, =0 {fjernes {name}} one {flyttes # opskrift fra {name} over på det} other {flyttes # opskrifter fra {name} over på det}}.",
+      "mergeAction": "Flet",
+      "tooLong": "Navne kan højst have {max} tegn.",
+      "failed": "Det kunne ikke gemmes. Prøv igen.",
+      "stale": "Ikke gemt: det blev ændret et andet sted først"
+    },
+    "delete": {
+      "title": "Slet “{name}”?",
+      "body": "{count, plural, =0 {Ingen opskrift bruger det.} one {Det fjernes fra # opskrift. Opskriften bliver.} other {Det fjernes fra # opskrifter. Opskrifterne bliver.}}",
+      "bodyServer": "{count, plural, =0 {Ingen opskrift bruger det.} one {Det fjernes fra # opskrift i alle husstande på denne server. Opskriften bliver.} other {Det fjernes fra # opskrifter i alle husstande på denne server. Opskrifterne bliver.}}",
+      "countFailed": "Kunne ikke tælle de opskrifter, der bruger den. Prøv igen.",
+      "failed": "Det kunne ikke slettes. Prøv igen.",
+      "action": {
+        "tag": "Slet tag",
+        "cuisine": "Slet køkken",
+        "category": "Slet kategori"
+      }
+    },
+    "countCell": "{count, plural, =0 {Ikke brugt} other {#}}",
+    "count": {
+      "tag": "{count, plural, one {# tag} other {# tags}}",
+      "ingredient": "{count, plural, one {# ingrediens} other {# ingredienser}}"
+    },
+    "countUnused": {
+      "tag": "{count, plural, one {# ubrugt tag} other {# ubrugte tags}}"
+    },
+    "menu": {
+      "rename": "Omdøb",
+      "showRecipes": "Vis opskrifter"
     }
   }
 }

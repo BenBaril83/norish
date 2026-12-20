@@ -3,21 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecipeEnrichmentKind } from "@norish/shared/lib/recipe-enrichment";
 
 const getRecipeFull = vi.fn();
-const getHouseholdMemberIds = vi.fn();
-const getAllergiesForUsers = vi.fn();
+const getHouseholdAllergyNames = vi.fn();
 const isAIEnabled = vi.fn();
 const getAutomaticEnrichmentConfig = vi.fn();
+const isImageGenerationConfigured = vi.fn();
 const addEnrichmentJob = vi.fn();
 
 vi.mock("@norish/db", () => ({
   getRecipeFull,
-  getHouseholdMemberIds,
-  getAllergiesForUsers,
+  getHouseholdAllergyNames,
 }));
 
 vi.mock("@norish/shared-server/config/server-config-loader", () => ({
   isAIEnabled,
   getAutomaticEnrichmentConfig,
+  isImageGenerationConfigured,
 }));
 
 vi.mock("@norish/shared-server/logger", () => ({
@@ -35,8 +35,7 @@ const { enrichRecipe } = await import("../../src/enrichment/coordinator");
 const context = {
   recipeId: "recipe-1",
   userId: "user-1",
-  householdKey: "household-1",
-  householdUserIds: ["user-1"],
+  householdId: "household-1",
 };
 
 const ALL_ON = {
@@ -46,17 +45,20 @@ const ALL_ON = {
   nutritionEstimation: true,
   recipeProvenance: true,
   ingredientLinking: true,
+  imageGeneration: true,
 };
 
-const KIND_COUNT = 6;
+const KIND_COUNT = 7;
 
 function recipe(overrides: Record<string, unknown> = {}) {
   return {
     id: "recipe-1",
+    householdId: "household-1",
     name: "Test",
     recipeIngredients: [{ ingredientName: "flour" }],
     steps: [{ step: "Mix the flour in.", systemUsed: "metric", order: 0 }],
     categories: [],
+    images: [],
     calories: null,
     fat: null,
     carbs: null,
@@ -74,12 +76,11 @@ function outcome(results: Awaited<ReturnType<typeof enrichRecipe>>, kind: Recipe
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
   getRecipeFull.mockResolvedValue(recipe());
-  getHouseholdMemberIds.mockResolvedValue(["user-1"]);
-  getAllergiesForUsers.mockResolvedValue(["Milk"]);
+  getHouseholdAllergyNames.mockResolvedValue(["Milk"]);
   isAIEnabled.mockResolvedValue(true);
   getAutomaticEnrichmentConfig.mockResolvedValue(ALL_ON);
+  isImageGenerationConfigured.mockResolvedValue(true);
   addEnrichmentJob.mockImplementation(async (_queue, data) => ({
     kind: data.kind,
     status: "queued",
@@ -121,6 +122,7 @@ describe("automatic enrollment", () => {
     ["autoCategorization", "auto-categorization"],
     ["nutritionEstimation", "nutrition-estimation"],
     ["recipeProvenance", "recipe-provenance"],
+    ["imageGeneration", "image-generation"],
   ] as const)("skips %s when its automatic switch is off", async (setting, kind) => {
     getAutomaticEnrichmentConfig.mockResolvedValue({ ...ALL_ON, [setting]: false });
 
@@ -168,7 +170,7 @@ describe("automatic enrollment", () => {
   });
 
   it("skips allergy detection when the household has no configured allergies", async () => {
-    getAllergiesForUsers.mockResolvedValue([]);
+    getHouseholdAllergyNames.mockResolvedValue([]);
 
     const results = await enrichRecipe(context, { origin: "automatic" });
 
@@ -333,7 +335,7 @@ describe("automatic enrollment", () => {
 
   it("keeps enrolling siblings when one producer throws", async () => {
     addEnrichmentJob.mockImplementation(async (_queue, data) => {
-      if (data.kind === "auto-tagging") throw new Error("redis is down");
+      if (data.kind === "auto-tagging") throw new Error("valkey is down");
 
       return { kind: data.kind, status: "queued", jobId: "job" };
     });
@@ -343,13 +345,13 @@ describe("automatic enrollment", () => {
     expect(outcome(results, "auto-tagging")).toEqual({
       kind: "auto-tagging",
       status: "failed-to-queue",
-      error: "redis is down",
+      error: "valkey is down",
     });
     expect(results.filter((r) => r.status === "queued")).toHaveLength(KIND_COUNT - 1);
   });
 
   it("keeps enrolling siblings when allergy lookup throws", async () => {
-    getAllergiesForUsers.mockRejectedValue(new Error("allergy database is down"));
+    getHouseholdAllergyNames.mockRejectedValue(new Error("allergy database is down"));
 
     const results = await enrichRecipe(context, { origin: "automatic" });
 
@@ -372,6 +374,140 @@ describe("automatic enrollment", () => {
       true
     );
     expect(addEnrichmentJob).not.toHaveBeenCalled();
+  });
+});
+
+describe("image generation eligibility", () => {
+  it("skips an ordinary automatic run for a recipe with a gallery image", async () => {
+    getRecipeFull.mockResolvedValue(
+      recipe({ images: [{ image: "/recipes/recipe-1/photo.jpg", order: 0 }] })
+    );
+
+    const results = await enrichRecipe(context, { origin: "automatic" });
+
+    expect(outcome(results, "image-generation")).toEqual({
+      kind: "image-generation",
+      status: "skipped",
+      reason: "supplied-data-present",
+    });
+    expect(outcome(results, "auto-tagging")?.status).toBe("queued");
+  });
+
+  it("does not skip a manual request over a stored image", async () => {
+    getRecipeFull.mockResolvedValue(
+      recipe({ images: [{ image: "/recipes/recipe-1/photo.jpg", order: 0 }] })
+    );
+
+    const results = await enrichRecipe(context, { origin: "manual", kind: "image-generation" });
+
+    expect(results[0]?.status).toBe("queued");
+  });
+
+  it("does not skip an administrator's refresh over a stored image", async () => {
+    getRecipeFull.mockResolvedValue(
+      recipe({ images: [{ image: "/recipes/recipe-1/photo.jpg", order: 0 }] })
+    );
+
+    const results = await enrichRecipe(context, { origin: "automatic", replaceExisting: true });
+
+    expect(outcome(results, "image-generation")?.status).toBe("queued");
+  });
+
+  it.each([
+    ["an automatic run", { origin: "automatic" }],
+    ["a manual request", { origin: "manual", kind: "image-generation" }],
+    ["an administrator's refresh", { origin: "automatic", replaceExisting: true }],
+  ] as const)("skips %s when no image provider is configured", async (_origin, request) => {
+    isImageGenerationConfigured.mockResolvedValue(false);
+
+    const results = await enrichRecipe(context, request as never);
+
+    expect(outcome(results, "image-generation")).toEqual({
+      kind: "image-generation",
+      status: "skipped",
+      reason: "no-image-provider",
+    });
+  });
+
+  it("leaves the other kinds untouched by an unconfigured image provider", async () => {
+    isImageGenerationConfigured.mockResolvedValue(false);
+
+    const results = await enrichRecipe(context, { origin: "automatic" });
+
+    expect(outcome(results, "auto-tagging")?.status).toBe("queued");
+    expect(outcome(results, "recipe-provenance")?.status).toBe("queued");
+  });
+});
+
+describe("automatic enrollment asked to replace", () => {
+  it("suspends every Supplied Recipe Data skip, because redoing them is the point", async () => {
+    getRecipeFull.mockResolvedValue(
+      recipe({
+        categories: ["Dinner"],
+        calories: 240,
+        fat: "9",
+        carbs: "30",
+        protein: "12",
+        originCountry: "IT",
+        provenanceNote: "Set by an editor.",
+        cuisines: [{ id: "id-italian", name: "Italian" }],
+      })
+    );
+
+    const results = await enrichRecipe(context, { origin: "automatic", replaceExisting: true });
+
+    expect(results.every((result) => result.status === "queued")).toBe(true);
+    expect(addEnrichmentJob).toHaveBeenCalledTimes(KIND_COUNT);
+  });
+
+  it("marks the jobs so the workers' writes replace rather than fill gaps", async () => {
+    await enrichRecipe(context, { origin: "automatic", replaceExisting: true });
+
+    expect(addEnrichmentJob).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ origin: "automatic", replaceExisting: true })
+    );
+  });
+
+  it("leaves the flag off an ordinary automatic enrollment", async () => {
+    await enrichRecipe(context, { origin: "automatic" });
+
+    expect(addEnrichmentJob).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ replaceExisting: undefined })
+    );
+  });
+
+  it("still honors the automatic switches", async () => {
+    getAutomaticEnrichmentConfig.mockResolvedValue({ ...ALL_ON, autoTagging: false });
+
+    const results = await enrichRecipe(context, { origin: "automatic", replaceExisting: true });
+
+    expect(outcome(results, "auto-tagging")).toEqual({
+      kind: "auto-tagging",
+      status: "skipped",
+      reason: "automatic-disabled",
+    });
+  });
+
+  it("still skips a kind whose input the recipe lacks", async () => {
+    getRecipeFull.mockResolvedValue(recipe({ steps: [] }));
+
+    const results = await enrichRecipe(context, { origin: "automatic", replaceExisting: true });
+
+    expect(outcome(results, "ingredient-linking")).toEqual({
+      kind: "ingredient-linking",
+      status: "skipped",
+      reason: "insufficient-input",
+    });
+  });
+
+  it("still refuses when AI is globally disabled", async () => {
+    isAIEnabled.mockResolvedValue(false);
+
+    const results = await enrichRecipe(context, { origin: "automatic", replaceExisting: true });
+
+    expect(results.every((r) => r.status === "skipped" && r.reason === "ai-disabled")).toBe(true);
   });
 });
 
@@ -401,6 +537,7 @@ describe("manual enrollment", () => {
     ["nutritionEstimation", "nutrition-estimation"],
     ["recipeProvenance", "recipe-provenance"],
     ["ingredientLinking", "ingredient-linking"],
+    ["imageGeneration", "image-generation"],
   ] as const)("ignores the %s automatic switch", async (setting, kind) => {
     getAutomaticEnrichmentConfig.mockResolvedValue({ ...ALL_ON, [setting]: false });
 
@@ -457,7 +594,7 @@ describe("manual enrollment", () => {
   });
 
   it("still observes configured household allergies", async () => {
-    getAllergiesForUsers.mockResolvedValue([]);
+    getHouseholdAllergyNames.mockResolvedValue([]);
 
     const results = await enrichRecipe(context, { origin: "manual", kind: "allergy-detection" });
 
@@ -466,13 +603,31 @@ describe("manual enrollment", () => {
     ]);
   });
 
+  it("asks about the recipe's household's allergies, not the requester's", async () => {
+    getRecipeFull.mockResolvedValue(recipe({ householdId: "recipe-household" }));
+    getHouseholdAllergyNames.mockImplementation(async (household: string) =>
+      household === "recipe-household" ? [] : ["Milk"]
+    );
+    expect(await enrichRecipe(context, { origin: "manual", kind: "allergy-detection" })).toEqual([
+      { kind: "allergy-detection", status: "skipped", reason: "no-household-allergies" },
+    ]);
+
+    getRecipeFull.mockResolvedValue(recipe({ householdId: "household-with-milk" }));
+    getHouseholdAllergyNames.mockImplementation(async (household: string) =>
+      household === context.householdId ? [] : ["Milk"]
+    );
+    expect(
+      (await enrichRecipe(context, { origin: "manual", kind: "allergy-detection" }))[0]?.status
+    ).toBe("queued");
+  });
+
   it("returns failed-to-queue immediately when the producer throws", async () => {
-    addEnrichmentJob.mockRejectedValue(new Error("redis is down"));
+    addEnrichmentJob.mockRejectedValue(new Error("valkey is down"));
 
     const results = await enrichRecipe(context, { origin: "manual", kind: "auto-tagging" });
 
     expect(results).toEqual([
-      { kind: "auto-tagging", status: "failed-to-queue", error: "redis is down" },
+      { kind: "auto-tagging", status: "failed-to-queue", error: "valkey is down" },
     ]);
   });
 });

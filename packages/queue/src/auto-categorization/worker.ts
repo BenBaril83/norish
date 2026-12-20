@@ -1,51 +1,65 @@
 /**
  * Auto-Categorization Worker
  *
- * One AI request and a category replacement. Automatic runs replace only while
- * the stored list is still empty, so data supplied while AI was running wins.
- * Uses lazy worker pattern - starts on-demand and pauses when idle.
+ * One AI request over the owner's household Categories and a category
+ * replacement. Gap-filling runs replace only while the stored list is still
+ * empty, so data supplied while AI was running wins.
  */
 
+import type { Job } from "bullmq";
+
 import type { RecipeEnrichmentJobData } from "@norish/queue/contracts/job-types";
+import { listCategoryNamesForHousehold } from "@norish/db/repositories/categories";
 import { replaceRecipeCategories } from "@norish/db/repositories/recipe-enrichment";
 import { categorizeRecipe } from "@norish/shared-server/ai/enrichment/auto-categorizer";
 import { createLogger } from "@norish/shared-server/logger";
+import { enrichmentWriteMode } from "@norish/shared/lib/recipe-enrichment";
 
-import { defineLazyWorker, QUEUE_NAMES } from "../config";
+import { createWorker } from "../create-worker";
 import {
   handleEnrichmentJobFailure,
   runEnrichmentJob,
   toRecipeSummary,
 } from "../enrichment/worker-runner";
 import { reportStep } from "../job-steps";
+import { QUEUE_NAMES } from "../queue-names";
 
 const log = createLogger("worker:auto-categorization");
 
-const autoCategorizationWorker = defineLazyWorker<RecipeEnrichmentJobData>(
-  QUEUE_NAMES.AUTO_CATEGORIZATION,
-  (job) =>
-    runEnrichmentJob(job, async (recipe) => {
-      const categories = await categorizeRecipe(toRecipeSummary(recipe));
+/** One auto-categorization run, picking from the recipe's household's list (ADR-0040). */
+export async function processAutoCategorizationJob(
+  job: Job<RecipeEnrichmentJobData>
+): Promise<void> {
+  await runEnrichmentJob(job, async (recipe) => {
+    const categories = await categorizeRecipe(
+      toRecipeSummary(recipe),
+      await listCategoryNamesForHousehold(recipe.householdId)
+    );
 
-      if (categories.length === 0) {
-        // Replacement with nothing would erase stored categories, so an empty
-        // result is a failure the job retries rather than a write.
-        throw new Error("AI returned no categories to replace the stored list with");
-      }
+    if (categories.length === 0) {
+      // Replacement with nothing would erase stored categories, so an empty
+      // result is a failure the job retries rather than a write.
+      throw new Error("AI returned no categories to replace the stored list with");
+    }
 
-      await reportStep(job, "saving");
+    await reportStep(job, "saving");
 
-      const applied = await replaceRecipeCategories(recipe.id, categories, job.data.origin);
+    const mode = enrichmentWriteMode("auto-categorization", job.data);
+    const applied = await replaceRecipeCategories(recipe.id, categories, mode);
 
-      log.info(
-        { recipeId: recipe.id, categories, applied, origin: job.data.origin },
-        applied ? "Auto-categorization saved" : "Auto-categorization deferred to supplied data"
-      );
+    log.info(
+      { recipeId: recipe.id, categories, applied, origin: job.data.origin, mode },
+      applied ? "Auto-categorization saved" : "Auto-categorization deferred to supplied data"
+    );
 
-      return applied;
-    }),
-  handleEnrichmentJobFailure
-);
+    return applied;
+  });
+}
 
-export const startAutoCategorizationWorker = autoCategorizationWorker.start;
-export const stopAutoCategorizationWorker = autoCategorizationWorker.stop;
+export function startAutoCategorizationWorker(): void {
+  createWorker<RecipeEnrichmentJobData>(
+    QUEUE_NAMES.AUTO_CATEGORIZATION,
+    processAutoCategorizationJob,
+    { onFailed: handleEnrichmentJobFailure }
+  );
+}

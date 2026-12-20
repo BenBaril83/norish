@@ -2,6 +2,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { BUILT_IN_CATEGORIES } from "@norish/shared/lib/categories";
+
 const mockGetUnits = vi.fn();
 const mockParseIngredients = vi.fn();
 const mockParseSteps = vi.fn();
@@ -44,8 +46,6 @@ vi.mock("@norish/shared-server/logger", () => ({
 
 describe("adaptRecipeScrapersResponse", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-
     mockGetUnits.mockResolvedValue({});
     mockParseIngredients.mockReturnValue({
       ingredients: [
@@ -63,7 +63,6 @@ describe("adaptRecipeScrapersResponse", () => {
     mockParseSteps.mockReturnValue([{ step: "Cook it", systemUsed: "metric", order: 1 }]);
     mockParseImages.mockResolvedValue({
       images: [{ image: "/recipes/recipe-1/image.jpg", order: 0 }],
-      primaryImage: "/recipes/recipe-1/image.jpg",
     });
     mockParseVideos.mockResolvedValue({
       videos: [
@@ -95,7 +94,7 @@ describe("adaptRecipeScrapersResponse", () => {
           title: "Example Recipe",
           ingredients: ["1 egg"],
           instructions_list: ["Cook it"],
-          keywords: ["Brunch", "Quick"],
+          keywords: ["Breakfast", "Quick"],
           category: ["Dessert"],
           cuisine: "Italian",
           dietary_restrictions: ["Vegetarian"],
@@ -115,7 +114,8 @@ describe("adaptRecipeScrapersResponse", () => {
         },
       },
       "recipe-1",
-      "https://example.com/original-recipe"
+      "https://example.com/original-recipe",
+      BUILT_IN_CATEGORIES
     );
 
     expect(mockParseVideos).toHaveBeenCalledWith(
@@ -131,7 +131,7 @@ describe("adaptRecipeScrapersResponse", () => {
     expect(result).toEqual(
       expect.objectContaining({
         url: "https://example.com/canonical-recipe",
-        image: "/recipes/recipe-1/image.jpg",
+        images: [{ image: "/recipes/recipe-1/image.jpg", order: 0 }],
         videos: expect.arrayContaining([
           expect.objectContaining({
             video: "/recipes/recipe-1/video.mp4",
@@ -145,6 +145,39 @@ describe("adaptRecipeScrapersResponse", () => {
       ["https://cdn.example.com/recipe.jpg"],
       "recipe-1"
     );
+  });
+
+  it("matches a source category to the household's list, keeping an unmatched one as a Tag", async () => {
+    const { adaptRecipeScrapersResponse } = await import("@norish/api/parser/python/adapter");
+
+    const result = await adaptRecipeScrapersResponse(
+      {
+        ok: true,
+        canonicalUrl: null,
+        parser: {
+          mode: "supported",
+          scraper: "ExampleScraper",
+          host: "example.com",
+          siteName: "Example",
+          version: "15.10.0",
+        },
+        recipe: {
+          title: "Margarita",
+          ingredients: ["50 ml tequila"],
+          instructions_list: ["Shake"],
+          // A keyword names a Category only exactly, and never becomes a Tag.
+          keywords: ["Brunch", "Bread", "Soup", "Snacks", "DRINKS", "Quick"],
+          category: ["drinks", "Holiday"],
+        },
+        media: { images: [], videos: [] },
+      },
+      "recipe-1",
+      "https://example.com/margarita",
+      ["Breakfast", "Lunch", "Dinner", "Snack", "Drinks"]
+    );
+
+    expect(result?.categories).toEqual(["Drinks", "Snack"]);
+    expect(result?.tags).toEqual([{ name: "Holiday" }]);
   });
 
   it("falls back to the original URL when canonicalUrl is missing", async () => {
@@ -172,7 +205,8 @@ describe("adaptRecipeScrapersResponse", () => {
         },
       },
       "recipe-1",
-      "https://example.com/original-recipe"
+      "https://example.com/original-recipe",
+      BUILT_IN_CATEGORIES
     );
 
     expect(result?.url).toBe("https://example.com/original-recipe");
@@ -210,7 +244,8 @@ describe("adaptRecipeScrapersResponse", () => {
         },
       },
       "recipe-1",
-      "https://example.com/original-recipe"
+      "https://example.com/original-recipe",
+      BUILT_IN_CATEGORIES
     );
 
     expect(mockParseSteps).toHaveBeenCalledWith(
@@ -251,9 +286,65 @@ describe("adaptRecipeScrapersResponse", () => {
         },
       },
       "recipe-1",
-      "https://example.com/original-recipe"
+      "https://example.com/original-recipe",
+      BUILT_IN_CATEGORIES
     );
 
     expect(mockParseImages).toHaveBeenCalledWith("https://cdn.example.com/primary.jpg", "recipe-1");
+  });
+
+  describe("the ingredient lines", () => {
+    it("open each named group with its heading, over the flat list (#685)", async () => {
+      const { collectIngredientStrings } = await import("@norish/api/parser/python/adapter");
+
+      expect(
+        collectIngredientStrings({
+          ingredients: ["2 lb potatoes", "1 lb lamb"],
+          ingredient_groups: [
+            { purpose: "For the Mashed Potatoes", ingredients: ["2 lb potatoes"] },
+            { purpose: "For the Meat Sauce", ingredients: ["1 lb lamb"] },
+          ],
+        })
+      ).toEqual([
+        "# For the Mashed Potatoes",
+        "2 lb potatoes",
+        "# For the Meat Sauce",
+        "1 lb lamb",
+      ]);
+    });
+
+    it("drop the colon a site writes after a heading", async () => {
+      const { collectIngredientStrings } = await import("@norish/api/parser/python/adapter");
+
+      expect(
+        collectIngredientStrings({
+          ingredient_groups: [
+            { purpose: "For the Mashed Potatoes:", ingredients: ["2 lb potatoes"] },
+            { purpose: "For the Meat Sauce:", ingredients: ["1 lb lamb"] },
+          ],
+        })
+      ).toEqual([
+        "# For the Mashed Potatoes",
+        "2 lb potatoes",
+        "# For the Meat Sauce",
+        "1 lb lamb",
+      ]);
+    });
+
+    it("are the flat list when the recipe has one group", async () => {
+      const { collectIngredientStrings } = await import("@norish/api/parser/python/adapter");
+
+      expect(
+        collectIngredientStrings({
+          ingredients: ["1 egg"],
+          ingredient_groups: [{ purpose: "Ingredients", ingredients: ["1 egg"] }],
+        })
+      ).toEqual(["1 egg"]);
+      expect(
+        collectIngredientStrings({
+          ingredient_groups: [{ purpose: null, ingredients: ["1 egg"] }],
+        })
+      ).toEqual(["1 egg"]);
+    });
   });
 });

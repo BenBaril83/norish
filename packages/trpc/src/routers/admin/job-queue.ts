@@ -2,11 +2,12 @@ import type { Job, Queue } from "bullmq";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
-import type { QueueName } from "@norish/queue/config";
 import type { JobStepEvent } from "@norish/queue/job-steps";
+import type { QueueName } from "@norish/queue/queue-names";
 import type {
   AdminJobAttemptDTO,
   AdminJobDetailDTO,
+  AdminJobModelDTO,
   AdminJobRowDTO,
   AdminJobState,
   AdminJobStepDTO,
@@ -15,8 +16,10 @@ import type {
 } from "@norish/shared/contracts";
 import { JobRetentionConfigSchema, ServerConfigKeys } from "@norish/config/zod/server-config";
 import { setConfig } from "@norish/db/repositories/server-config";
-import { HANGING_THRESHOLD_MS, QUEUE_NAMES } from "@norish/queue/config";
+import { QUEUE_SETTINGS } from "@norish/queue/config";
+import { cancelRunningJob, isCancelled } from "@norish/queue/create-worker";
 import { getJobStep, JOB_PIPELINES, readStepProgress } from "@norish/queue/job-steps";
+import { QUEUE_NAMES } from "@norish/queue/queue-names";
 import { getAllQueueEntries, getQueueByName } from "@norish/queue/registry";
 import { trpcLogger as log } from "@norish/shared-server/logger";
 
@@ -25,14 +28,15 @@ import { router } from "../../trpc";
 
 const QueueNameSchema = z.enum(Object.values(QUEUE_NAMES) as [QueueName, ...QueueName[]]);
 
+/** Latest in a job's life first: states are read one at a time, so a job moving between reads
+ * shows in both and is listed under the first, where it ended up. */
 const LISTABLE_STATES = [
-  "waiting",
-  "active",
-  "delayed",
   "completed",
   "failed",
-  "paused",
+  "active",
+  "delayed",
   "prioritized",
+  "waiting",
 ] as const;
 
 const JobStateSchema = z.enum(LISTABLE_STATES);
@@ -44,11 +48,24 @@ const FAILED_REASON_DETAIL_LENGTH = 10_000;
 const MAX_JSON_STRING_LENGTH = 2048;
 const MAX_STACKTRACE_ENTRY_LENGTH = 5000;
 const MAX_LOG_LINES = 200;
+/** How far back each queue's states are read when listing all: the monitor polls many queues,
+ * so only a single picked queue is read to the full limit. */
+const ALL_QUEUES_PER_STATE_LIMIT = 25;
 
 /**
  * Pretty-print a value as JSON, truncating long strings (e.g. base64
  * image payloads) so responses stay small.
  */
+/** How long a step's detail may be and still sit on one line beside the step. */
+const ONE_LINE_DETAIL_LENGTH = 80;
+
+/** A step's detail as the modal shows it: one line where it fits, laid out where it does not. */
+function detailJson(detail: unknown): string {
+  const compact = safeStringify(detail, 0);
+
+  return compact.length <= ONE_LINE_DETAIL_LENGTH ? compact : safeStringify(detail, 2);
+}
+
 function safeStringify(value: unknown, indent: number = 2): string {
   try {
     const json = JSON.stringify(
@@ -97,7 +114,7 @@ function deriveRecipeId(data: unknown): string | null {
 }
 
 /** How a single attempt ended, which drives its last step's status. */
-type AttemptOutcome = "failed" | "done" | "running" | "pending";
+type AttemptOutcome = AdminJobAttemptDTO["outcome"];
 
 /**
  * Build the pipeline view for one attempt: steps that ran (from the timeline,
@@ -136,7 +153,7 @@ function deriveStepsForAttempt(input: {
       id: event.id,
       status,
       durationMs,
-      detailJson: event.detail === undefined ? null : safeStringify(event.detail, 0),
+      detailJson: event.detail === undefined ? null : detailJson(event.detail),
       error: isLast && outcome === "failed" ? errorMessage : null,
     };
   });
@@ -195,7 +212,7 @@ function deriveAttempts(input: {
       ? "running"
       : state === "completed"
         ? "done"
-        : state === "failed"
+        : state === "failed" || state === "cancelled"
           ? "failed"
           : "pending";
 
@@ -216,6 +233,7 @@ function deriveAttempts(input: {
 
     attempts.push({
       attempt,
+      outcome,
       message,
       stack,
       steps: deriveStepsForAttempt({
@@ -246,7 +264,7 @@ function groupLogsByAttempt(logs: string[]): Map<number, string[]> {
 
     if (match) current = Number(match[1]);
 
-    const cleaned = line.replace(/\s*\[attempt \d+\]/, "");
+    const cleaned = line.replace(/(?<!\s)\s*\[attempt \d+\]/, "");
     const bucket = byAttempt.get(current) ?? [];
 
     bucket.push(cleaned);
@@ -256,8 +274,32 @@ function groupLogsByAttempt(logs: string[]): Map<number, string[]> {
   return byAttempt;
 }
 
-function toRowDTO(queueName: QueueName, job: Job, state: AdminJobState): AdminJobRowDTO {
+/**
+ * The models the job used, from the latest attempt that asked one: each
+ * provider, model and outcome once, in the order first asked, so a Decision
+ * that failed and the language model that answered instead both show. Each
+ * carries the tokens its requests took, added up, where the provider
+ * reported any.
+ */
+function deriveModels(progress: unknown): AdminJobModelDTO[] {
+  const attempts = readStepProgress(progress)?.attempts ?? [];
+  const latest = [...attempts].reverse().find((entry) => (entry.models?.length ?? 0) > 0);
+  const byKey = new Map<string, AdminJobModelDTO>();
+
+  for (const { provider, model, outcome, tokens } of latest?.models ?? []) {
+    const key = `${provider}\u0000${model}\u0000${outcome}`;
+    const seen = byKey.get(key) ?? { provider, model, outcome, tokens: null };
+
+    if (tokens !== undefined) seen.tokens = (seen.tokens ?? 0) + tokens;
+    byKey.set(key, seen);
+  }
+
+  return [...byKey.values()];
+}
+
+function toRowDTO(queueName: QueueName, job: Job, bullState: AdminJobState): AdminJobRowDTO {
   const now = Date.now();
+  const state = bullState === "failed" && isCancelled(job) ? "cancelled" : bullState;
   const processedOn = job.processedOn ?? null;
   const finishedOn = job.finishedOn ?? null;
 
@@ -270,7 +312,7 @@ function toRowDTO(queueName: QueueName, job: Job, state: AdminJobState): AdminJo
   const isHanging =
     state === "active" &&
     processedOn !== null &&
-    now - processedOn > HANGING_THRESHOLD_MS[queueName];
+    now - processedOn > QUEUE_SETTINGS[queueName].hangingThresholdMs;
 
   const failedReason = job.failedReason
     ? job.failedReason.slice(0, FAILED_REASON_PREVIEW_LENGTH)
@@ -301,15 +343,7 @@ function toRowDTO(queueName: QueueName, job: Job, state: AdminJobState): AdminJo
   };
 }
 
-async function resolveState(
-  job: Job,
-  requestedStates?: ListableJobState[]
-): Promise<AdminJobState> {
-  // Fast path: a single-state filter already tells us the state
-  if (requestedStates?.length === 1) {
-    return requestedStates[0] as AdminJobState;
-  }
-
+async function resolveState(job: Job): Promise<AdminJobState> {
   try {
     return (await job.getState()) as AdminJobState;
   } catch {
@@ -331,6 +365,31 @@ async function getJobOrThrow(
   return { queue, job };
 }
 
+/** One queue's jobs in the given states, each read by state so none has to be asked its own. */
+async function listQueueRows(
+  name: QueueName,
+  queue: Queue,
+  states: ListableJobState[],
+  perState: number
+): Promise<AdminJobRowDTO[]> {
+  const byState = await Promise.all(
+    states.map(async (state) => ({ state, jobs: await queue.getJobs([state], 0, perState - 1) }))
+  );
+  const seen = new Set<string>();
+  const rows: AdminJobRowDTO[] = [];
+
+  for (const { state, jobs } of byState) {
+    for (const job of jobs) {
+      if (!job?.id || seen.has(job.id)) continue;
+
+      seen.add(job.id);
+      rows.push(toRowDTO(name, job, state));
+    }
+  }
+
+  return rows;
+}
+
 /**
  * List jobs across queues, newest first.
  */
@@ -349,18 +408,11 @@ const list = adminProcedure
       ? [{ name: input.queue, queue: getQueueByName(input.queue) }]
       : getAllQueueEntries();
 
-    const states = input.states ?? [...LISTABLE_STATES];
+    const states = LISTABLE_STATES.filter((state) => input.states?.includes(state) ?? true);
+    const perState = input.queue ? input.limit : Math.min(input.limit, ALL_QUEUES_PER_STATE_LIMIT);
 
     const perQueue = await Promise.all(
-      entries.map(async ({ name, queue }) => {
-        const jobs = await queue.getJobs(states, 0, input.limit - 1);
-
-        return Promise.all(
-          jobs
-            .filter((job): job is Job => Boolean(job?.id))
-            .map(async (job) => toRowDTO(name, job, await resolveState(job, input.states)))
-        );
-      })
+      entries.map(({ name, queue }) => listQueueRows(name, queue, states, perState))
     );
 
     return perQueue
@@ -394,12 +446,13 @@ const detail = adminProcedure
       failedReason: fullFailedReason,
       dataJson: safeStringify(job.data),
       returnValueJson: job.returnvalue == null ? null : safeStringify(job.returnvalue),
+      models: deriveModels(job.progress),
       attempts: deriveAttempts({
         queue: input.queue,
         progress: job.progress,
         stacktrace: job.stacktrace ?? null,
         logs: jobLogs.logs,
-        state,
+        state: row.state,
         attemptsMade: job.attemptsMade,
         finishedOn: row.finishedOn,
       }),
@@ -409,7 +462,7 @@ const detail = adminProcedure
   });
 
 /**
- * Re-run a failed job.
+ * Re-run a failed job, a cancelled one included: BullMQ keeps it as failed.
  */
 const retry = adminProcedure
   .input(z.object({ queue: QueueNameSchema, jobId: z.string().min(1) }))
@@ -427,6 +480,23 @@ const retry = adminProcedure
     }
 
     await job.retry();
+
+    return { success: true };
+  });
+
+/**
+ * Cancel a running job, on any queue. An AI request in flight is aborted at
+ * once; other work finishes its current step. The job then ends Cancelled,
+ * without a retry.
+ */
+const cancel = adminProcedure
+  .input(z.object({ queue: QueueNameSchema, jobId: z.string().min(1) }))
+  .mutation(({ ctx, input }) => {
+    log.info({ userId: ctx.user.id, ...input }, "Admin cancelling job");
+
+    if (!cancelRunningJob(input.queue, input.jobId)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "The job is not running" });
+    }
 
     return { success: true };
   });
@@ -486,7 +556,9 @@ const summary = adminProcedure.query(async ({ ctx }): Promise<AdminQueueSummaryD
       ]);
 
       const hangingCount = activeJobs.filter(
-        (job) => job?.processedOn != null && now - job.processedOn > HANGING_THRESHOLD_MS[name]
+        (job) =>
+          job?.processedOn != null &&
+          now - job.processedOn > QUEUE_SETTINGS[name].hangingThresholdMs
       ).length;
 
       return {
@@ -497,7 +569,6 @@ const summary = adminProcedure.query(async ({ ctx }): Promise<AdminQueueSummaryD
           delayed: counts.delayed ?? 0,
           completed: counts.completed ?? 0,
           failed: counts.failed ?? 0,
-          paused: counts.paused ?? 0,
           prioritized: counts.prioritized ?? 0,
         },
         hangingCount,
@@ -523,6 +594,7 @@ export const jobQueueProcedures = router({
   list,
   detail,
   retry,
+  cancel,
   remove,
   summary,
   updateRetention,

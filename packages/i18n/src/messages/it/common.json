@@ -12,6 +12,8 @@
     "apply": "Applica",
     "reset": "Reimposta",
     "clear": "Cancella",
+    "selectAll": "Seleziona tutto",
+    "deselectAll": "Deseleziona tutto",
     "confirm": "Conferma",
     "back": "Indietro",
     "next": "Avanti",
@@ -25,27 +27,29 @@
     "aiImport": "Importazione IA",
     "importWithAI": "Importa con IA",
     "goHome": "Vai alla home",
-    "test": "Test",
+    "test": "Prova",
     "format": "Formato",
-    "restoreDefaults": "Ripristina predefiniti",
-    "saveChanges": "Salva modifiche",
-    "revealSecret": "Mostra segreto",
-    "hideSecret": "Nascondi segreto",
-    "enterNewValue": "Inserisci nuovo valore",
-    "cancelEditing": "Annulla modifica"
+    "saveChanges": "Salva modifiche"
+  },
+  "secret": {
+    "reveal": "Mostra segreto",
+    "hide": "Nascondi segreto",
+    "clear": "Rimuovi il valore salvato",
+    "keepsCurrent": "Lascia vuoto per mantenere il valore salvato."
   },
   "status": {
     "loading": "Caricamento...",
     "saving": "Salvataggio...",
-    "deleting": "Eliminazione...",
     "error": "Errore",
     "success": "Successo",
     "noResults": "Nessun risultato trovato",
-    "changing": "Modifica in corso…"
+    "changing": "Modifica in corso…",
+    "copied": "Copiato"
   },
   "filters": {
     "title": "Filtri",
     "search": "Cerca",
+    "searchIn": "Cerca in",
     "sort": "Ordina",
     "mode": "Modalità",
     "modeAll": "Tutti",
@@ -54,21 +58,20 @@
     "searchTags": "Cerca tag",
     "favoritesAndRating": "Preferiti e valutazione",
     "favorites": "Preferiti",
+    "pantry": "Dispensa",
+    "pantryOnly": "Ingredienti in casa",
     "cookingTime": "Tempo di cottura",
     "cookingTimeUnder15": "<15 min",
     "cookingTimeUnder30": "<30 min",
     "cookingTimeUnder60": "<60 min",
     "cookingTimeUnder120": "<120 min",
+    "from": "Da",
     "categories": "Categorie",
-    "category": {
-      "breakfast": "Colazione",
-      "lunch": "Pranzo",
-      "dinner": "Cena",
-      "snack": "Spuntino"
-    },
     "sortByTitle": "Titolo",
     "sortByDate": "Data",
-    "clearFilters": "Cancella filtri"
+    "clearFilters": "Cancella filtri",
+    "minRating": "Valutazione minima",
+    "minRatingStars": "Almeno {count} su 5"
   },
   "time": {
     "minutes": "min",
@@ -76,12 +79,16 @@
   },
   "validation": {
     "required": "Questo campo è obbligatorio",
-    "invalidUrl": "Inserisci un URL valido"
+    "invalidUrl": "Inserisci un URL valido",
+    "invalidEmail": "Inserisci un indirizzo email valido"
   },
   "errors": {
     "operationFailed": "Operazione non riuscita",
     "nameCannotBeEmpty": "Il nome non può essere vuoto",
-    "technicalDetails": "Qualcosa è andato storto. Controlla la console del browser per i dettagli tecnici."
+    "technicalDetails": "Qualcosa è andato storto. Controlla la console del browser per i dettagli tecnici.",
+    "noAnswer": "Il server non ha risposto. Riprova.",
+    "notInDemo": "Non disponibile nella demo.",
+    "demoRateLimited": "Troppe modifiche, riprova più tardi."
   },
   "slots": {
     "breakfast": "Colazione",
@@ -92,12 +99,9 @@
   },
   "connection": {
     "connecting": "Connessione a Norish...",
-    "checkInternet": "Controlla la tua connessione internet",
-    "offlineBanner": "Sei offline, visualizzazione dei dati memorizzati nella cache",
-    "serverUnreachableBanner": "Impossibile raggiungere il server Norish, visualizzazione dei dati memorizzati nella cache",
     "live": "Connesso",
     "offline": "Offline",
-    "openDetails": "Connection details"
+    "openDetails": "Dettagli connessione"
   },
   "language": {
     "title": "Lingua"
@@ -106,7 +110,13 @@
     "code": "404",
     "title": "Nora è confusa.",
     "message": "Sta annusando in giro per capire dove volevi andare.",
-    "imageAlt": "Nora con aria confusa"
+    "imageAlt": "Nora con aria confusa",
+    "shareLink": "Questo link non funziona più."
+  },
+  "errorPage": {
+    "title": "Qualcosa è andato storto.",
+    "message": "Norish ha riscontrato un errore in questa pagina.",
+    "retry": "Riprova"
   },
   "import": {
     "url": {
@@ -115,6 +125,9 @@
       "placeholder": "https://esempio.com/la-tua-ricetta",
       "failed": "Importazione della ricetta non riuscita",
       "failedWithAI": "Importazione della ricetta con IA non riuscita"
+    },
+    "clipboard": {
+      "title": "Importare una ricetta dal link che hai copiato?"
     },
     "paste": {
       "title": "Importa da testo incollato",
@@ -132,7 +145,7 @@
       "title": "Importa da immagine",
       "dropzone": "Trascina le immagini qui o clicca per sfogliare",
       "paste": "per incollare",
-      "formats": "Supporta JPG, PNG, WebP. Max 10MB per file.",
+      "formats": "Supporta JPG, PNG, WebP, PDF. Max 10MB per file.",
       "invalidType": "Tipo di file non valido",
       "notSupported": "{name} non è un formato immagine supportato",
       "tooLarge": "File troppo grande",
@@ -143,10 +156,7 @@
       "analyzing": "Analisi delle immagini in corso, attendere...",
       "failed": "Importazione non riuscita",
       "selectedCount": "{count} immagini selezionate - verranno combinate in una ricetta",
-      "library": "Libreria",
-      "takePhoto": "Scatta foto",
-      "counter": "{count} / {max} foto",
-      "importFromCount": "Importa da {count, plural, one {# foto} other {# foto}}"
+      "library": "Libreria"
     },
     "menu": {
       "description": "Importa da un URL, scansiona una foto o parti da zero."
@@ -171,16 +181,21 @@
     "daily": "Giornaliero",
     "weekly": "Settimanale",
     "monthly": "Mensile",
+    "yearly": "Annuale",
     "day": "giorno",
     "days": "giorni",
     "week": "settimana",
     "weeks": "settimane",
     "month": "mese",
     "months": "mesi",
+    "year": "anno",
+    "years": "anni",
     "next": "Prossimo:",
-    "every": "Ogni",
-    "everyOther": "Ogni altro",
-    "on": "il",
+    "everyDay": "{interval, plural, =1 {Ogni giorno} =2 {Ogni due giorni} other {Ogni # giorni}}",
+    "everyWeek": "{interval, plural, =1 {Ogni settimana} =2 {Ogni due settimane} other {Ogni # settimane}}",
+    "everyMonth": "{interval, plural, =1 {Ogni mese} =2 {Ogni due mesi} other {Ogni # mesi}}",
+    "everyYear": "{interval, plural, =1 {Ogni anno} =2 {Ogni due anni} other {Ogni # anni}}",
+    "onWeekday": "{repeat} il {weekday}",
     "today": "oggi",
     "tomorrow": "domani",
     "weekdays": {
@@ -207,65 +222,68 @@
   },
   "timer": {
     "done": "Finito",
+    "paused": "In pausa",
     "done_action": "Finito",
     "one": "Timer",
     "other": "Timer",
     "label_one": "1 Timer",
     "label_other": "{count} Timer",
-    "notification_title": "Timer completato",
-    "notification_body": "{label} è pronto!",
+    "notification_body": "Timer completato",
     "notifications_disabled": "Le notifiche sono disabilitate",
-    "notifications_disabled_hint": "Abilita le notifiche nelle impostazioni del browser per ricevere avvisi quando i timer terminano in background."
+    "notifications_disabled_hint": "Abilita le notifiche nelle impostazioni del browser per ricevere avvisi quando i timer terminano in background.",
+    "more": "+{count} altri"
   },
   "offlineStatus": {
-    "title": "Connection & offline",
+    "title": "Connessione e offline",
     "connection": {
-      "heading": "Connection",
-      "live": "Live",
+      "heading": "Connessione",
+      "live": "Connesso",
       "offline": "Offline",
-      "forced": "Offline (forced)",
-      "liveDescription": "Connected to Norish. Changes sync as you make them.",
-      "offlineDescription": "Can't reach Norish. Showing cached data; changes are queued and sync when you're back.",
-      "forcedDescription": "Offline is forced for development. The backend is reachable but every request is blocked.",
+      "forced": "Offline (forzato)",
+      "liveDescription": "Connesso a Norish. Le modifiche si sincronizzano mentre le fai.",
+      "offlineDescription": "Impossibile raggiungere Norish. Vengono mostrati i dati nella cache; le modifiche vengono messe in coda e sincronizzate quando torni online.",
+      "forcedDescription": "La modalità offline è forzata per lo sviluppo. Il server è raggiungibile, ma ogni richiesta viene bloccata.",
       "devBadge": "dev"
     },
     "cache": {
-      "heading": "Offline cache",
-      "recipes": "Recipes",
-      "groceries": "Groceries",
-      "stores": "Stores",
-      "planned": "This week",
-      "dataAge": "Data from {when}",
-      "dataAgeUnknown": "Not warmed yet",
-      "wipe": "Clear cached data",
-      "wipeConfirmBody": "Remove the offline copy of your recipes, groceries, stores and plan? Your queued changes are kept.",
-      "wipeConfirmOfflineBody": "You're offline — clearing now leaves nothing to show until you reconnect. Your queued changes are kept.",
-      "wipeConfirm": "Clear",
-      "wipeCancel": "Keep"
+      "heading": "Cache offline",
+      "recipes": "Ricette",
+      "cookbooks": "Libri di cucina",
+      "groceries": "Spesa",
+      "stores": "Negozi",
+      "planned": "Questa settimana",
+      "dataAge": "Dati di {when}",
+      "dataAgeUnknown": "Ancora nessun dato",
+      "wipe": "Cancella i dati nella cache",
+      "wipeConfirmBody": "Rimuovere la copia offline di ricette, spesa, negozi e piano? Le modifiche in coda vengono mantenute.",
+      "wipeConfirmOfflineBody": "Sei offline: se cancelli ora non ci sarà nulla da mostrare finché non ti riconnetti. Le modifiche in coda vengono mantenute.",
+      "wipeConfirm": "Cancella",
+      "wipeCancel": "Mantieni"
     },
     "outbox": {
-      "heading": "Queued changes",
-      "empty": "Nothing queued — everything's synced.",
-      "pending": "{count, plural, =0 {No changes waiting} one {# change waiting} other {# changes waiting}}",
-      "syncing": "{count, plural, =0 {Syncing} one {Syncing # change} other {Syncing # changes}}",
-      "syncNow": "Sync now",
-      "retryAll": "Retry all",
-      "discardAll": "Discard all",
-      "discardConfirmBody": "{count, plural, one {Permanently discard # queued change? It won't be sent.} other {Permanently discard # queued changes? They won't be sent.}}",
-      "discardConfirm": "Discard",
-      "discardCancel": "Keep",
+      "heading": "Modifiche in coda",
+      "empty": "Niente in coda: è tutto sincronizzato.",
+      "pending": "{count, plural, =0 {Nessuna modifica in attesa} one {# modifica in attesa} other {# modifiche in attesa}}",
+      "syncing": "{count, plural, =0 {Sincronizzazione} one {Sincronizzazione di # modifica} other {Sincronizzazione di # modifiche}}",
+      "syncNow": "Sincronizza ora",
+      "retryAll": "Riprova tutto",
+      "otherHousehold": "Alcune modifiche sono state fatte per un'altra famiglia. «Riprova tutto» le invia alla famiglia di cui fai parte ora.",
+      "discardAll": "Scarta tutto",
+      "discardConfirmBody": "{count, plural, one {Scartare definitivamente # modifica in coda? Non verrà inviata.} other {Scartare definitivamente # modifiche in coda? Non verranno inviate.}}",
+      "discardConfirm": "Scarta",
+      "discardCancel": "Mantieni",
       "status": {
-        "pending": "Syncing",
-        "parked": "Needs attention",
-        "conflicted": "Conflict"
+        "pending": "In sincronizzazione",
+        "parked": "Richiede attenzione",
+        "conflicted": "Conflitto"
       }
     },
     "devToggle": {
-      "heading": "Developer",
-      "force": "Force offline",
-      "description": "Blocks the backend transport to exercise the offline runtime. Dev builds only.",
-      "on": "On",
-      "off": "Off"
+      "heading": "Sviluppatore",
+      "force": "Forza offline",
+      "description": "Blocca il trasporto verso il server per provare la modalità offline. Solo nelle build di sviluppo.",
+      "on": "Attivato",
+      "off": "Disattivato"
     }
   },
   "offlineFallback": {
@@ -279,5 +297,85 @@
   "queuedOffline": {
     "title": "Sei offline",
     "description": "In coda: Norish completerà automaticamente quando tornerai online."
+  },
+  "changedElsewhere": {
+    "title": "Non salvato: è stato modificato prima altrove"
+  },
+  "lateAnswer": {
+    "title": "Il server ha risposto in ritardo: alla fine è andato a buon fine."
+  },
+  "storageUnavailable": {
+    "title": "Archiviazione non disponibile",
+    "description": "Norish non è riuscito a leggere il portachiavi di questo iPhone.",
+    "badgeLabel": "Archiviazione non disponibile. Tocca per riprodurre di nuovo."
+  },
+  "aiKeyRejected": {
+    "title": "Una chiave IA ha smesso di funzionare",
+    "description": "Il fornitore rifiuta la chiave API per {blocks} dal {since}. Salva una nuova chiave per far funzionare di nuovo queste funzioni IA.",
+    "openSettings": "Apri impostazioni"
+  },
+  "household": {
+    "adminTransferred": "Privilegi di amministratore trasferiti a {name}",
+    "unknownMember": "Sconosciuto",
+    "removedTitle": "Rimosso dalla famiglia",
+    "removedDescription": "Un amministratore ti ha rimosso dalla famiglia.",
+    "renameRefused": "La famiglia non è stata rinominata.",
+    "joinRefused": {
+      "invalidCode": "Questo codice di invito non è valido.",
+      "expired": "Questo codice di invito è scaduto. Chiedine uno nuovo.",
+      "alreadyMember": "Fai già parte di questa famiglia.",
+      "shared": "Lascia prima la tua famiglia per unirti a un'altra.",
+      "busy": "Quella famiglia era in fase di modifica. Riprova.",
+      "tooManyTries": "Troppi codici di accesso provati. Riprova più tardi."
+    },
+    "shares": {
+      "accepted": "Condivisione accettata",
+      "refused": {
+        "gone": "Questo invito non funziona più.",
+        "used": "Questo invito è già stato usato.",
+        "expired": "Questo invito è scaduto.",
+        "own": "Questo invito viene da questa famiglia.",
+        "already": "Questa famiglia condivide già con te.",
+        "notAdmin": "Solo l’amministratore della famiglia può accettare."
+      },
+      "failed": {
+        "create": "La condivisione non è stata creata.",
+        "invite": "Non è stato creato nessun nuovo link d’invito.",
+        "change": "La condivisione non è stata modificata.",
+        "extend": "La condivisione non è stata estesa.",
+        "end": "La condivisione non è stata terminata.",
+        "accept": "La condivisione non è stata accettata."
+      },
+      "what": {
+        "recipes": "Ricette",
+        "mealPlan": "Piano pasti"
+      },
+      "durations": {
+        "1day": "1 giorno",
+        "1week": "1 settimana",
+        "1month": "1 mese",
+        "1year": "1 anno",
+        "forever": "Per sempre"
+      },
+      "until": "Fino al {date, date, medium}",
+      "hoursLeft": "Ancora {hours} h",
+      "expired": "Scaduta"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Impossibile scegliere la foto",
+    "pickFailedMessage": "Riprova o scegli un'altra foto.",
+    "cameraDeniedTitle": "L’accesso alla fotocamera è disattivato",
+    "cameraDeniedMessage": "Consenti l’accesso alla fotocamera nelle Impostazioni per scattare una foto.",
+    "openSettings": "Apri impostazioni"
+  },
+  "links": {
+    "openInApp": "Apri nell'app",
+    "otherServer": "Questo link appartiene a un altro server.",
+    "offline": "Questo link richiede una connessione"
+  },
+  "completions": {
+    "label": "Completamenti",
+    "fill": "Completa con {text}"
   }
 }

@@ -2,10 +2,15 @@
 
 import { useState } from "react";
 import Panel from "@/components/Panel/Panel";
+import { ModalFrame, ModalTitle } from "@/components/shared/confirm-modal";
+import { Section } from "@/components/shared/section";
 import { useIsMobile } from "@/hooks/use-is-mobile";
-import { OFFLINE_FORCED_AVAILABLE } from "@/lib/connectivity";
+import { usePending } from "@/hooks/use-pending";
+import { OFFLINE_FORCED_AVAILABLE, switchOfflineForced } from "@/lib/connectivity/forced-offline";
+import { offlineEngine } from "@/lib/offline/engine";
 import {
   ArrowPathIcon,
+  BookmarkSquareIcon,
   BookOpenIcon,
   BuildingStorefrontIcon,
   CalendarDaysIcon,
@@ -13,10 +18,10 @@ import {
   TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Button, Modal } from "@heroui/react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useNow, useTranslations } from "next-intl";
 
-import type { OfflineStatus } from "./use-offline-status";
-import { useOfflineStatus } from "./use-offline-status";
+import type { OfflineStatus } from "@norish/shared-react/offline/react";
+import { useOfflineStatus } from "@norish/shared-react/offline/react";
 
 interface OfflineStatusModalProps {
   isOpen: boolean;
@@ -33,9 +38,7 @@ export function OfflineStatusModal({ isOpen, onOpenChange }: OfflineStatusModalP
   const t = useTranslations("common.offlineStatus");
   const isMobile = useIsMobile();
 
-  // Only mount the body — and thus the data layer (useTRPC, the Outbox
-  // subscription, the cache reads) — while the modal is open, so a closed modal
-  // costs nothing and doesn't depend on the tRPC provider being present.
+  // The body holds the tRPC reads and Outbox subscription, so it mounts only while open.
   const body = isOpen ? <OfflineStatusBody /> : null;
 
   if (isMobile) {
@@ -47,36 +50,28 @@ export function OfflineStatusModal({ isOpen, onOpenChange }: OfflineStatusModalP
   }
 
   return (
-    <Modal.Backdrop className="z-[1099]" isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Modal.Container className="z-[1100]" size="md">
-        <Modal.Dialog>
-          {() => (
-            <>
-              <Modal.Header>{t("title")}</Modal.Header>
-              <Modal.Body className="pb-4">{body}</Modal.Body>
-            </>
-          )}
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
+    <ModalFrame isOpen={isOpen} onOpenChange={onOpenChange}>
+      {() => (
+        <>
+          <ModalTitle>{t("title")}</ModalTitle>
+          <Modal.Body className="pb-4">{body}</Modal.Body>
+        </>
+      )}
+    </ModalFrame>
   );
 }
 
 function OfflineStatusBody() {
-  const status = useOfflineStatus();
+  const status = useOfflineStatus(offlineEngine);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <ConnectionSection status={status} />
       <CacheSection status={status} />
       <OutboxSection status={status} />
       {OFFLINE_FORCED_AVAILABLE ? <DevToggleSection status={status} /> : null}
     </div>
   );
-}
-
-function SectionHeading({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-muted text-xs font-semibold tracking-wide uppercase">{children}</h3>;
 }
 
 interface ConfirmInlineProps {
@@ -99,16 +94,10 @@ function ConfirmInline({
   onCancel,
   onConfirm,
 }: ConfirmInlineProps) {
-  const [busy, setBusy] = useState(false);
+  const [busy, whileBusy] = usePending();
 
   const confirm = async () => {
-    setBusy(true);
-
-    try {
-      await onConfirm();
-    } finally {
-      setBusy(false);
-    }
+    await whileBusy(() => onConfirm());
   };
 
   return (
@@ -132,8 +121,7 @@ function ConnectionSection({ status }: { status: OfflineStatus }) {
   const dotColor = status.isLive ? "bg-accent" : "bg-warning";
 
   return (
-    <section className="flex flex-col gap-1.5">
-      <SectionHeading>{t("heading")}</SectionHeading>
+    <Section placement="panel" title={t("heading")}>
       <div className="flex items-center gap-2">
         <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${dotColor}`} />
         <span className="font-medium">{t(key)}</span>
@@ -144,26 +132,28 @@ function ConnectionSection({ status }: { status: OfflineStatus }) {
         ) : null}
       </div>
       <p className="text-muted text-sm">{t(`${key}Description`)}</p>
-    </section>
+    </Section>
   );
 }
 
 function CacheSection({ status }: { status: OfflineStatus }) {
   const t = useTranslations("common.offlineStatus.cache");
   const format = useFormatter();
+  // relativeTime needs a clock; this one moves on each minute.
+  const now = useNow({ updateInterval: 60_000 });
   const { counts } = status;
   const [confirming, setConfirming] = useState(false);
 
   const items = [
     { icon: BookOpenIcon, label: t("recipes"), value: counts.recipes },
+    { icon: BookmarkSquareIcon, label: t("cookbooks"), value: counts.cookbooks },
     { icon: ShoppingCartIcon, label: t("groceries"), value: counts.groceries },
     { icon: BuildingStorefrontIcon, label: t("stores"), value: counts.stores },
     { icon: CalendarDaysIcon, label: t("planned"), value: counts.plannedThisWeek },
   ];
 
   return (
-    <section className="flex flex-col gap-2">
-      <SectionHeading>{t("heading")}</SectionHeading>
+    <Section placement="panel" title={t("heading")}>
       <dl className="grid grid-cols-2 gap-2">
         {items.map(({ icon: Icon, label, value }) => (
           <div
@@ -182,7 +172,7 @@ function CacheSection({ status }: { status: OfflineStatus }) {
       {status.isOffline ? (
         <p className="text-muted text-xs">
           {status.lastWarmedAt
-            ? t("dataAge", { when: format.relativeTime(new Date(status.lastWarmedAt)) })
+            ? t("dataAge", { when: format.relativeTime(new Date(status.lastWarmedAt), now) })
             : t("dataAgeUnknown")}
         </p>
       ) : null}
@@ -209,7 +199,7 @@ function CacheSection({ status }: { status: OfflineStatus }) {
           {t("wipe")}
         </Button>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -220,9 +210,7 @@ function OutboxSection({ status }: { status: OfflineStatus }) {
   const needsAttention = outbox.parked + outbox.conflicted;
 
   return (
-    <section className="flex flex-col gap-2">
-      <SectionHeading>{t("heading")}</SectionHeading>
-
+    <Section placement="panel" title={t("heading")}>
       {outbox.total === 0 ? (
         <p className="text-muted text-sm">{t("empty")}</p>
       ) : (
@@ -240,6 +228,9 @@ function OutboxSection({ status }: { status: OfflineStatus }) {
               ? t("syncing", { count: outbox.pending })
               : t("pending", { count: outbox.pending })}
           </p>
+          {outbox.otherHousehold > 0 ? (
+            <p className="text-muted text-xs">{t("otherHousehold")}</p>
+          ) : null}
         </>
       )}
 
@@ -283,7 +274,7 @@ function OutboxSection({ status }: { status: OfflineStatus }) {
           }}
         />
       ) : null}
-    </section>
+    </Section>
   );
 }
 
@@ -308,20 +299,19 @@ function DevToggleSection({ status }: { status: OfflineStatus }) {
   const t = useTranslations("common.offlineStatus.devToggle");
 
   return (
-    <section className="border-border flex flex-col gap-2 border-t pt-4">
-      <SectionHeading>{t("heading")}</SectionHeading>
+    <Section placement="panel" title={t("heading")}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">{t("force")}</span>
         <Button
           size="sm"
           variant={status.isForced ? "danger" : "tertiary"}
-          onPress={() => status.setForcedOffline(!status.isForced)}
+          onPress={() => switchOfflineForced(!status.isForced)}
         >
           {status.isForced ? t("on") : t("off")}
         </Button>
       </div>
       <p className="text-muted text-xs">{t("description")}</p>
-    </section>
+    </Section>
   );
 }
 

@@ -9,8 +9,8 @@ export interface RecipeImportJobData {
   url: string;
   recipeId: string;
   userId: string;
-  householdKey: string;
-  householdUserIds: string[] | null;
+  /** The importer's household when queued, for the duplicate key only: the job reads it afresh. */
+  householdId: string;
   forceAI?: boolean;
 }
 
@@ -43,8 +43,6 @@ export interface ImageImportFile {
 export interface ImageImportJobData {
   recipeId: string;
   userId: string;
-  householdKey: string;
-  householdUserIds: string[] | null;
   files: ImageImportFile[];
 }
 
@@ -56,8 +54,6 @@ export interface PasteImportJobData {
   batchId: string;
   recipeIds: string[];
   userId: string;
-  householdKey: string;
-  householdUserIds: string[] | null;
   text: string;
   forceAI?: boolean;
   structuredRecipes?: StructuredPasteImportRecipe[];
@@ -86,15 +82,71 @@ export type AddPasteImportJobResult =
  */
 export interface RecipeEnrichmentJobData {
   recipeId: string;
-  /** Unique per accepted enrollment; optional only for retained jobs created before this field existed. */
-  runId?: string;
-  /** Redis-allocated ordering token; optional only for retained jobs created before this field existed. */
-  runSequence?: number;
+  /** Unique per accepted enrollment. */
+  runId: string;
+  /** Valkey-allocated ordering token. */
+  runSequence: number;
   kind: RecipeEnrichmentKind;
   userId: string;
-  householdKey: string;
-  householdUserIds: string[] | null;
+  householdId: string;
   origin: RecipeEnrichmentOrigin;
   /** Set for manual runs only, so a terminal failure reaches the requester alone. */
   requestedByUserId?: string;
+  /**
+   * An administrator's bulk refresh: this run's write replaces Supplied Recipe
+   * Data instead of deferring to it. Absent on every ordinary run, including
+   * every automatic enrollment a new recipe triggers.
+   */
+  replaceExisting?: boolean;
+}
+
+/** An administrator's Enrich All: who asked, and whether the sweep overwrites what is stored. */
+export interface EnrichAllJobData {
+  userId: string;
+  householdId: string;
+  replaceExisting: boolean;
+}
+
+/** An enrollment as it is asked for; the producer gives it its run identity. */
+export type RecipeEnrichmentJobInput = Omit<RecipeEnrichmentJobData, "runId" | "runSequence">;
+
+/**
+ * One job of the always-on `storeLookup` queue. A match job answers "what does
+ * this grocery name mean at this shop"; a refresh job re-reads Shelf Prices
+ * that have gone stale. Match jobs carry the higher priority: a user's new
+ * grocery jumps a stale batch.
+ */
+export type StoreLookupJobData =
+  | {
+      kind: "match";
+      storeId: string;
+      /** The Ingredient asked about, which the answer is filed under (ADR-0037). */
+      ingredientId: string;
+      /** The grocery that asked: the answer goes under the food it names when the job runs. */
+      groceryId: string;
+      /** The grocery's name as the list shows it: what the shop is searched for. */
+      name: string;
+    }
+  | { kind: "refresh"; storeId: string; productIds: string[] };
+
+/** Drawing these foods' Ingredient Icons, for a mint's pass or Fill gaps, a step per food. */
+export interface IngredientIconsJobData {
+  /** The foods, by id and by name, so the job monitor reads "uien" rather than an id. */
+  ingredients: Array<{ id: string; name: string }>;
+}
+
+/** AI filling these foods' gaps (Fill Gaps), by id and by name, and which gaps it fills. */
+export interface IngredientFillJobData {
+  ingredients: Array<{ id: string; name: string }>;
+  asked: { nutrition: boolean; conversions: boolean };
+}
+
+/**
+ * The AI pass over these foods (ADR-0037), queued after a mint or by Clean up catalogue, by id and
+ * by name, so the job monitor reads "uitjes" rather than an id.
+ */
+export interface IngredientReviewJobData {
+  ingredients: Array<{ id: string; name: string }>;
+  /** A Clean up over the whole catalogue: decisions and undos overridden, seeded spellings checked. */
+  wholeCatalogue?: true;
 }

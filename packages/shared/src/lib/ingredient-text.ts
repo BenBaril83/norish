@@ -1,0 +1,67 @@
+import { foldName } from "./fold-name";
+import { isMeasure, resolveUnit } from "./units";
+
+/**
+ * Whether a recipe line or step is a heading ("# For the sauce"): it groups the rows
+ * below it and names no food, so it is never resolved, counted or bought.
+ */
+export function isHeadingText(text: string | null | undefined): boolean {
+  return (text ?? "").trim().startsWith("#");
+}
+
+/**
+ * Whether a text is an amount alone: numbers, weights and volumes, written
+ * apart or together ("el", "1 el", "200g"), as an import left a line whose
+ * food it lost.
+ */
+function isAmountAlone(text: string): boolean {
+  return foldName(text)
+    .split(" ")
+    .every((word) => {
+      const unit = /^\p{N}*(\p{L}*)$/u.exec(word)?.[1];
+
+      return unit !== undefined && (unit === "" || isMeasure(resolveUnit(unit)));
+    });
+}
+
+/**
+ * Whether a recipe line's text names no food: a heading, a text with no
+ * letter or digit in any script (")", "—"), the "[object Object]" an old
+ * import wrote where it meant a name (after a "null" amount or not), or an
+ * amount alone. Kept as written, and given no alias.
+ */
+export function namesNoFood(text: string | null | undefined): boolean {
+  const trimmed = (text ?? "").trim();
+
+  return (
+    isHeadingText(trimmed) ||
+    !/[\p{L}\p{N}]/u.test(trimmed) ||
+    /^(?:null\s+)*\[object Object\]$/iu.test(trimmed) ||
+    isAmountAlone(trimmed)
+  );
+}
+
+/** A recipe line's text as written, and the amount it keeps apart from it. */
+export interface RecipeLineText {
+  text: string;
+  /** As stored or sent: a number, a numeric string, or nothing. */
+  amount?: unknown;
+}
+
+/** A line's amount as a number, NaN where it has none. */
+function lineAmount(amount: unknown): number {
+  return amount === null || amount === undefined || amount === "" ? NaN : Number(amount);
+}
+
+/**
+ * Whether a recipe line names no food: its text names none, or it ends with
+ * a colon where no amount stands ("Voor de salade:"), the import's heading rule.
+ */
+export function lineNamesNoFood({ text, amount }: RecipeLineText): boolean {
+  return namesNoFood(text) || (text.trimEnd().endsWith(":") && Number.isNaN(lineAmount(amount)));
+}
+
+/** The text a stored line's foods are read from, its name; "" for one naming none. */
+export function lineMeaning(line: RecipeLineText): string {
+  return lineNamesNoFood(line) ? "" : line.text;
+}

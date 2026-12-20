@@ -1,13 +1,17 @@
-import { Platform } from "react-native";
-import * as Calendar from "expo-calendar";
 
 import type { SyncReminder } from "./reconcile";
 
 export type ReminderList = { id: string; title: string };
 
-export const remindersSupported = Platform.OS === "ios";
+/** Loaded on first use: the native module is only needed once Reminders sync is in play. */
+const loadCalendar = () => import("expo-calendar");
+
+/** Reminders is an Apple app; Expo inlines `EXPO_OS` at build time. */
+export const remindersSupported = process.env.EXPO_OS === "ios";
 
 export async function ensureRemindersPermission(): Promise<boolean> {
+  const Calendar = await loadCalendar();
+
   if (!remindersSupported) return false;
 
   const current = await Calendar.getRemindersPermissions();
@@ -21,6 +25,7 @@ export async function ensureRemindersPermission(): Promise<boolean> {
 }
 
 export async function getWritableReminderLists(): Promise<ReminderList[]> {
+  const Calendar = await loadCalendar();
   const calendars = await Calendar.getCalendars(Calendar.EntityTypes.REMINDER);
 
   return calendars
@@ -29,6 +34,7 @@ export async function getWritableReminderLists(): Promise<ReminderList[]> {
 }
 
 export async function createReminderList(title: string): Promise<ReminderList> {
+  const Calendar = await loadCalendar();
   const defaultSource = Calendar.getSourcesSync().find((source) => source.type === "local");
   const existingDefault = (await Calendar.getCalendars(Calendar.EntityTypes.REMINDER))[0];
   const sourceId = existingDefault?.source?.id ?? defaultSource?.id;
@@ -43,6 +49,7 @@ export async function createReminderList(title: string): Promise<ReminderList> {
 }
 
 export async function listReminders(listId: string): Promise<SyncReminder[]> {
+  const Calendar = await loadCalendar();
   const calendar = await Calendar.ExpoCalendar.get(listId);
   const reminders = await calendar.listReminders();
 
@@ -60,6 +67,7 @@ export async function createReminder(
   title: string,
   completed: boolean
 ): Promise<string> {
+  const Calendar = await loadCalendar();
   const calendar = await Calendar.ExpoCalendar.get(listId);
   const reminder = await calendar.createReminder({
     title,
@@ -74,6 +82,7 @@ export async function updateReminder(
   reminderId: string,
   changes: { title?: string; completed?: boolean }
 ): Promise<void> {
+  const Calendar = await loadCalendar();
   const reminder = await Calendar.ExpoCalendarReminder.get(reminderId);
 
   await reminder.update({
@@ -85,6 +94,7 @@ export async function updateReminder(
 }
 
 export async function deleteReminder(reminderId: string): Promise<void> {
+  const Calendar = await loadCalendar();
   const reminder = await Calendar.ExpoCalendarReminder.get(reminderId);
 
   await reminder.delete();

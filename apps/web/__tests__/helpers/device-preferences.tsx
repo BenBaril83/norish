@@ -1,0 +1,52 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { render } from "@testing-library/react";
+
+import type {
+  DeviceKind,
+  DevicePreferences,
+} from "@norish/shared/contracts/zod/device-preferences";
+import {
+  createTestQueryClient,
+  createTestWrapper,
+  fakePlatformAdapter,
+} from "@norish/shared-react/platform/testing";
+import { DevicePreferencesForVisit } from "@norish/shared-react/reader";
+import {
+  DEVICE_PREFERENCE_DEFAULTS,
+  deviceBlocks,
+} from "@norish/shared/contracts/zod/device-preferences";
+
+import { devicePreferencesQueryKey } from "./device-preferences-trpc";
+
+export { deviceWrite, devicePreferencesQueryKey } from "./device-preferences-trpc";
+
+/**
+ * Render with the reader's Device Preferences seeded as a server pass would, `values` on this
+ * kind's block; `forVisit` renders a shared recipe's.
+ */
+export function renderWithDevicePreferences(
+  ui: ReactNode,
+  {
+    values = {},
+    kind = "phone",
+    forVisit = false,
+    queryClient = createTestQueryClient(),
+  }: {
+    values?: Partial<DevicePreferences>;
+    kind?: DeviceKind;
+    forVisit?: boolean;
+    queryClient?: QueryClient;
+  } = {}
+) {
+  const Wrapper = createTestWrapper(queryClient, fakePlatformAdapter(kind));
+
+  queryClient.setQueryData(
+    devicePreferencesQueryKey,
+    deviceBlocks({ [kind]: { ...DEVICE_PREFERENCE_DEFAULTS, ...values } })
+  );
+
+  return render(
+    <Wrapper>{forVisit ? <DevicePreferencesForVisit>{ui}</DevicePreferencesForVisit> : ui}</Wrapper>
+  );
+}

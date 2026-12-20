@@ -10,27 +10,23 @@ services:
     volumes:
       - norish_db_data:/var/lib/postgresql/data
 
-  # Headless Chrome for recipe scraping
-  chrome-headless:
-    image: zenika/alpine-chrome:latest
+  # Obscura renders recipe pages for URL imports. The image starts its CDP
+  # server with stealth on and private-network protection intact, so it needs
+  # no command of its own — see docker/obscura/README.md.
+  obscura:
+    image: norishapp/obscura:0.2.7-norish.1
     restart: unless-stopped
-    command:
-      - "--no-sandbox"
-      - "--disable-gpu"
-      - "--disable-dev-shm-usage"
-      - "--disable-features=dbus"
-      - "--remote-debugging-address=0.0.0.0"
-      - "--remote-debugging-port=3003"
-      - "--headless"
-    shm_size: "256m"
+    environment:
+      # Development only. .env.example sets the same value for the app.
+      OBSCURA_CDP_TOKEN: norish-local-obscura-token-not-for-production
 
-  # Redis for real-time events
-  redis:
-    image: redis:8.6.2
+  # Valkey for real-time events
+  valkey:
+    image: valkey/valkey:9
     restart: unless-stopped
     volumes:
-      - norish_redis_data:/data
+      - norish_valkey_data:/data
 
 volumes:
   norish_db_data:
-  norish_redis_data:
+  norish_valkey_data:

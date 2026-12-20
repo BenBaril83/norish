@@ -2,102 +2,147 @@
  * Recipe Import Worker
  *
  * Processes recipe import jobs from the queue.
- * Uses lazy worker pattern - starts on-demand and pauses when idle.
  */
 
 import type { Job } from "bullmq";
 
 import type { RecipeImportJobData } from "@norish/queue/contracts/job-types";
-import type { PolicyEmitContext } from "@norish/shared-server/realtime/policy";
-import { createRecipeWithRefs, dashboardRecipe, recipeExistsByUrlForPolicy } from "@norish/db";
+import { dashboardRecipe, findRecipeIdByUrlForAccount } from "@norish/db";
+import { listCategoryNamesForHousehold } from "@norish/db/repositories/categories";
 import { getDecryptedTokensByUserId } from "@norish/db/repositories/site-auth-tokens";
 import { requireQueueApiHandler } from "@norish/queue/api-handlers";
-import { getRecipePermissionPolicy } from "@norish/shared-server/config/server-config-loader";
 import { createLogger } from "@norish/shared-server/logger";
-import { deleteRecipeImagesDir } from "@norish/shared-server/media/storage";
-import { emitByPolicy } from "@norish/shared-server/realtime/policy";
-import { recipeEmitter } from "@norish/shared-server/realtime/recipes";
+import { accountAudience, policyAudience } from "@norish/shared-server/realtime/audience";
+import { recipes } from "@norish/shared-server/realtime/recipes";
+import { createImportedRecipe } from "@norish/shared-server/recipes/imported-recipe";
+import {
+  NOT_A_RECIPE_REASON,
+  PRIVATE_ADDRESS_REASON,
+} from "@norish/shared/contracts/realtime/recipes";
+import { ErrorWithDetail } from "@norish/shared/lib/error-extensions";
+import { credentialSetsForUrl, rotateCredentialSet } from "@norish/shared/lib/site-auth-tokens";
+import { withTimeout } from "@norish/shared/lib/with-timeout";
 
-import { defineLazyWorker, QUEUE_NAMES, RECIPE_IMPORT_PROCESSING_TIMEOUT_MS } from "../config";
+import { publishImported } from "../announce-import";
+import { RECIPE_IMPORT_PROCESSING_TIMEOUT_MS } from "../config";
+import {
+  createWorker,
+  isFinalFailure,
+  isUnrecoverableAIFailure,
+  unrecoverable,
+} from "../create-worker";
 import { announceUsableRecipe } from "../enrichment/announce";
-import { withTimeout } from "../helpers";
+import { deleteUnstoredRecipeMedia } from "../import-cleanup";
+import { importerHouseholdId } from "../importer-household";
 import { completeStep, reportStep } from "../job-steps";
+import { QUEUE_NAMES } from "../queue-names";
 
 const log = createLogger("worker:recipe-import");
 
 /**
  * Process a single recipe import job.
- * Called by the worker for each job.
+ * Resolves to the recipe the import ended on, an existing one for a known URL.
  */
-async function processImportJob(job: Job<RecipeImportJobData>): Promise<void> {
+async function processImportJob(job: Job<RecipeImportJobData>): Promise<string> {
   const parseRecipeFromUrl = requireQueueApiHandler("parseRecipeFromUrl");
-  const { url, recipeId, userId, householdKey, householdUserIds } = job.data;
+  const { url, recipeId, userId } = job.data;
 
   log.info(
     { jobId: job.id, url, recipeId, attempt: job.attemptsMade + 1 },
     "Processing recipe import job"
   );
 
-  const policy = await getRecipePermissionPolicy();
-  const viewPolicy = policy.view;
-  const ctx: PolicyEmitContext = { userId, householdKey };
-
   // Emit import started event
-  emitByPolicy(recipeEmitter, viewPolicy, ctx, "importStarted", { recipeId, url });
+  const started = await accountAudience(userId);
+
+  if (started) void recipes.publish("importStarted", { recipeId, url }, started);
 
   // Check if recipe already exists (policy-aware)
   await reportStep(job, "dedupe-check");
-  const existingCheck = await recipeExistsByUrlForPolicy(url, userId, householdUserIds, viewPolicy);
+  const existingRecipeId = await findRecipeIdByUrlForAccount(url, userId);
 
-  await completeStep(job, { alreadyExists: existingCheck.exists });
+  await completeStep(job, { alreadyExists: existingRecipeId !== null });
 
-  if (existingCheck.exists && existingCheck.existingRecipeId) {
-    const dashboardDto = await dashboardRecipe(existingCheck.existingRecipeId);
+  if (existingRecipeId) {
+    const dashboardDto = await dashboardRecipe(existingRecipeId);
 
     if (dashboardDto) {
-      log.info(
-        { jobId: job.id, existingRecipeId: existingCheck.existingRecipeId },
-        "Recipe already exists, returning existing"
-      );
+      log.info({ jobId: job.id, existingRecipeId }, "Recipe already exists, returning existing");
 
       // Include pendingRecipeId so client can remove the skeleton
       // Show imported toast since no processing will follow for existing recipes
-      emitByPolicy(recipeEmitter, viewPolicy, ctx, "imported", {
-        recipe: dashboardDto,
-        pendingRecipeId: recipeId,
-        toast: "imported",
-      });
+      void recipes.publish(
+        "imported",
+        {
+          recipe: dashboardDto,
+          pendingRecipeId: recipeId,
+          toast: "imported",
+        },
+        await policyAudience(dashboardDto.householdId)
+      );
     }
 
-    return;
+    return existingRecipeId;
   }
 
   // No allergy list is fetched here: extraction reads the source, and allergy
   // detection runs afterwards as its own enrichment kind.
-  // Parse and create recipe
-  await reportStep(job, "parsing");
-  const userTokens = await getDecryptedTokensByUserId(userId);
+
+  const householdId = await importerHouseholdId(userId);
+  const householdCategories = await listCategoryNamesForHousehold(householdId);
+  // One site login per import, and the job records which: an import that dies
+  // on an expired or rate-limited account has to be able to name it.
+  const sets = credentialSetsForUrl(await getDecryptedTokensByUserId(userId), url);
+  const credentials = rotateCredentialSet(sets);
+
+  await reportStep(
+    job,
+    "parsing",
+    credentials
+      ? { siteAuth: { account: credentials.account, ofAccounts: sets.length } }
+      : undefined
+  );
   const parseResult = await withTimeout(
     () =>
-      parseRecipeFromUrl(
-        url,
-        recipeId,
-        job.data.forceAI,
-        userTokens.length > 0 ? userTokens : undefined
-      ),
+      parseRecipeFromUrl(url, recipeId, {
+        forceAI: job.data.forceAI,
+        tokens: credentials?.tokens,
+        householdCategories,
+      }),
     RECIPE_IMPORT_PROCESSING_TIMEOUT_MS,
     "Recipe import parsing"
-  );
+  ).catch(async (error: unknown) => {
+    // A parse that fails with what the parser saw (the Python parser's reply
+    // and a summary of the page) leaves it on the parsing step, so the job
+    // monitor shows why.
+    if (error instanceof ErrorWithDetail) await completeStep(job, error.detail);
+    // A Decision Model verdict or a refused private address would only repeat on a refetch.
+    if (
+      error instanceof Error &&
+      (error.message === NOT_A_RECIPE_REASON || error.message === PRIVATE_ADDRESS_REASON)
+    ) {
+      throw unrecoverable(error);
+    }
+
+    throw isUnrecoverableAIFailure(error) ? unrecoverable(error) : error;
+  });
 
   log.debug({ parseResult }, "Recipe parse result");
   if (!parseResult.recipe) {
     throw new Error("Failed to parse recipe from URL");
   }
 
-  await completeStep(job, { usedAI: parseResult.usedAI });
+  const incomplete = parseResult.incomplete ? { incomplete: true as const } : {};
+
+  await completeStep(job, {
+    usedAI: parseResult.usedAI,
+    ...incomplete,
+    ...parseResult.parserDiagnostics,
+  });
 
   await reportStep(job, "saving");
-  const created = await createRecipeWithRefs(recipeId, userId, parseResult.recipe);
+  // The Dish Colour is taken from the image the import just stored.
+  const created = await createImportedRecipe(recipeId, userId, householdId, parseResult.recipe);
   const createdId = created?.recipeId;
 
   if (!createdId) {
@@ -114,14 +159,12 @@ async function processImportJob(job: Job<RecipeImportJobData>): Promise<void> {
 
     // Import success is terminal here: enrichment is enrolled independently and
     // cannot roll it back, delay it, or change the toast the user sees.
-    emitByPolicy(recipeEmitter, viewPolicy, ctx, "imported", {
-      recipe: dashboardDto,
-      pendingRecipeId: recipeId,
-      toast: "imported",
-    });
+    await publishImported(dashboardDto, { pendingRecipeId: recipeId, ...incomplete });
   }
 
-  await announceUsableRecipe(created, { userId, householdKey, householdUserIds });
+  await announceUsableRecipe(created, { userId, householdId });
+
+  return createdId;
 }
 
 /**
@@ -134,54 +177,36 @@ async function handleJobFailed(
 ): Promise<void> {
   if (!job) return;
 
-  const { url, recipeId, userId, householdKey } = job.data;
-  const maxAttempts = job.opts.attempts ?? 3;
-  const isFinalFailure = job.attemptsMade >= maxAttempts;
+  const { url, recipeId, userId } = job.data;
+  const isFinal = isFinalFailure(job, error);
 
-  log.error(
-    {
-      jobId: job.id,
-      url,
-      recipeId,
-      attempt: job.attemptsMade,
-      maxAttempts,
-      isFinalFailure,
-      error: error.message,
-    },
-    "Recipe import job failed"
-  );
+  await deleteUnstoredRecipeMedia([recipeId]);
 
-  await deleteRecipeImagesDir(recipeId);
-
-  if (isFinalFailure) {
+  if (isFinal) {
     // Emit failed event to remove skeleton
-    const policy = await getRecipePermissionPolicy();
-    const ctx: PolicyEmitContext = { userId, householdKey };
+    const audience = await accountAudience(userId);
 
-    emitByPolicy(recipeEmitter, policy.view, ctx, "failed", {
-      reason: error.message || "Failed to import recipe after multiple attempts",
-      recipeId,
-      url,
-    });
+    if (!audience) return;
+    void recipes.publish(
+      "failed",
+      {
+        reason: error.message || "Failed to import recipe after multiple attempts",
+        recipeId,
+        url,
+      },
+      audience
+    );
   }
 }
 
-/**
- * Start the recipe import worker (lazy - starts on demand).
- * Call during server startup.
- */
-const processRecipeImportJob = (job: Job<RecipeImportJobData>) =>
+// Exported for tests, like the other import workers' processors.
+export const processRecipeImportJob = (job: Job<RecipeImportJobData>) =>
   withTimeout(
     () => processImportJob(job),
     RECIPE_IMPORT_PROCESSING_TIMEOUT_MS,
     "Recipe import job"
   );
 
-const recipeImportWorker = defineLazyWorker(
-  QUEUE_NAMES.RECIPE_IMPORT,
-  processRecipeImportJob,
-  handleJobFailed
-);
-
-export const startRecipeImportWorker = recipeImportWorker.start;
-export const stopRecipeImportWorker = recipeImportWorker.stop;
+export function startRecipeImportWorker(): void {
+  createWorker(QUEUE_NAMES.RECIPE_IMPORT, processRecipeImportJob, { onFailed: handleJobFailed });
+}

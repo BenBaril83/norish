@@ -3,11 +3,15 @@ import net from "node:net";
 import path from "node:path";
 import type { BrowserContext, Page } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
-import { Client } from "pg";
 
 import type { SessionCookies } from "../harness/auth";
+import { userIdOf } from "../harness/accounts";
 import { signIn } from "../harness/auth";
+import { hydratingBrowser } from "../harness/hydration";
+import { readOfflineStore } from "../harness/offline-store";
 import { ProductionStack } from "../harness/production-stack";
+import { seedRecipe } from "../harness/recipes";
+import { callTrpc } from "../harness/trpc";
 
 export const USER_A = {
   email: "offline-a@norish.test",
@@ -23,14 +27,22 @@ export const USER_B = {
 export const SEEDED_RECIPE_ID = "7e300351-13a4-4bfb-8b40-7a1a5a5f8d01";
 export const SEEDED_RECIPE_NAME = "Warm Set Focaccia";
 export const SEEDED_RECIPE_IMAGE = `/recipes/${SEEDED_RECIPE_ID}/primary.png`;
+export const SEEDED_RECIPE_DISH_COLOR = "#b05a2a";
 export const SEEDED_GROCERY_NAME = "Warm Set Oat Milk";
 export const SEEDED_NOTE_TITLE = "Warm Set Leftovers";
+export const SEEDED_COOKBOOK_ID = "7e300351-13a4-4bfb-8b40-7a1a5a5f8d02";
+export const SEEDED_COOKBOOK_TITLE = "Warm Set Breads";
+/** A food the household keeps, so the Pantry has a row offline. */
+export const SEEDED_PANTRY_FOOD = "warm set honey";
+/** The warmed recipe's one line, a food the household does not keep. */
+export const SEEDED_RECIPE_LINE = "warm set flour";
 export const UNWARMED_RECIPE_ID = "44444444-4444-4444-8444-444444444444";
 
 type BackendState = "live" | "stopped" | "unresponsive";
 
 export interface OfflineHarness {
   readonly baseURL: string;
+  readonly uploadsDir: string;
   readonly context: BrowserContext;
   readonly page: Page;
   selectIdentity(identity: "a" | "b"): Promise<void>;
@@ -46,44 +58,45 @@ const PNG_1X1 = Buffer.from(
   "base64"
 );
 
-async function seed(stack: ProductionStack): Promise<void> {
-  const database = new Client({ connectionString: stack.databaseUrl });
-
-  await database.connect();
-
-  try {
-    const users = await database.query<{ id: string }>(
-      `select id from "user" where "isServerOwner" = true order by "createdAt" limit 1`
-    );
-    const userA = users.rows[0];
-
-    if (!userA) throw new Error("Offline owner missing after sign-up");
-
-    await database.query(`delete from planned_items where user_id = $1`, [userA.id]);
-    await database.query(`delete from groceries where user_id = $1`, [userA.id]);
-    await database.query(`delete from recipes where user_id = $1`, [userA.id]);
-    await database.query(
-      `insert into recipes (id, user_id, name, description, image, servings)
-       values ($1, $2, $3, 'Seeded for the Offline browser project.', $4, 4)`,
-      [SEEDED_RECIPE_ID, userA.id, SEEDED_RECIPE_NAME, SEEDED_RECIPE_IMAGE]
-    );
-    await database.query(
-      `insert into groceries (user_id, name, unit, amount, is_done) values ($1, $2, null, 2, false)`,
-      [userA.id, SEEDED_GROCERY_NAME]
-    );
-    await database.query(
-      `insert into planned_items (user_id, date, slot, item_type, title)
-       values ($1, current_date, 'Dinner', 'note', $2)`,
-      [userA.id, SEEDED_NOTE_TITLE]
-    );
-  } finally {
-    await database.end();
-  }
-
-  const imageDir = path.join(stack.uploadsDir, "recipes", SEEDED_RECIPE_ID);
+/** A photo in the recipe's own uploads folder, where an upload puts it; answers its media path. */
+export function placeRecipePhoto(uploadsDir: string, recipeId: string): string {
+  const imageDir = path.join(uploadsDir, "recipes", recipeId);
 
   mkdirSync(imageDir, { recursive: true });
   writeFileSync(path.join(imageDir, "primary.png"), PNG_1X1);
+
+  return `/recipes/${recipeId}/primary.png`;
+}
+
+/** What the offline suite reads, written as user A through the app; only the recipe is not. */
+async function seed(stack: ProductionStack, cookiesA: SessionCookies): Promise<void> {
+  const asA = (procedure: string, input: unknown) =>
+    callTrpc(stack.baseURL, cookiesA, procedure, input);
+
+  await asA("pantry.add", { name: SEEDED_PANTRY_FOOD });
+  // Through the repositories: the create path derives a Dish Colour from the image instead.
+  await seedRecipe(await userIdOf(USER_A), SEEDED_RECIPE_NAME, [SEEDED_RECIPE_LINE], {
+    id: SEEDED_RECIPE_ID,
+    description: "Seeded for the Offline browser project.",
+    dishColor: SEEDED_RECIPE_DISH_COLOR,
+    servings: 4,
+    images: [{ image: SEEDED_RECIPE_IMAGE, order: 0 }],
+  });
+  await asA("cookbooks.create", {
+    id: SEEDED_COOKBOOK_ID,
+    title: SEEDED_COOKBOOK_TITLE,
+    recipeIds: [SEEDED_RECIPE_ID],
+  });
+  await asA("groceries.create", [{ name: SEEDED_GROCERY_NAME, unit: null, amount: 2 }]);
+  // The browser's date, not the container's: the Postgres container runs UTC,
+  // so its today is yesterday between local and UTC midnight.
+  await asA("calendar.createItem", {
+    date: new Date().toLocaleDateString("en-CA"),
+    slot: "Dinner",
+    itemType: "note",
+    title: SEEDED_NOTE_TITLE,
+  });
+  placeRecipePhoto(stack.uploadsDir, SEEDED_RECIPE_ID);
 }
 
 async function startBlackhole(port: number): Promise<() => Promise<void>> {
@@ -124,12 +137,12 @@ async function cleanup(
   }
 }
 
-export const test = base.extend<Record<string, never>, OfflineWorkerFixtures>({
+export const test = base.extend<Record<never, never>, OfflineWorkerFixtures>({
+  browser: [async ({ browser }, use) => use(hydratingBrowser(browser)), { scope: "worker" }],
   offlineHarness: [
     async ({ browser }, use) => {
       const stack = new ProductionStack({
         project: "offline",
-        port: 3100,
         databaseName: "norish_e2e",
         users: [USER_A, USER_B],
       });
@@ -138,21 +151,28 @@ export const test = base.extend<Record<string, never>, OfflineWorkerFixtures>({
 
       try {
         await stack.start();
-        await seed(stack);
-
         const [cookiesA, cookiesB] = await Promise.all([
           signIn(stack.baseURL, USER_A),
           signIn(stack.baseURL, USER_B),
         ]);
+
+        await seed(stack, cookiesA);
 
         context = await browser.newContext({ baseURL: stack.baseURL, serviceWorkers: "allow" });
         await context.addCookies(cookiesA);
         const page = await context.newPage();
         let state: BackendState = "live";
 
+        // Overwrite before clearing the rest: an open page that reconnects in a cookieless
+        // gap gets a 4401 and assigns /login, aborting the caller's next goto.
         const selectIdentity = async (identity: "a" | "b") => {
-          await context!.clearCookies();
-          await context!.addCookies(identity === "a" ? cookiesA : cookiesB);
+          const incoming = identity === "a" ? cookiesA : cookiesB;
+          const names = new Set(incoming.map(({ name }) => name));
+
+          await context!.addCookies(incoming);
+          for (const { name, domain, path } of await context!.cookies()) {
+            if (!names.has(name)) await context!.clearCookies({ name, domain, path });
+          }
         };
         const transition = async (next: BackendState) => {
           if (state === next) return;
@@ -177,6 +197,7 @@ export const test = base.extend<Record<string, never>, OfflineWorkerFixtures>({
 
         await use({
           baseURL: stack.baseURL,
+          uploadsDir: stack.uploadsDir,
           context,
           page,
           selectIdentity,
@@ -189,6 +210,21 @@ export const test = base.extend<Record<string, never>, OfflineWorkerFixtures>({
     { scope: "worker" },
   ],
 });
+
+/** A queued change as the page's IndexedDB holds it. */
+export type OutboxEntry = { ownerId: string; path: string; status: string };
+
+/** All Outbox entries in the page's IndexedDB, FIFO. */
+export async function readOutbox(target: Page): Promise<OutboxEntry[]> {
+  return (await readOfflineStore(target, "outbox")) as OutboxEntry[];
+}
+
+/** Whether this browser's saved copy of its reads holds every one of `fragments`. */
+export async function persistedReadsHold(target: Page, ...fragments: string[]): Promise<boolean> {
+  const saved = JSON.stringify(await readOfflineStore(target, "keyval"));
+
+  return fragments.every((fragment) => saved.includes(fragment));
+}
 
 export { expect };
 export type { SessionCookies };

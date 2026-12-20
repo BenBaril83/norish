@@ -2,10 +2,16 @@ import JSZip from "jszip";
 import { z } from "zod";
 
 import { FullRecipeInsertSchema } from "@norish/db";
-import { matchCategory } from "@norish/shared-server/ai/enrichment/category-matcher";
+import { getUnits } from "@norish/shared-server/config/server-config-loader";
 import { saveImageBytes } from "@norish/shared-server/media/storage";
 import { FullRecipeInsertDTO } from "@norish/shared/contracts";
-import { inferSystemUsedFromParsed } from "@norish/shared/lib/determine-recipe-system";
+import { sortSourceCategories } from "@norish/shared/lib/category-matcher";
+import { inferSystemUsed } from "@norish/shared/lib/determine-recipe-system";
+import { recipeIngredientOf, storedUnit } from "@norish/shared/lib/ingredient-line";
+import { parseNutritionValue, recipeNutritionOf } from "@norish/shared/lib/nutrition-values";
+
+import type { ArchiveEntryError } from "./parser-helpers";
+import { carriedLists, galleryOf, sumMinutes, withLineFoodTexts } from "./parser-helpers";
 
 // Zod schemas for Tandoor recipe structure
 const TandoorFoodSchema = z.object({
@@ -83,13 +89,28 @@ const TandoorKeywordSchema = z.object({
   updated_at: z.string().nullish(),
 });
 
+// A number, or a string from Tandoor before 1.4; read to a number or null, so a second parse holds.
+const TandoorAmountSchema = z
+  .union([z.number(), z.string()])
+  .nullish()
+  .transform(parseNutritionValue);
+
+/** Per serving. Tandoor 1.5 moved nutrition to properties, which it never exports, so only
+ * older exports carry it; an odd shape is read as none rather than failing the recipe. */
+const TandoorNutritionSchema = z
+  .object({
+    calories: TandoorAmountSchema,
+    fats: TandoorAmountSchema,
+    carbohydrates: TandoorAmountSchema,
+    proteins: TandoorAmountSchema,
+  })
+  .nullish()
+  .catch(null);
+
 export const TandoorRecipeSchema = z.object({
   name: z.string(),
   description: z.string().nullable().optional(),
-  keywords: z
-    .array(TandoorKeywordSchema)
-    .nullish()
-    .transform((value) => value ?? []),
+  keywords: z.array(TandoorKeywordSchema).nullish(),
   steps: z
     .array(TandoorStepSchema)
     .nullish()
@@ -97,7 +118,7 @@ export const TandoorRecipeSchema = z.object({
   working_time: z.number().optional().nullable(),
   waiting_time: z.number().optional().nullable(),
   internal: z.boolean().nullish(),
-  nutrition: z.any().nullable().optional(),
+  nutrition: TandoorNutritionSchema,
   servings: z.number().optional().nullable(),
   servings_text: z.string().nullish(),
   source_url: z.string().optional().nullable(),
@@ -107,13 +128,120 @@ export type TandoorRecipe = z.infer<typeof TandoorRecipeSchema>;
 export type TandoorStep = z.infer<typeof TandoorStepSchema>;
 export type TandoorIngredient = z.infer<typeof TandoorIngredientSchema>;
 
+/** Tandoor's four values, or nothing when it states none: an untouched row is all zeros, the
+ * model's default, so an overwrite keeps the recipe's own. */
+function tandoorNutrition(nutrition: TandoorRecipe["nutrition"]) {
+  const stated = {
+    calories: nutrition?.calories ?? null,
+    fat: nutrition?.fats ?? null,
+    carbs: nutrition?.carbohydrates ?? null,
+    protein: nutrition?.proteins ?? null,
+  };
+
+  return Object.values(stated).some(Boolean) ? recipeNutritionOf(stated) : undefined;
+}
+
+/** No amount when Tandoor says so, or when the amount is 0. */
+function amountOf(ingredient: TandoorIngredient): number | null {
+  return ingredient.no_amount || !ingredient.amount ? null : ingredient.amount;
+}
+
+/**
+ * A food's or unit's name as Tandoor shows it: plural when there is an amount
+ * other than 1 and it has a plural (Tandoor's template helper rule).
+ */
+function shownName(
+  named: { name: string; plural_name?: string | null } | null | undefined,
+  ingredient: TandoorIngredient
+): string {
+  const name = named?.name?.trim() ?? "";
+  const plural = named?.plural_name?.trim();
+  const amount = amountOf(ingredient);
+
+  return name && plural && amount !== null && amount !== 1 ? plural : name;
+}
+
+type TandoorLine = {
+  name: string;
+  amount: number | null;
+  unit: string | null;
+  /** The food the line resolves from, when Tandoor named one */
+  foodText?: string;
+};
+
+/**
+ * One ingredient row as a line. A header row is a Heading named by its note,
+ * whatever stale food it still carries; any other row is its food, as Tandoor
+ * shows it, followed by its note, or its note alone when it names no food.
+ */
+function readTandoorLine(ingredient: TandoorIngredient): TandoorLine | null {
+  const note = ingredient.note?.trim();
+
+  if (ingredient.is_header) {
+    return note ? { name: `# ${note}`, amount: null, unit: null } : null;
+  }
+
+  const food = shownName(ingredient.food, ingredient);
+  const name = [food, note].filter(Boolean).join(", ");
+
+  if (!name) return null;
+
+  const amount = amountOf(ingredient);
+
+  return {
+    name,
+    amount,
+    unit: amount === null ? null : ingredient.unit?.name?.trim() || null,
+    foodText: ingredient.food?.name?.trim() || undefined,
+  };
+}
+
+type TemplateField = "amount" | "unit" | "food" | "note";
+
+/** "amount unit food", as Tandoor writes `{{ ingredients[i] }}` into a step. */
+function templateText(
+  ingredient: TandoorIngredient | undefined,
+  field: TemplateField | undefined
+): string {
+  if (!ingredient) return "";
+
+  const amount = amountOf(ingredient);
+  const parts = {
+    amount: amount === null ? "" : String(amount),
+    unit: shownName(ingredient.unit, ingredient),
+    food: ingredient.is_header ? "" : shownName(ingredient.food, ingredient),
+    note: ingredient.note?.trim() ?? "",
+  };
+
+  if (field) return parts[field];
+
+  return [parts.amount, parts.unit, parts.food].filter(Boolean).join(" ");
+}
+
+/**
+ * Show templated step text as a Tandoor reader sees it: `{{ ingredients[i] }}`
+ * (indexed within the step, header rows included) and its `.amount`, `.unit`,
+ * `.food` and `.note` become text, `{{ scale(n) }}` becomes the number, and
+ * any leftover braces are stripped, as Tandoor strips them.
+ */
+function renderTandoorTemplate(instruction: string, ingredients: TandoorIngredient[]): string {
+  return instruction
+    .replace(
+      /\{\{\s*ingredients\[(\d+)\](?:\.(amount|unit|food|note))?\s*\}\}/g,
+      (_, index: string, field?: TemplateField) => templateText(ingredients[Number(index)], field)
+    )
+    .replace(/\{\{\s*scale\(\s*([\d.]+)\s*\)\s*\}\}/g, "$1")
+    .replace(/[{}]/g, "");
+}
+
 /**
  * Parse a Tandoor recipe JSON and map to FullRecipeInsertDTO
  */
 export async function parseTandoorRecipeToDTO(
   json: TandoorRecipe,
   recipeId: string,
-  imageBuffer?: Buffer
+  imageBuffer: Buffer | undefined,
+  householdCategories: readonly string[]
 ): Promise<FullRecipeInsertDTO> {
   // Validate against schema
   const validated = TandoorRecipeSchema.parse(json);
@@ -135,49 +263,48 @@ export async function parseTandoorRecipeToDTO(
     }
   }
 
-  // Flatten all ingredients from all steps into a single list
-  const allIngredients: Array<TandoorIngredient & { globalOrder: number }> = [];
+  // Flatten all ingredients from all steps into a single list. Tandoor nests
+  // ingredients inside the step that uses them; Norish keeps one flat list of
+  // ingredient lines and records the step -> line relation as Step Ingredients,
+  // which reference a line by its `order`. So remember, per Tandoor step, the
+  // order of every line it contributed. Keyed by step object (not index) so the
+  // relation survives the filtering of steps further down. Steps are walked
+  // in the order they are shown, so the lines read in that order too.
+  const sortedSteps = [...(validated.steps || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+  const allIngredients: Array<TandoorLine & { globalOrder: number }> = [];
+  const lineOrdersByStep = new Map<TandoorStep, number[]>();
   let globalOrder = 0;
 
-  for (const step of validated.steps || []) {
+  for (const step of sortedSteps) {
+    const lineOrders: number[] = [];
+
     for (const ingredient of step.ingredients || []) {
-      // Skip header ingredients (they're just visual separators)
-      if (ingredient.is_header) continue;
+      const line = readTandoorLine(ingredient);
 
-      const ingredientName = ingredient.food?.name?.trim();
+      if (!line) continue;
 
-      if (!ingredientName) continue;
-
-      allIngredients.push({
-        ...ingredient,
-        globalOrder: globalOrder++,
-      });
+      // A header row is a line among the others, but never a step's ingredient.
+      if (!ingredient.is_header) lineOrders.push(globalOrder);
+      allIngredients.push({ ...line, globalOrder: globalOrder++ });
     }
+
+    lineOrdersByStep.set(step, lineOrders);
   }
 
-  const ingredientsForDetection = allIngredients.map((ing) => ({
-    quantity: ing.amount?.toString() || "",
-    quantity2: null,
-    unitOfMeasure: ing.unit?.name || "",
-    unitOfMeasureID: ing.unit?.name || "",
-    description: ing.food?.name || "",
-    isGroupHeader: false,
-  })) as any;
-
-  const systemUsed = inferSystemUsedFromParsed(ingredientsForDetection);
+  const units = await getUnits();
+  const lines = allIngredients.map((ing) => ({
+    ...ing,
+    unit: storedUnit(ing.unit, units),
+  }));
+  const systemUsed = inferSystemUsed(lines);
 
   // Map ingredients to our schema
-  const recipeIngredients = allIngredients.map((ing) => ({
-    ingredientId: null,
-    ingredientName: ing.food?.name?.trim() || "",
-    amount: ing.amount,
-    unit: ing.unit?.name || null,
-    systemUsed: systemUsed,
-    order: ing.globalOrder,
-  }));
+  const recipeIngredients = lines.map((ing) =>
+    recipeIngredientOf(ing, systemUsed, ing.globalOrder)
+  );
 
   const formatStepText = (step: TandoorStep): string => {
-    const instruction = step.instruction.trim();
+    const instruction = renderTandoorTemplate(step.instruction, step.ingredients).trim();
     const stepNote = step.name?.trim();
 
     if (!stepNote) return instruction;
@@ -185,13 +312,19 @@ export async function parseTandoorRecipeToDTO(
     return `**${stepNote}** ${instruction}`;
   };
 
-  const steps = (validated.steps || [])
+  const steps = sortedSteps
     .filter((step) => step.instruction && step.instruction.trim())
-    .sort((a, b) => (a.order || 0) - (b.order || 0))
     .map((step, index) => ({
       step: formatStepText(step),
       order: index,
       systemUsed: systemUsed,
+      // Tandoor lists the whole amount of an ingredient under the step that
+      // uses it, so every link carries the full line (share 1).
+      stepIngredients: (lineOrdersByStep.get(step) ?? []).map((ingredientOrder, linkOrder) => ({
+        ingredientOrder,
+        share: 1,
+        order: linkOrder,
+      })),
     }));
 
   // Extract tags from keywords
@@ -206,15 +339,7 @@ export async function parseTandoorRecipeToDTO(
       .filter((value) => value.length > 0)
   );
 
-  const categories = Array.from(
-    new Set(
-      categoryCandidates
-        .map((value) => matchCategory(value))
-        .filter((category): category is "Breakfast" | "Lunch" | "Dinner" | "Snack" =>
-          Boolean(category)
-        )
-    )
-  );
+  const { categories } = sortSourceCategories(categoryCandidates, householdCategories);
 
   // Calculate total time
   const parseTime = (val: number | null | undefined): number | undefined => {
@@ -223,30 +348,29 @@ export async function parseTandoorRecipeToDTO(
     return Number.isFinite(val) && val > 0 ? val : undefined;
   };
 
+  // Working time is prep and waiting is neither prep nor cook, so cook stays
+  // empty and the wait shows as Other Time within the total.
   const prepMinutes = parseTime(validated.working_time);
-  const cookMinutes = parseTime(validated.waiting_time);
-  const totalMinutes =
-    prepMinutes !== undefined || cookMinutes !== undefined
-      ? (prepMinutes || 0) + (cookMinutes || 0)
-      : undefined;
+  const waitingMinutes = parseTime(validated.waiting_time);
+  const totalMinutes = sumMinutes(prepMinutes, waitingMinutes);
 
   // Build DTO
   const dto: FullRecipeInsertDTO = {
     id: recipeId,
     name: name,
     url: validated.source_url || undefined,
-    image: image || undefined,
+    images: galleryOf(image),
     description: validated.description || undefined,
     servings: validated.servings || undefined,
     systemUsed: systemUsed,
     prepMinutes: prepMinutes,
-    cookMinutes: cookMinutes,
     totalMinutes: totalMinutes,
+    ...tandoorNutrition(validated.nutrition),
     recipeIngredients: recipeIngredients,
     steps: steps,
     tags: tags,
     categories: categories,
-  } as FullRecipeInsertDTO;
+  };
 
   // Validate against our schema
   const parsed = FullRecipeInsertSchema.safeParse(dto);
@@ -255,22 +379,25 @@ export async function parseTandoorRecipeToDTO(
     throw new Error(`Schema validation failed: ${parsed.error.message}`);
   }
 
-  return parsed.data;
+  return withLineFoodTexts(
+    carriedLists(parsed.data, validated.keywords != null),
+    allIngredients.map((line) => line.foodText)
+  );
 }
 
 /**
- * Extract all Tandoor recipes from a zip archive
+ * Yield Tandoor recipes one at a time, so only one recipe's image is held.
  * Tandoor exports contain nested zip files, each with a recipe.json and optional image.*
  */
-export async function extractTandoorRecipes(
+export async function* extractTandoorRecipes(
   zip: JSZip
-): Promise<Array<{ recipe: TandoorRecipe; image?: Buffer; fileName: string }>> {
-  const results: Array<{ recipe: TandoorRecipe; image?: Buffer; fileName: string }> = [];
-
+): AsyncGenerator<{ recipe: TandoorRecipe; image?: Buffer; fileName: string } | ArchiveEntryError> {
   // Find all nested .zip files in the root
   const nestedZipFiles = zip.file(/\.zip$/i);
 
   for (const zipFile of nestedZipFiles) {
+    let entry: { recipe: TandoorRecipe; image?: Buffer; fileName: string };
+
     try {
       // Load the nested zip
       const nestedZipBuffer = await zipFile.async("arraybuffer");
@@ -301,15 +428,12 @@ export async function extractTandoorRecipes(
         imageBuffer = Buffer.from(imageArrayBuffer);
       }
 
-      results.push({
-        recipe,
-        image: imageBuffer,
-        fileName: zipFile.name,
-      });
-    } catch (e: any) {
-      throw new Error(`Failed to parse ${zipFile.name}: ${e?.message || e}`, { cause: e });
+      entry = { recipe, image: imageBuffer, fileName: zipFile.name };
+    } catch (e: unknown) {
+      yield { fileName: zipFile.name, parseError: (e as Error)?.message || String(e) };
+      continue;
     }
-  }
 
-  return results;
+    yield entry;
+  }
 }

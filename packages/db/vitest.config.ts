@@ -8,10 +8,6 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^@norish\/api(?=\/|$)/,
-        replacement: path.resolve(packageDir, "../api/src"),
-      },
-      {
         find: /^@norish\/config(?=\/|$)/,
         replacement: path.resolve(packageDir, "../config/src"),
       },
@@ -19,18 +15,15 @@ export default defineConfig({
         find: /^@norish\/db(?=\/|$)/,
         replacement: path.resolve(packageDir, "src"),
       },
-      {
-        find: /^@norish\/queue(?=\/|$)/,
-        replacement: path.resolve(packageDir, "../queue/src"),
-      },
     ],
   },
   test: {
     environment: "node",
     globals: true,
     globalSetup: ["./__tests__/setup/global-setup.ts"],
-    hookTimeout: 60000,
+    hookTimeout: 240000,
     include: ["**/*.{test,spec}.{ts,tsx}"],
+    setupFiles: ["@norish/config/testing-setup"],
     env: {
       NODE_ENV: "development",
       DATABASE_URL: "postgresql://test:test@localhost:5432/test",

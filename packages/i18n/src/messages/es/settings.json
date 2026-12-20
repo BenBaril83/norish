@@ -1,40 +1,63 @@
 {
   "page": {
     "title": "Ajustes",
-    "loading": "Cargando...",
     "ariaLabel": "Pestañas de ajustes"
   },
   "tabs": {
-    "user": "Usuario",
+    "account": "Cuenta",
     "household": "Hogar",
     "caldav": "CalDAV",
-    "admin": "Admin"
+    "admin": "Administración",
+    "content": "Contenido"
   },
   "user": {
+    "signInMethods": {
+      "title": "Métodos de inicio de sesión",
+      "description": "Conecta tu cuenta con SSO.",
+      "password": "Contraseña",
+      "addAnother": "Añade otra forma de iniciar sesión",
+      "addProvider": "Conectar {provider}",
+      "added": "Añadido el {date}",
+      "remove": "Desconectar",
+      "unavailable": "No disponible actualmente",
+      "changePassword": "Cambiar contraseña",
+      "currentPassword": "Contraseña actual",
+      "newPassword": "Nueva contraseña",
+      "confirmPassword": "Confirmar nueva contraseña",
+      "signOutOthers": "Cerrar las otras sesiones",
+      "passwordChanged": "Contraseña cambiada.",
+      "errors": {
+        "usedByAnotherAccount": "Este inicio de sesión ya lo usa otra cuenta.",
+        "lastMethod": "Necesitas al menos una forma de iniciar sesión.",
+        "signInAgain": "Vuelve a iniciar sesión para eliminarlo.",
+        "addFailed": "No se pudo añadir este método de inicio de sesión.",
+        "removeFailed": "No se pudo eliminar este método de inicio de sesión.",
+        "wrongPassword": "La contraseña actual es incorrecta.",
+        "changeFailed": "No se pudo cambiar la contraseña. Inténtalo de nuevo."
+      }
+    },
     "profile": {
       "title": "Perfil",
       "nameLabel": "Nombre",
       "namePlaceholder": "Tu nombre",
       "emailLabel": "Correo",
       "avatarHint": "Haz clic en tu avatar para cambiar la imagen",
-      "deleteAvatar": "Eliminar foto de perfil",
-      "saveChanges": "Guardar cambios"
+      "deleteAvatar": "Eliminar foto de perfil"
     },
     "allergies": {
       "title": "Alergias",
-      "description": "Añade tus alergias alimentarias para recibir avisos al planificar recetas que contengan alérgenos. Esta información se usa para avisarte cuando una receta planificada tiene ingredientes que coinciden con tus alergias.",
-      "placeholder": "Escribe alergias (p. ej., gluten, frutos secos, lácteos)...",
-      "saveButton": "Guardar alergias"
+      "description": "Añade tus alergias alimentarias para recibir avisos al planificar recetas que contengan alérgenos.",
+      "placeholder": "Escribe alergias (p. ej., gluten, frutos secos, lácteos)..."
     },
     "apiKeys": {
       "title": "Claves API",
-      "description": "Las claves API permiten acceso programático a la API de Norish. Úsalas para integraciones, atajos y automatizaciones.",
+      "description": "Las claves API sirven para crear integraciones, atajos y automatizaciones propias.",
       "docsLink": "Abrir documentación de la API",
       "keyNameLabel": "Nombre de la clave (opcional)",
       "keyNamePlaceholder": "p. ej., Atajo iOS",
       "createKey": "Crear clave",
       "yourKeys": "Tus claves API",
-      "noKeys": "Aún no hay claves API. Crea una para empezar.",
+      "noKeys": "Aún no hay claves API",
       "tableHeaders": {
         "name": "NOMBRE",
         "keyPrefix": "PREFIJO",
@@ -52,23 +75,37 @@
         "title": "Clave API generada",
         "warning": "¡Guarda esta clave ahora! No podrás verla de nuevo. Solo almacenamos un hash y no podemos recuperar la clave.",
         "hint": "Usa esta clave en la cabecera <code>x-api-key</code> al hacer peticiones a la API.",
-        "confirmButton": "La he guardado"
+        "confirmButton": "La he guardado",
+        "copyButton": "Copiar clave",
+        "copied": "Clave copiada"
       },
       "deleteModal": {
         "title": "Eliminar clave API",
         "message": "¿Seguro que quieres eliminar esta clave API? Cualquier aplicación que la use perderá acceso inmediatamente. Esta acción no se puede deshacer.",
         "confirmButton": "Eliminar clave"
-      }
+      },
+      "createNoAnswer": "El servidor no respondió. Es posible que la clave se haya creado: revisa tus claves.",
+      "shownOnce": "Se muestra una vez"
     },
     "archiveImport": {
       "title": "Importar archivo de recetas",
-      "description": "Importa recetas desde exportes de Mela (.melarecipes), Paprika (.paprikarecipes) o Mealie/Tandoor (.zip)"
+      "description": "Importa recetas exportadas desde Norish, Mela, Paprika, Mealie, Tandoor o Recipe Keeper."
+    },
+    "archiveExport": {
+      "title": "Exportar archivo de recetas",
+      "description": "Descarga todas las recetas que puedes ver.",
+      "button": "Exportar"
     },
     "siteAuthTokens": {
       "title": "Tokens de autenticación por sitio",
-      "description": "Añade cabeceras o cookies que se envían al importar recetas desde sitios específicos. Útil para webs que requieren inicio de sesión (p. ej., Instagram, Facebook).",
+      "description": "Cabeceras o cookies que se envían al importar desde sitios que requieren iniciar sesión, como Instagram o Facebook.",
+      "accountsDescription": "Da nombre a una cuenta cuando tengas más de un inicio de sesión para un sitio. Cada importación usa entonces una de las cuentas de ese sitio, elegida al azar, para que ningún inicio de sesión cargue con todas. Un token sin nombre de cuenta se envía en cada importación de su dominio.",
       "domain": "Dominio",
       "domainPlaceholder": "p. ej., instagram.com",
+      "domainNotFull": "Introduce el dominio completo, p. ej., instagram.com.",
+      "account": "Cuenta",
+      "accountPlaceholder": "p. ej. mi_usuario (opcional)",
+      "accountShared": "Todas las cuentas",
       "name": "Nombre",
       "namePlaceholder": "p. ej., Cookie o Authorization",
       "value": "Valor",
@@ -77,9 +114,10 @@
       "typeHeader": "Cabecera",
       "typeCookie": "Cookie",
       "addButton": "Añadir token",
-      "noTokens": "No hay tokens de autenticación configurados.",
+      "noTokens": "Aún no hay tokens de sitio",
       "tableHeaders": {
         "domain": "DOMINIO",
+        "account": "CUENTA",
         "name": "NOMBRE",
         "type": "TIPO",
         "created": "CREADO",
@@ -89,61 +127,98 @@
         "title": "Eliminar token",
         "message": "¿Seguro que quieres eliminar este token de autenticación? Las importaciones desde este sitio pueden dejar de funcionar.",
         "confirmButton": "Eliminar token"
-      }
+      },
+      "accountsHelp": "Acerca de las cuentas"
     },
     "dangerZone": {
-      "title": "Zona peligrosa",
-      "description": "Una vez que elimines tu cuenta, no hay vuelta atrás. Asegúrate antes de continuar.",
+      "title": "Eliminar cuenta",
+      "description": "Esta acción no se puede deshacer, se eliminarán todos tus datos",
       "deleteButton": "Eliminar mi cuenta",
       "deleteModal": {
-        "title": "Eliminar cuenta",
-        "permanentWarning": "¡Esta acción es permanente y no se puede deshacer!",
-        "dataWarning": "Tus datos personales, incluidas la lista de la compra, entradas del calendario y notas, se eliminarán de forma permanente.",
-        "recipesNote": "Las recetas que hayas creado se conservarán, pero dejarán de estar vinculadas a tu cuenta.",
-        "adminNote": "Si eres admin de un hogar con otros miembros, debes transferir los privilegios de administrador primero.",
         "confirmButton": "Eliminar mi cuenta"
       }
     },
     "preferences": {
       "title": "Preferencias",
       "description": "Personaliza tu experiencia.",
+      "deviceKind": {
+        "help": "Cómo se guardan las preferencias",
+        "phone": "«{language}», «{afterPlanning}» y «{measurements}» son por cuenta. El resto, por tipo de dispositivo.",
+        "desktop": "«{language}», «{afterPlanning}» y «{measurements}» son por cuenta. El resto, por tipo de dispositivo."
+      },
       "language": {
         "title": "Idioma",
         "description": "Elige tu idioma preferido"
       },
-      "timers": {
-        "title": "Activar temporizadores de receta",
-        "description": "Mostrar temporizadores interactivos en las instrucciones de las recetas"
-      },
-      "conversion": {
-        "title": "Mostrar botón de conversión",
-        "description": "Mostrar un botón en las páginas de recetas para convertir entre sistemas de medida"
-      },
-      "ratings": {
-        "title": "Mostrar valoraciones",
-        "description": "Mostrar valoraciones con estrellas en las tarjetas de recetas y páginas de detalle"
-      },
-      "favorites": {
-        "title": "Mostrar favoritos",
-        "description": "Mostrar iconos de favoritos/corazón en las tarjetas de recetas y páginas de detalle"
+      "hidden": {
+        "title": "Elementos ocultos",
+        "description": "Oculta los elementos que no quieras ver",
+        "placeholder": "Nada oculto",
+        "options": {
+          "provenance": "Procedencia",
+          "nutrition": "Valores nutricionales",
+          "notes": "Notas",
+          "rating": "Valoraciones",
+          "favorites": "Favoritos",
+          "conversion": "Conversión de ingredientes",
+          "timers": "Temporizadores de recetas",
+          "cookbooks": "Libros de cocina",
+          "ingredientIcons": "Iconos de ingredientes"
+        }
       },
       "todaySection": {
         "title": "Sección de hoy",
-        "description": "Elige cómo se muestra la sección de hoy en el panel en este dispositivo",
+        "description": "Cómo se comporta la sección de hoy del panel",
         "options": {
           "always": "Siempre visible",
           "planned": "Solo comidas planificadas",
           "hidden": "Oculta"
         }
       },
-      "applyError": "No se pudo aplicar la preferencia"
+      "recipePageColor": {
+        "title": "Color de las páginas de recetas",
+        "description": "Tiñe la página de receta de forma dinámica o sigue los colores del tema",
+        "options": {
+          "dish": "De la foto del plato",
+          "theme": "Colores del tema"
+        }
+      },
+      "unitStyle": {
+        "title": "Unidades",
+        "description": "Escribir las unidades completas o abreviadas, como g y cda",
+        "options": {
+          "written": "Completas",
+          "abbreviated": "Abreviadas"
+        }
+      },
+      "afterPlanning": {
+        "title": "Después de planificar una receta",
+        "description": "Qué ocurre al planificar una receta",
+        "options": {
+          "nothing": "Nada",
+          "openGroceries": "Abrir el panel de la compra",
+          "addGroceries": "Añadir los ingredientes a la compra"
+        }
+      },
+      "measurements": {
+        "title": "Medidas",
+        "description": "El sistema de medidas predeterminado para las recetas",
+        "options": {
+          "off": "No convertir",
+          "metric": "Métrico",
+          "us": "Imperial",
+          "metricWithAI": "Métrico con IA",
+          "usWithAI": "Imperial con IA"
+        }
+      }
     },
     "shareLinks": {
-      "title": "Enlaces para compartir recetas",
-      "description": "Revisa y gestiona todos los enlaces públicos de recetas que has creado.",
-      "empty": "No se encontraron enlaces para compartir.",
+      "title": "Enlaces para compartir",
+      "description": "Revisa y gestiona todos los enlaces públicos que has creado.",
+      "empty": "Aún no hay enlaces para compartir",
       "table": {
-        "recipe": "RECETA",
+        "name": "NOMBRE",
+        "kind": "TIPO",
         "status": "ESTADO",
         "created": "CREADO",
         "expires": "EXPIRA",
@@ -151,35 +226,46 @@
       },
       "revokeModal": {
         "title": "Revocar enlace",
-        "message": "Este enlace para {recipeName} dejará de funcionar hasta que lo reactives.",
+        "message": "Este enlace para {name} dejará de funcionar hasta que lo reactives.",
+        "finalMessage": "Este enlace para {name} dejará de funcionar y no podrás reactivarlo.",
         "confirm": "Revocar"
       },
       "reactivateModal": {
         "title": "Reactivar enlace",
-        "message": "Este enlace para {recipeName} volverá a estar activo.",
+        "message": "Este enlace para {name} volverá a estar activo.",
         "confirm": "Reactivar"
       },
       "deleteModal": {
         "title": "Eliminar enlace",
-        "message": "¿Eliminar este enlace para compartir {recipeName}? Esta acción no se puede deshacer.",
+        "message": "¿Eliminar este enlace para compartir {name}? Esta acción no se puede deshacer.",
         "confirm": "Eliminar enlace"
-      }
+      },
+      "endedGroup": "Caducados y revocados"
+    },
+    "details": {
+      "status": "Estado",
+      "created": "Creado",
+      "shared": "Compartido",
+      "lastOpened": "Última apertura"
     }
   },
   "household": {
-    "pageTitle": "Configuración del hogar",
     "info": {
       "yourRole": "Tu rol",
       "admin": "Administrador",
       "member": "Miembro",
+      "justYou": "Tu hogar (solo tú)",
       "members": "Miembros",
       "leaveButton": "Abandonar hogar",
       "leaveModal": {
         "title": "Abandonar hogar",
         "confirmMessage": "¿Seguro que quieres abandonar {name}?",
+        "goesAndStays": "Tus recetas y recetarios se van contigo, con sus etiquetas e ingredientes. La compra, la despensa, el plan de comidas y las tiendas se quedan en el hogar.",
         "adminWarning": "Eres el administrador. Debes transferir los privilegios de admin antes de salir.",
         "confirmButton": "Abandonar hogar"
-      }
+      },
+      "nameLabel": "Nombre",
+      "renameTitle": "Cambiar nombre del hogar"
     },
     "members": {
       "title": "Miembros",
@@ -194,7 +280,7 @@
       "kickModal": {
         "title": "Expulsar usuario",
         "confirmMessage": "¿Seguro que quieres expulsar a {name} del hogar?",
-        "warning": "Perderá acceso a todas las recetas, listas de la compra y entradas de calendario compartidas.",
+        "warning": "Sus recetas y recetarios se van con esa persona, con sus etiquetas e ingredientes. La compra, la despensa, el plan de comidas y las tiendas se quedan en el hogar.",
         "confirmButton": "Expulsar usuario"
       },
       "transferModal": {
@@ -203,11 +289,7 @@
         "warning": "Pasarás a ser un miembro normal y ya no podrás expulsar usuarios ni gestionar códigos de unión.",
         "confirmButton": "Transferir admin"
       },
-      "toasts": {
-        "kickFailed": "No se pudo expulsar al usuario",
-        "transferSuccess": "Admin transferido a {name}",
-        "transferFailed": "No se pudo transferir el admin"
-      }
+      "unknown": "Desconocido"
     },
     "joinCode": {
       "title": "Código de unión",
@@ -215,24 +297,71 @@
       "expiresIn": "Caduca en:",
       "regenerateButton": "Regenerar",
       "expired": "Caducado",
+      "countdown": "{minutes} min {seconds} s",
       "noCodeDescription": "No hay código de unión activo. Genera uno para invitar nuevos miembros.",
       "generateButton": "Generar código",
       "copySuccess": "Código copiado",
-      "copyFailed": "No se pudo copiar el código"
-    },
-    "create": {
-      "title": "Crear hogar",
-      "description": "Crea un hogar para compartir recetas y la lista de la compra con familia o amigos.",
-      "nameLabel": "Nombre del hogar",
-      "namePlaceholder": "p. ej., Familia Pérez",
-      "submitButton": "Crear hogar"
+      "copyFailed": "No se pudo copiar el código",
+      "copyButton": "Copiar código de unión"
     },
     "join": {
       "title": "Unirse a un hogar",
-      "description": "Introduce un código de unión para unirte a un hogar existente.",
+      "description": "Introduce un código de unión para unirte a un hogar existente. Tu hogar se fusiona con él: tus recetas, compra, despensa, plan de comidas y tiendas vienen contigo.",
       "codeLabel": "Código de unión",
-      "codePlaceholder": "Código de 8 caracteres",
+      "codePlaceholder": "Código de 6 dígitos",
       "submitButton": "Unirse al hogar"
+    },
+    "shares": {
+      "given": {
+        "title": "Compartido con",
+        "description": "Hogares que pueden ver tus recetas o tu plan de comidas.",
+        "empty": "No compartido con ningún hogar"
+      },
+      "received": {
+        "title": "Compartido con nosotros",
+        "description": "Hogares cuyas recetas o plan de comidas puedes ver."
+      },
+      "share": "Compartir",
+      "shareWithHousehold": "Compartir con un hogar",
+      "inviteLink": "Enlace de invitación",
+      "since": "Desde el {date, date, medium}",
+      "recipesAndCookbooks": "Recetas y recetarios",
+      "everyoneSeesRecipes": "Todos en este servidor ya las ven",
+      "shareLabel": "Compartir",
+      "sharedLabel": "Compartido",
+      "sharesLabel": "Comparte",
+      "theyShare": "Comparten",
+      "for": "Durante",
+      "ends": "Termina",
+      "never": "Nunca",
+      "extendFor": "Ampliar",
+      "linkWorks": "El enlace funciona",
+      "onceFor24Hours": "Una vez, durante 24 horas",
+      "newShare": "Nuevo compartido",
+      "createInvite": "Crear invitación",
+      "newInviteLink": "Nuevo enlace de invitación",
+      "save": "Guardar",
+      "extend": "Ampliar",
+      "change": "Cambiar",
+      "endShare": "Dejar de compartir",
+      "endModal": {
+        "givenTitle": "¿Dejar de compartir con {name}?",
+        "givenMessage": "Pierden el acceso de inmediato. Las copias que guardaron siguen siendo suyas.",
+        "receivedTitle": "¿Terminar lo que comparte {name}?",
+        "receivedMessage": "Pierdes el acceso de inmediato. Las copias que guardaste siguen siendo tuyas.",
+        "inviteTitle": "¿Terminar esta invitación?",
+        "inviteMessage": "Su enlace dejará de funcionar.",
+        "confirm": "Dejar de compartir"
+      },
+      "invite": {
+        "title": "Compartir entre hogares",
+        "wantsToShare": "quiere compartir con {name}",
+        "forUntil": "{duration}, hasta el {date}",
+        "onlyAdmin": "Solo {name}, quien administra el hogar, puede aceptar.",
+        "onlyAdminUnnamed": "Solo quien administra el hogar puede aceptar.",
+        "accept": "Aceptar",
+        "decline": "Rechazar"
+      }
     }
   },
   "caldav": {
@@ -259,8 +388,12 @@
       "lunchTime": "Hora de la comida",
       "dinnerTime": "Hora de la cena",
       "snackTime": "Hora del tentempié",
-      "testConnection": "Probar conexión",
-      "saveConfiguration": "Guardar configuración"
+      "untrustedCertificate": {
+        "title": "Certificado no fiable",
+        "description": "Ninguna autoridad de certificación pública avala {name}. Confía en él solo si es tu propio servidor.",
+        "fingerprint": "Huella SHA-256",
+        "trust": "Confiar"
+      }
     },
     "config": {
       "title": "Configuración CalDAV",
@@ -270,14 +403,12 @@
       "disabled": "Desactivado",
       "editButton": "Editar",
       "deleteButton": "Eliminar",
-      "saveChanges": "Guardar cambios",
       "advancedSettings": "Ajustes avanzados",
       "timezone": "Zona horaria: {timezone}",
       "connectionStatus": {
         "connected": "Conectado",
         "checking": "Comprobando...",
-        "disconnected": "Desconectado",
-        "unknown": "Desconocido"
+        "disconnected": "Desconectado"
       }
     },
     "deleteModal": {
@@ -308,19 +439,236 @@
         "failed": "Error",
         "removed": "Eliminado"
       },
-      "emptyFiltered": "No se han encontrado elementos {status}",
+      "emptyFiltered": "No hay elementos con este estado",
       "emptyDefault": "No hay registros de sincronización",
       "errorDetails": "Detalles del error",
-      "pagination": "Page {current} of {total}"
+      "pagination": "Página {current} de {total}",
+      "paginationLabel": "Páginas del estado de sincronización"
     }
+  },
+  "ingredients": {
+    "title": "Ingredientes",
+    "sheetTitle": "Ingrediente",
+    "loadFailed": "No se pudo cargar este ingrediente",
+    "loadOffline": "Este ingrediente necesita conexión",
+    "search": "Buscar ingredientes",
+    "searchMatch": "Coincidencia",
+    "searchIn": "Buscar en",
+    "searchMatches": {
+      "contains": "Contiene",
+      "exact": "Exacto"
+    },
+    "searchFields": {
+      "name": "Nombre",
+      "translations": "Traducciones",
+      "parent": "Padre"
+    },
+    "flaggedOnly": "Solo marcados",
+    "flagged": "Marcado",
+    "flagReasons": {
+      "unknown": "Norish no estaba seguro de que sea un ingrediente propio.",
+      "unknown-food": "Ningún ingrediente conocido comparte una palabra con este nombre, así que no se preguntó a la IA.",
+      "ai-unsure": "Se preguntó a la IA si es un ingrediente conocido y no estaba segura.",
+      "food-gone": "La IA lo asoció a un ingrediente que se fusionó antes de que el nombre pudiera unirse.",
+      "upgrade": "No se encontró ningún ingrediente conocido que coincida.",
+      "seed-ambiguous": "El catálogo conoce varios ingredientes que podrían ser este.",
+      "ai-junk": "La IA pensó que esto no es un alimento, como un utensilio de cocina o un fragmento de una línea de receta."
+    },
+    "emptyFlagged": "No hay nada marcado",
+    "rename": "Renombrar",
+    "delete": "Eliminar",
+    "deleteTitle": "¿Eliminar {name}?",
+    "deleteConfirm": "Sus traducciones se van con él, y lo que tu hogar le enseñó a Norish sobre él.",
+    "deleteTouches": {
+      "recipeLines": "{count, plural, one {# línea de receta conserva su texto, sin este ingrediente} other {# líneas de receta conservan su texto, sin este ingrediente}}",
+      "groceries": "{count, plural, one {# compra conserva su texto, sin este ingrediente} other {# compras conservan su texto, sin este ingrediente}}",
+      "pantry": "{count, plural, one {# artículo de la despensa se elimina} other {# artículos de la despensa se eliminan}}"
+    },
+    "markDistinct": "Marcar como distinto",
+    "summary": "{spellings, plural, one {# grafía} other {# grafías}}{kinds, plural, =0 {} one {, # tipo} other {, # tipos}}{parent, select, none {} other {, padre: {parent}}}",
+    "addAlias": "Añadir una grafía",
+    "removeAlias": "Eliminar {alias}",
+    "mergeInto": "Fusionar con…",
+    "merge": "Fusionar",
+    "mergedToast": "{name} es ahora una traducción de {into}. Para deshacerlo, abre {into} y saca {name} de nuevo.",
+    "mergeTitle": "{name} desaparece y pasa a ser una traducción del ingrediente que elijas.",
+    "moveTo": "Mover a",
+    "move": "Mover",
+    "moveAlias": "Mover {alias}",
+    "moveTitle": "Mover {alias} a otro ingrediente.",
+    "newIngredient": "Convertirlo en ingrediente base",
+    "pickIngredient": "Buscar un ingrediente",
+    "pickerHint": "Escribe para buscar en el catálogo",
+    "pickerSearching": "Buscando…",
+    "pickerEmpty": "No se encontró ningún ingrediente",
+    "setParent": "Elegir superior…",
+    "parentTitle": "Elige el ingrediente del que {name} es un tipo.",
+    "clearParent": "Quitar superior",
+    "nameSection": "Nombre",
+    "parentSection": "Padre",
+    "spellingsSection": "Grafías",
+    "shownAs": "Se te muestra como {name}",
+    "changeParent": "Cambiar el padre…",
+    "spellingsCount": "{count, plural, one {# grafía} other {# grafías}}",
+    "dataSources": {
+      "title": "Fuentes de datos",
+      "notice": "El catálogo de ingredientes parte de la taxonomía de ingredientes de <off>Open Food Facts</off>, disponible bajo la <odbl>Open Database License (ODbL)</odbl>. El catálogo que Norish construye a partir de ella se ofrece bajo la misma licencia.",
+      "nutritionNotice": "La información nutricional por 100 g procede de <ciqual>CIQUAL 2025</ciqual> y CALNUT (ANSES), <usda>USDA FoodData Central</usda> y <cofid>CoFID</cofid>, enlazados mediante los códigos que Open Food Facts da a cada ingrediente. Las correcciones de un hogar son sus propios valores, no los de los conjuntos de datos.",
+      "download": "Descargar el catálogo de ingredientes (JSON)",
+      "downloadOffline": "Puedes descargar el catálogo cuando estés conectado.",
+      "downloadFailed": "No se pudo descargar el catálogo."
+    },
+    "nutrition": {
+      "section": "Información nutricional",
+      "per100g": "Por 100 g",
+      "calories": "Calorías",
+      "fat": "Grasas",
+      "carbs": "Carbohidratos",
+      "protein": "Proteínas",
+      "kcal": "{value} kcal",
+      "grams": "{value} g",
+      "spoonGrams": {
+        "teaspoon": "{value} g por cucharadita",
+        "tablespoon": "{value} g por cucharada",
+        "cup": "{value} g por taza",
+        "hundredMl": "{value} g por 100 ml"
+      },
+      "none": "Norish aún no tiene información nutricional de este ingrediente. Corrígelo para darle una.",
+      "noNumbers": "Aún no hay valores por 100 g.",
+      "borrowed": "De {name}: {source}",
+      "source": {
+        "code": "{food} · {dataset}",
+        "fix": "{food} · {dataset}, elegido por Norish",
+        "name": "{food} · {dataset}, encontrado por el nombre",
+        "householdFood": "{food} · {dataset}, elegido por tu hogar",
+        "household": "Los valores propios de tu hogar",
+        "taxonomy": "Open Food Facts",
+        "ai": "Estimado por IA"
+      },
+      "correct": "Corregir",
+      "correctTitle": "Corregir {name}",
+      "facts": {
+        "numbers": "Por 100 g",
+        "pieceWeight": "Una pieza"
+      },
+      "useSources": "Sin corrección",
+      "pickFood": "Un alimento de los conjuntos de datos",
+      "typeLabel": "De una etiqueta",
+      "label": {
+        "calories": "Calorías (kcal)",
+        "fat": "Grasas (g)",
+        "carbs": "Carbohidratos (g)",
+        "protein": "Proteínas (g)",
+        "pieceGrams": "Una pieza pesa (g)",
+        "spoonGrams": {
+          "teaspoon": "Una cucharadita pesa (g)",
+          "tablespoon": "Una cucharada pesa (g)",
+          "cup": "Una taza pesa (g)",
+          "hundredMl": "100 ml pesan (g)"
+        }
+      },
+      "overHundred": "Las grasas, los carbohidratos y las proteínas no pueden superar 100 g por 100 g.",
+      "searchFood": "Buscar en los conjuntos de datos (en inglés), como milk semi-skimmed",
+      "foodHint": "Escribe unas palabras del nombre",
+      "searchingFoods": "Buscando…",
+      "noFoods": "Ningún alimento de los datos tiene todas esas palabras.",
+      "remove": "Quitar nuestra corrección",
+      "saved": "Corrección guardada",
+      "removed": "De vuelta a los valores de los conjuntos de datos",
+      "errors": {
+        "title": "No se pudo guardar la corrección",
+        "unknown-food": "Ese alimento ya no está en Norish.",
+        "empty": "Corrige al menos uno de los tres.",
+        "not-found": "Este ingrediente ya no existe.",
+        "unknown": "Algo salió mal. Inténtalo de nuevo."
+      },
+      "onePieceLabel": "Una pieza",
+      "spoon": {
+        "teaspoon": "Una cucharadita",
+        "tablespoon": "Una cucharada",
+        "cup": "Una taza",
+        "hundredMl": "100 ml"
+      },
+      "spoonAsk": "Añadir su peso",
+      "summary": "{value} kcal por 100 g",
+      "summaryNone": "Aún sin información nutricional",
+      "current": "Ahora {value} · {source}",
+      "currentNone": "Norish aún no tiene nada para esto"
+    },
+    "errors": {
+      "title": "No se pudo cambiar el ingrediente",
+      "forbidden": "No puedes editar este ingrediente",
+      "not-found": "Este ingrediente ya no existe",
+      "name-taken": "Otro ingrediente ya tiene este nombre",
+      "spelling-taken": "Esta traducción ya pertenece a otro ingrediente",
+      "last-alias": "Un ingrediente conserva al menos una traducción",
+      "same-ingredient": "Un ingrediente no se puede fusionar consigo mismo",
+      "cycle": "Un ingrediente no puede ser un tipo de sí mismo",
+      "empty": "Introduce un nombre",
+      "unknown": "Algo salió mal. Inténtalo de nuevo."
+    },
+    "uses": {
+      "show": "Ver dónde",
+      "title": "Dónde se usa {name}",
+      "recipes": "Recetas",
+      "groceries": "Compras",
+      "done": "hecho",
+      "repeats": "se repite",
+      "pantry": "En la despensa",
+      "none": "Ya nada lo usa"
+    },
+    "keepAlias": "Conservar {alias}",
+    "junkTitle": "¿Marcar {alias} como algo que no es un alimento?",
+    "junkBody": "Ningún otro ingrediente tiene esta traducción. Las recetas nuevas omiten el texto marcado como que no es un alimento.",
+    "junkRemove": "Solo eliminar",
+    "junkMark": "No es un alimento",
+    "expandKinds": "Mostrar los tipos de {name}",
+    "collapseKinds": "Ocultar los tipos de {name}",
+    "layoutSection": "Vista",
+    "asTree": "Vista jerárquica",
+    "showOnly": "Mostrar solo",
+    "standaloneOnly": "Sin padre ni tipos",
+    "changedByAI": {
+      "title": "Cambiado por la IA",
+      "open": "{count, plural, =0 {Cambiado por la IA} other {Cambiado por la IA · # por revisar}}",
+      "openCompact": "{count, plural, =0 {Cambiado por la IA} other {# por revisar}}",
+      "unsure": "No seguro",
+      "sure": "Cambiado",
+      "empty": "La IA no ha cambiado nada en el último mes.",
+      "keep": "Mantener",
+      "undo": "Deshacer",
+      "keepAll": "Mantener todos",
+      "undoAll": "Deshacer todos",
+      "clear": "Limpiar",
+      "merge": "{from} fusionado aquí",
+      "parent": "Clasificado bajo {of}",
+      "parentDropped": "Ya no está bajo {of}",
+      "plainName": "Renombrado desde {from}",
+      "notAFood": "Eliminado, porque no es un alimento. Sus líneas de receta y compras conservan su texto.",
+      "spellingRemoved": "Traducción {from} quitada",
+      "spellingMoved": "Traducción {from} movida a {of}",
+      "toCheck": "{count, plural, other {# por revisar}}"
+    },
+    "icon": {
+      "change": "Cambiar el icono",
+      "upload": "Subir una imagen",
+      "remove": "Quitar el icono",
+      "failed": "No se pudo crear un icono con esa imagen.",
+      "generate": "Generar con IA",
+      "generateFailed": "No se pudo generar el icono."
+    },
+    "keepDistinct": "Mantener separado",
+    "offline": "Puedes cambiar este ingrediente cuando estés en línea."
   },
   "admin": {
     "shareLinks": {
-      "title": "Moderación de compartición de recetas",
-      "description": "Revisa los enlaces públicos de recetas en toda la instancia y modera su ciclo de vida.",
+      "title": "Moderación de enlaces para compartir",
+      "description": "Revisa los enlaces públicos en toda la instancia y modera su ciclo de vida.",
       "empty": "No se encontraron enlaces para compartir.",
+      "inactive": "Inactivo",
       "table": {
-        "recipe": "RECETA",
+        "name": "NOMBRE",
+        "kind": "TIPO",
         "owner": "PROPIETARIO",
         "status": "ESTADO",
         "created": "CREADO",
@@ -329,17 +677,18 @@
       },
       "revokeModal": {
         "title": "Revocar enlace",
-        "message": "Este enlace para {recipeName} dejará de funcionar hasta que sea reactivado.",
+        "message": "Este enlace para {name} dejará de funcionar hasta que sea reactivado.",
+        "finalMessage": "Este enlace para {name} dejará de funcionar y no se podrá reactivar.",
         "confirm": "Revocar"
       },
       "reactivateModal": {
         "title": "Reactivar enlace",
-        "message": "Este enlace para {recipeName} volverá a estar activo.",
+        "message": "Este enlace para {name} volverá a estar activo.",
         "confirm": "Reactivar"
       },
       "deleteModal": {
         "title": "Eliminar enlace",
-        "message": "¿Eliminar este enlace para compartir {recipeName}? Esta acción no se puede deshacer.",
+        "message": "¿Eliminar este enlace para compartir {name}? Esta acción no se puede deshacer.",
         "confirm": "Eliminar enlace"
       }
     },
@@ -351,10 +700,33 @@
       "localesDescription": "Selecciona los idiomas que los usuarios pueden elegir",
       "defaultLocale": "Idioma predeterminado",
       "defaultLocaleDescription": "Idioma usado para nuevos usuarios y como fallback",
-      "saveLocales": "Guardar ajustes de idioma",
-      "localesSaved": "Ajustes de idioma guardados",
-      "localesError": "No se pudieron guardar los ajustes de idioma",
       "atLeastOneLocale": "Debe habilitarse al menos un idioma"
+    },
+    "users": {
+      "title": "Usuarios",
+      "description": "Gestiona a todos los que tienen una cuenta en este servidor.",
+      "table": {
+        "user": "Usuario",
+        "role": "Rol",
+        "household": "Hogar",
+        "joined": "Se unió",
+        "actions": "Acciones"
+      },
+      "roles": {
+        "owner": "Propietario",
+        "admin": "Administrador"
+      },
+      "loading": "Cargando usuarios…",
+      "empty": "Todavía no hay usuarios.",
+      "loadFailed": "No se pudo cargar la lista de usuarios.",
+      "actions": {
+        "makeAdmin": "Hacer admin",
+        "revokeAdmin": "Quitar acceso de admin",
+        "delete": "Eliminar usuario"
+      },
+      "deleteTitle": "¿Eliminar a {name}?",
+      "deleteConfirm": "Esto elimina permanentemente la cuenta del usuario y lo saca de su hogar. Esta acción no se puede deshacer.",
+      "countSummary": "{count, plural, one {# usuario} other {# usuarios}} en total"
     },
     "registration": {
       "title": "Registro",
@@ -362,8 +734,9 @@
       "description": "Si está desactivado, solo los usuarios existentes pueden iniciar sesión"
     },
     "permissions": {
-      "title": "Permisos de recetas",
-      "description": "Controla quién puede ver, editar y eliminar recetas. Los administradores del servidor siempre tienen acceso completo.",
+      "title": "Permisos",
+      "description": "Quién fuera de un hogar puede ver y cambiar sus recetas y recetarios. Los administradores del servidor siguen las mismas reglas.",
+      "recipes": "Recetas",
       "viewRecipes": "Ver recetas",
       "viewDescription": "Quién puede ver las recetas en el panel",
       "editRecipes": "Editar recetas",
@@ -374,24 +747,26 @@
         "everyone": "Todos",
         "everyoneDescription": "Todos los usuarios autenticados",
         "household": "Hogar",
-        "householdDescription": "El propietario de la receta y los miembros de su hogar",
-        "owner": "Solo el propietario",
-        "ownerDescription": "Solo el propietario de la receta"
+        "householdDescription": "El propietario de la receta y los miembros de su hogar"
       },
-      "note": "Nota: Los artículos de la lista de la compra y del calendario siguen automáticamente las reglas del hogar; los miembros del hogar siempre pueden editar/eliminar artículos pertenecientes a cualquiera del mismo hogar."
+      "note": "Los artículos de la lista de la compra y del calendario siempre siguen las reglas del hogar: los miembros del hogar pueden editar o eliminar los artículos de los demás."
     },
     "system": {
       "title": "Ajustes del sistema",
       "cleanup": {
-        "title": "Programador de limpieza",
         "label": "Meses para limpiar",
         "description": "Eliminar comidas planificadas con más de este número de meses"
       },
       "server": {
-        "title": "Gestión del servidor",
         "restartLabel": "Reiniciar servidor",
         "restartDescription": "Aplicar cambios de configuración que requieren reinicio",
         "restartButton": "Reiniciar servidor"
+      },
+      "masterKey": {
+        "label": "Rotar la clave maestra",
+        "description": "Cifrar todo con una clave nueva y retirar la antigua",
+        "button": "Rotar la clave maestra",
+        "pinned": "<code>MASTER_KEY</code> está definida, así que rótala ahí: mueve la clave actual a <code>MASTER_KEY_PREVIOUS</code>, define una nueva <code>MASTER_KEY</code> y reinicia."
       }
     },
     "restart": {
@@ -401,12 +776,19 @@
       "warning1": "Todas las conexiones activas se desconectarán",
       "warning2": "El servidor no estará disponible durante unos segundos",
       "warning3": "Asegúrate de que tu despliegue tenga configurado <code>restart: always</code>, o el servidor no volverá a arrancar automáticamente",
-      "confirmButton": "Reiniciar ahora"
+      "confirmButton": "Reiniciar"
+    },
+    "rotateMasterKey": {
+      "title": "Rotar la clave maestra",
+      "confirmMessage": "El servidor escribe una clave maestra nueva y se reinicia. Al arrancar, cifra todo con la clave nueva.",
+      "sessions": "Todas las sesiones terminan, incluida la tuya, así que todos vuelven a iniciar sesión",
+      "shareLinks": "Los enlaces para compartir creados antes de 0.28 dejan de funcionar y solo se pueden eliminar",
+      "confirmButton": "Rotar"
     },
     "authProviders": {
       "title": "Proveedores de autenticación",
       "requiresRestart": "Requiere reinicio",
-      "description": "Configura los métodos de autenticación. Los cambios requieren reiniciar el servidor para aplicarse.",
+      "description": "Configura cómo inician sesión los usuarios.",
       "passwordAuth": {
         "title": "Correo y contraseña",
         "description": "Permitir que los usuarios inicien sesión con correo y contraseña"
@@ -427,7 +809,7 @@
         },
         "claimMapping": {
           "title": "Mapeo de claims",
-          "description": "Asigna roles y hogares automáticamente según claims de OIDC. Usuarios con el grupo de admin obtienen privilegios de administrador del servidor. Usuarios con un grupo de hogar se unen automáticamente a ese hogar.",
+          "description": "Asigna derechos de administrador y hogares a partir de los claims de grupo de tu proveedor.",
           "securityWarning": "Aviso: habilitar el mapeo de claims permite que tu proveedor de identidad controle privilegios de admin y la pertenencia a hogares. Habilítalo solo si confías plenamente en tu proveedor OIDC y has configurado correctamente los claims de grupo.",
           "scopes": "Scopes adicionales",
           "scopesPlaceholder": "groups, roles",
@@ -484,24 +866,30 @@
         "subtitle": "Definiciones de unidades para el parsing",
         "description": "Define unidades de medida con su forma corta, plural y variantes. Se usan al analizar cantidades de ingredientes."
       },
+      "ingredientWords": {
+        "title": "Palabras de ingredientes",
+        "subtitle": "Palabras con las que se leen los nombres de ingredientes, por idioma",
+        "description": "Palabras que Norish omite al relacionar nombres de ingredientes, como «picado», «grande» o la «s» de «cebollas»."
+      },
       "recurrence": {
         "title": "Patrones de recurrencia",
         "subtitle": "Patrones de lenguaje natural para elementos recurrentes",
-        "description": "Define patrones específicos de la localidad para analizar reglas de recurrencia desde lenguaje natural (p. ej., 'cada semana', 'om de dag')."
+        "description": "Palabras por idioma que hacen que un artículo se repita, como «cada semana» o «cada dos días»."
       },
       "timerKeywords": {
         "title": "Palabras clave de temporizador",
         "subtitle": "Palabras clave de unidad de tiempo para detectar temporizadores",
         "description": "Configura palabras clave usadas para detectar temporizadores en las instrucciones de recetas. Soporta varios idiomas.",
         "enableToggle": "Activar detección de temporizadores",
+        "keywordRequired": "Se necesita al menos una palabra clave en horas, minutos o segundos",
         "hoursLabel": "Palabras clave para horas",
-        "hoursPlaceholder": "hour, hours, hr, hrs, h",
+        "hoursPlaceholder": "hora, horas, h",
         "hoursHelp": "Palabras clave para horas (p. ej., hour, stunde, heure, uur)",
         "minutesLabel": "Palabras clave para minutos",
-        "minutesPlaceholder": "minute, minutes, min, mins, m",
+        "minutesPlaceholder": "minuto, minutos, min, m",
         "minutesHelp": "Palabras clave para minutos (p. ej., minute, minuten, minuut)",
         "secondsLabel": "Palabras clave para segundos",
-        "secondsPlaceholder": "second, seconds, sec, secs, s",
+        "secondsPlaceholder": "segundo, segundos, seg, s",
         "secondsHelp": "Palabras clave para segundos (p. ej., second, sekunde, seconde)",
         "unsavedChanges": "Cambios sin guardar"
       }
@@ -517,26 +905,87 @@
         "title": "Procesamiento de vídeo",
         "subtitle": "Extracción y transcripción de vídeos de redes sociales"
       },
+      "imageGeneration": {
+        "title": "Generación de Imágenes",
+        "subtitle": "Dibuja una foto del plato para recetas sin imagen"
+      },
+      "decisionModel": {
+        "title": "Modelo de decisión",
+        "subtitle": "Respuestas rápidas y baratas a preguntas cerradas"
+      },
       "prompts": {
         "title": "Prompts",
         "subtitle": "Personaliza las instrucciones de IA para el procesamiento de recetas"
       },
-      "cuisines": {
-        "title": "Cocinas",
-        "subtitle": "El vocabulario del que eligen las recetas y la IA"
-      },
       "bulkEnrichment": {
         "title": "Enriquecimiento masivo",
         "subtitle": "Ejecutar el enriquecimiento habilitado en todas las recetas",
-        "description": "Encola, para todas las recetas de este servidor, cada tipo de enriquecimiento cuyo interruptor automático esté habilitado. Las recetas conservan los datos que ya tienen: solo se rellenan los huecos.",
-        "button": "Enriquecer todas las recetas",
+        "description": "Poner en cola todos los enriquecimientos activados",
+        "button": "Enriquecer",
         "confirmTitle": "¿Ejecutar el enriquecimiento en todas las recetas?",
         "confirmMessage": "Esto encola trabajo de IA para cada receta de este servidor. Cada tipo de enriquecimiento cuyo interruptor automático esté habilitado se ejecuta donde falten datos.",
+        "replaceExisting": "Sobrescribir los datos existentes",
+        "replaceExistingDescription": "Rehacer categorías, nutrición, procedencia e ingredientes de los pasos aunque la receta ya los tenga. Las etiquetas y las indicaciones de alergia solo se añaden.",
+        "replaceWarning": "Esto no se puede deshacer. También se reemplazan los datos que introdujiste tú, incluidos los ingredientes de pasos que vinculaste a mano: no se registra qué valores vinieron de la IA.",
         "costWarning": "Puede ser una operación costosa: con muchas recetas puede tardar mucho y, con un proveedor de IA de pago, consumir una cantidad significativa de créditos.",
-        "confirmButton": "Ejecutar en todas las recetas",
-        "queued": "{queued, plural, =0 {Ninguna ejecución en cola} one {# ejecución en cola} other {# ejecuciones en cola}} para {recipes, plural, one {# receta} other {# recetas}}",
+        "confirmButton": "Ejecutar",
+        "confirmButtonReplace": "Sobrescribir",
+        "started": "Iniciado en segundo plano. El monitor de tareas muestra su progreso.",
         "aiDisabled": "La IA está deshabilitada en este servidor. Habilita la IA primero.",
-        "error": "No se pudo iniciar el enriquecimiento masivo"
+        "error": "No se pudo iniciar el enriquecimiento masivo",
+        "imageCount": "{count, plural, =0 {No se generará ninguna imagen.} one {Se generará # imagen.} other {Se generarán # imágenes.}}"
+      },
+      "ingredientCatalogue": {
+        "title": "Catálogo de ingredientes",
+        "subtitle": "Lo que la IA hace con los ingredientes nuevos",
+        "automatic": "Automático para ingredientes nuevos",
+        "automaticDescription": "Lo que hace la IA cuando se añade un ingrediente al catálogo.",
+        "automaticPlaceholder": "No se ejecuta nada automáticamente",
+        "kinds": {
+          "cleanUp": "Limpiar ingredientes nuevos",
+          "cleanUpDescription": "Fusionar grafías, asignar un padre y un nombre simple, eliminar lo que no es un alimento",
+          "nutrition": "Completar la nutrición que falta",
+          "nutritionDescription": "Estimar los macros por 100 g donde el ingrediente no los tiene",
+          "conversions": "Completar las conversiones que faltan",
+          "conversionsDescription": "Estimar la densidad y el peso por unidad donde el ingrediente no los tiene",
+          "icon": "Dibujar los iconos que faltan",
+          "iconDescription": "Solo para un ingrediente sin icono, ni siquiera el de su padre"
+        },
+        "cleanUpCatalogue": {
+          "title": "Limpiar el catálogo",
+          "description": "Preguntar a la IA por los ingredientes que ya están en el catálogo.",
+          "running": "Hay una limpieza en curso. Síguela en la cola de trabajos.",
+          "button": "Limpiar el catálogo",
+          "intro": "La IA une grafías, asigna padres y nombres simples y quita lo que no es un alimento. Cada cambio aparece en Cambiado por la IA, con Deshacer.",
+          "scopeLabel": "Qué ingredientes",
+          "scopes": {
+            "recipe-foods": "Alimentos de recetas",
+            "recipe-foods-description": "Ingredientes que trajeron las recetas y sobre los que nadie ha decidido",
+            "whole-catalogue": "Catálogo completo",
+            "whole-catalogue-description": "Todos los ingredientes, también los incluidos, sin importar lo que las personas decidieron o deshicieron. Los incluidos nunca se eliminan."
+          },
+          "count": "{count, plural, one {La IA preguntará por # ingrediente.} other {La IA preguntará por # ingredientes.}}",
+          "start": "Limpiar",
+          "started": "{count, plural, one {Limpiando # ingrediente} other {Limpiando # ingredientes}}",
+          "error": "No se pudo iniciar la limpieza"
+        },
+        "fillGaps": {
+          "title": "Rellenar huecos",
+          "description": "Deja que la IA complete lo que les falta a los ingredientes.",
+          "running": "Rellenar huecos está en curso. Síguelo en la cola de trabajos.",
+          "button": "Rellenar huecos",
+          "intro": "Para cada ingrediente del catálogo, la IA completa solo lo que no tiene propio. Nunca se sustituye lo que un ingrediente ya tiene.",
+          "kindsLabel": "Qué completar",
+          "kinds": {
+            "nutrition": "Nutrición",
+            "conversions": "Conversiones",
+            "icons": "Iconos"
+          },
+          "count": "{count, plural, =0 {Nada que completar} one {# ingrediente} other {# ingredientes}}",
+          "start": "Rellenar huecos",
+          "started": "Rellenando huecos. Síguelo en la cola de trabajos.",
+          "error": "No se pudo empezar a rellenar huecos"
+        }
       }
     },
     "aiConfig": {
@@ -565,17 +1014,18 @@
       "visionModelDescription": "Opcional: usa un modelo diferente para tareas de imagen/visión. Déjalo vacío para usar el modelo anterior.",
       "apiKey": "Clave API",
       "apiKeyPlaceholder": "Introduce la clave API",
-      "temperature": "Temperature: {value}",
+      "temperature": "Temperatura: {value}",
+      "temperatureLabel": "Temperatura",
       "temperatureHint": "Más bajo = más centrado, Más alto = más creativo",
       "maxTokens": "Máx. tokens",
       "requestTimeout": "Tiempo de espera de la solicitud (ms)",
       "alwaysUseAI": "Usar siempre IA para importar",
       "alwaysUseAIDescription": "Omitir los analizadores estructurados y extraer recetas solo con IA",
       "connectionSuccess": "Conexión correcta",
-      "testConnection": "Probar conexión",
       "vision": "visión",
       "automaticEnrichment": "Enriquecimiento automático de recetas",
-      "automaticEnrichmentDescription": "Elige qué enriquecimiento con IA se ejecuta automáticamente en las recetas nuevas. Los miembros pueden ejecutar cada uno manualmente mientras la IA esté activada.",
+      "automaticEnrichmentDescription": "Qué enriquecimientos con IA se ejecutan en las recetas nuevas. Los miembros pueden seguir ejecutando cada uno a mano.",
+      "automaticEnrichmentPlaceholder": "No se ejecuta nada automáticamente",
       "automaticEnrichmentKinds": {
         "autoTagging": "Etiquetado automático",
         "autoTaggingDescription": "Añade etiquetas sugeridas por IA a las recetas nuevas sin eliminar las existentes",
@@ -588,7 +1038,9 @@
         "recipeProvenance": "Procedencia de la receta",
         "recipeProvenanceDescription": "Deducir el país, la región, las cocinas y una nota breve para recetas nuevas, solo se completa lo que falta, lo que ya indicaste se conserva",
         "ingredientLinking": "Vinculación de ingredientes",
-        "ingredientLinkingDescription": "Vincula cada paso a las líneas de ingredientes que usa, para pasos sin vínculos"
+        "ingredientLinkingDescription": "Vincula cada paso a las líneas de ingredientes que usa, para pasos sin vínculos",
+        "imageGeneration": "Generación de Imágenes",
+        "imageGenerationDescription": "Dibuja una foto del plato para recetas nuevas que no tienen ninguna imagen"
       },
       "tagStrategy": "Estrategia de etiquetas",
       "tagStrategyDescription": "Qué etiquetas puede usar el etiquetado automático, se ejecute automática o manualmente",
@@ -604,6 +1056,11 @@
         "extend": "La IA puede crear cocinas nuevas"
       }
     },
+    "modelListing": {
+      "empty": "No se recibió ningún modelo. Comprueba la clave de API o el endpoint, o escribe un nombre de modelo.",
+      "refused": "{provider} rechazó la solicitud ({status}). Comprueba la clave de API.",
+      "unreachable": "No se pudo conectar con {provider}. Comprueba el endpoint."
+    },
     "videoConfig": {
       "enableVideo": "Activar analizador de vídeo",
       "enableVideoDescription": "Extraer recetas de TikTok, Instagram, YouTube Shorts, Facebook, Pinterest y más",
@@ -612,6 +1069,7 @@
       "maxLength": "Longitud máxima del vídeo (segundos)",
       "maxLengthDescription": "Vídeos más largos requieren más tiempo y recursos para procesar",
       "maxFileSize": "Tamaño máximo del archivo de vídeo",
+      "maxFileSizeUnit": "MB",
       "maxFileSizeDescription": "Tamaño máximo para archivos de vídeo descargados",
       "ytDlpVersion": "Versión de yt-dlp",
       "ytDlpVersionDescription": "Versión de yt-dlp que ejecuta este servidor. No se puede cambiar aquí.",
@@ -623,19 +1081,20 @@
       "transcription": "Transcripción",
       "transcriptionDescription": "Convertir el audio del vídeo a texto para extraer la receta",
       "transcriptionProvider": "Proveedor de transcripción",
-      "transcriptionProviderDescription": "Solo OpenAI y endpoints compatibles con OpenAI soportan transcripción Whisper",
       "transcriptionProviders": {
         "disabled": "Desactivado",
         "openai": "OpenAI Whisper",
         "groq": "Groq Whisper",
+        "mistral": "Mistral Voxtral",
         "azure": "Azure OpenAI Whisper",
         "ollama": "Ollama",
         "genericOpenai": "Compatible con OpenAI genérico"
       },
       "transcriptionEndpoint": "URL del endpoint",
+      "transcriptionEndpointPlaceholderGeneric": "http://localhost:8000 (faster-whisper-server) o http://localhost:8080 (LocalAI)",
       "transcriptionEndpointDescription": "Endpoint compatible con OpenAI con soporte Whisper, o endpoint de Ollama",
       "transcriptionModel": "Modelo",
-      "transcriptionModelDescription": "Modelo Whisper a usar para la transcripción",
+      "transcriptionModelDescription": "Modelo a usar para la transcripción",
       "transcriptionModelPlaceholder": "Selecciona o introduce el nombre del modelo",
       "transcriptionApiKey": "Clave API",
       "transcriptionApiKeyDescription": "Usa la clave de configuración de IA si no se ha establecido",
@@ -643,6 +1102,80 @@
       "transcriptionApiKeyOptional": "Clave API (opcional)",
       "transcriptionApiKeyOptionalDescription": "La mayoría de servidores Whisper locales no requieren clave API",
       "transcriptionApiKeyOptionalPlaceholder": "Déjalo vacío para servidores locales"
+    },
+    "pageRenderers": {
+      "title": "Renderizadores de páginas",
+      "description": "Navegadores que leen páginas que una petición simple no puede leer. Primero Obscura, luego el navegador Chromium y después el solucionador.",
+      "obscura": "Obscura",
+      "obscuraDescription": "El navegador headless incluido con Norish.",
+      "obscuraEndpoint": "Endpoint de Obscura",
+      "cdpToken": "Token CDP",
+      "cdpTokenDescription": "El mismo token que en el servicio obscura.",
+      "chromium": "Navegador Chromium",
+      "chromiumDescription": "Cualquier Chromium con un endpoint CDP.",
+      "chromiumEndpoint": "Endpoint de Chromium",
+      "solver": "FlareSolverr o Byparr",
+      "solverDescription": "Se prueba cuando los navegadores fallan. Nunca recibe tokens de autenticación de sitio.",
+      "solverEndpoint": "Endpoint del solucionador",
+      "allowPrivateAddresses": "Permitir direcciones privadas",
+      "allowPrivateAddressesDescription": "Permite que las importaciones lleguen a tu red local. Obscura las rechaza de todos modos.",
+      "navigationTimeout": "Tiempo de espera de navegación (ms)",
+      "navigationTimeoutDescription": "Cuánto tiempo tiene un renderizador para cargar una página.",
+      "connectionSuccess": "Conexión correcta"
+    },
+    "imageGenerationConfig": {
+      "description": "Las imágenes necesitan su propio proveedor, porque la mayoría de los proveedores de IA no pueden dibujar.",
+      "provider": "Proveedor de imágenes",
+      "providers": {
+        "disabled": "Desactivado",
+        "openai": "OpenAI",
+        "google": "Google AI",
+        "azure": "Azure OpenAI",
+        "ollama": "Ollama (local)",
+        "lmStudio": "LM Studio",
+        "genericOpenai": "Compatible con OpenAI genérico"
+      },
+      "endpoint": "URL del endpoint",
+      "endpointOptional": "Opcional: URL personalizada del recurso de Azure",
+      "apiKey": "Clave API",
+      "apiKeyPlaceholder": "Introduce la clave API...",
+      "apiKeyInherited": "Se usa la clave API de tu configuración de IA.",
+      "model": "Modelo de imagen",
+      "modelPlaceholder": "p. ej. gpt-image-1",
+      "modelDescription": "El modelo que dibuja la imagen. Debe ser un modelo de imagen, no de texto.",
+      "fallbackHint": "Mismo proveedor que tu configuración de IA: el endpoint y la clave API se toman de ella salvo que los definas aquí."
+    },
+    "decisionConfig": {
+      "provider": "Proveedor de decisión",
+      "providers": {
+        "disabled": "Desactivado",
+        "typesafe": "TypeSafe AI"
+      },
+      "apiKey": "Clave API",
+      "apiKeyPlaceholder": "Introduce la clave API...",
+      "apiKeyDescription": "Obtén una clave desde tu cuenta en typesafe.ai",
+      "model": "Modelo de decisión",
+      "endpoint": "URL del endpoint",
+      "endpointDescription": "Para un proxy o gateway; déjalo vacío en caso contrario.",
+      "uses": "Usar el modelo de decisión para",
+      "usesPlaceholder": "Nada",
+      "useNames": {
+        "autoCategorization": "Categorización automática",
+        "autoCategorizationDescription": "Decidir a qué categorías del hogar pertenece una receta",
+        "autoTagging": "Etiquetado automático",
+        "autoTaggingDescription": "Elegir etiquetas de la lista predefinida y confirmar cada etiqueta que propone la IA",
+        "allergyDetection": "Detección de alergias",
+        "allergyDetectionDescription": "Decidir qué alérgenos del hogar contiene una receta",
+        "recipeProvenance": "Procedencia de la receta",
+        "recipeProvenanceDescription": "Fijar el país y las Cocinas antes de escribir la nota",
+        "groceryLinking": "Vinculación de la compra",
+        "groceryLinkingDescription": "Ordenar los productos ofrecidos por una tienda y vincular uno del que esté seguro",
+        "ingredientResolution": "Reconocimiento de ingredientes",
+        "ingredientResolutionDescription": "Decidir si un nuevo nombre de ingrediente es un alimento que Norish ya conoce",
+        "validateEnrichments": "Validar enriquecimientos",
+        "validateEnrichmentsDescription": "Comprobar las afirmaciones de cada enriquecimiento antes de guardarlas"
+      },
+      "connectionSuccess": "Conexión correcta"
     },
     "promptsConfig": {
       "recipeExtraction": "Prompt de extracción de recetas",
@@ -661,7 +1194,7 @@
       "autoTaggingDescription": "Este prompt se usa para generar etiquetas al importar recetas. Define reglas de etiquetado y la lista de etiquetas predefinidas.",
       "autoTaggingPlaceholder": "Introduce el prompt de etiquetado automático...",
       "autoCategorization": "Prompt de categorización automática",
-      "autoCategorizationDescription": "Este prompt se usa para clasificar recetas en categorías de comidas (desayuno, almuerzo, cena, tentempié).",
+      "autoCategorizationDescription": "Este prompt se usa para clasificar recetas en las categorías del hogar.",
       "autoCategorizationPlaceholder": "Introduce el prompt de categorización automática...",
       "allergyDetection": "Prompt de detección de alérgenos",
       "allergyDetectionDescription": "Este prompt se usa para detectar los alérgenos configurados del hogar en los ingredientes de una receta.",
@@ -671,133 +1204,291 @@
       "recipeProvenancePlaceholder": "Introduce el prompt de procedencia de la receta...",
       "ingredientLinking": "Prompt de vinculación de ingredientes",
       "ingredientLinkingDescription": "Se usa al vincular cada paso a las líneas de ingredientes que utiliza",
-      "ingredientLinkingPlaceholder": "Prompt para vincular ingredientes a los pasos..."
+      "ingredientLinkingPlaceholder": "Prompt para vincular ingredientes a los pasos...",
+      "ingredientResolution": "Prompt de reconocimiento de ingredientes",
+      "ingredientResolutionDescription": "Se envía al modelo de lenguaje cuando la IA lee el nombre de un ingrediente nuevo, con el nombre y el ingrediente bajo el que está clasificado añadidos después. Indica si es un alimento, varios o ninguno.",
+      "ingredientResolutionPlaceholder": "Prompt para reconocer nombres de ingredientes...",
+      "ingredientMatch": "Prompt de coincidencia de ingredientes",
+      "ingredientMatchDescription": "Se envía al modelo de lenguaje cuando los nombres que da la IA encuentran varios alimentos en el catálogo, o solo alimentos escritos con una letra de diferencia, con el nombre y esos alimentos añadidos después. Indica cuál de ellos es el nombre, si es alguno.",
+      "ingredientMatchPlaceholder": "Prompt para emparejar nombres de ingredientes con el catálogo...",
+      "imageGenerationBrief": "Prompt de descripción visual",
+      "imageGenerationBriefDescription": "Se usa para convertir una receta en una breve descripción visual antes de generar su imagen. La receta se añade después del prompt.",
+      "imageGenerationBriefPlaceholder": "Prompt para la descripción visual...",
+      "imageGenerationStyle": "Prompt de estilo de imagen",
+      "imageGenerationStyleDescription": "Se envía al modelo de imagen, con la descripción visual añadida después. Define el aspecto que comparten todas las imágenes generadas.",
+      "imageGenerationStylePlaceholder": "Prompt para el estilo de imagen...",
+      "ingredientIconStyle": "Prompt de estilo de iconos de ingredientes",
+      "ingredientIconStyleDescription": "Se envía al modelo de imagen cuando se dibuja el icono de un ingrediente, con el nombre del alimento y de qué es un tipo añadidos después. Define el aspecto que comparten todos los iconos dibujados.",
+      "ingredientIconStylePlaceholder": "Prompt para el estilo de los iconos de ingredientes...",
+      "ingredientPlainName": "Prompt para limpiar nombres de ingredientes",
+      "ingredientPlainNameDescription": "Se envía al modelo de lenguaje cuando la IA limpia el nombre de un ingrediente, con el nombre y sus otras grafías añadidos después. Indica qué quitar de un nombre y qué conservar.",
+      "ingredientPlainNamePlaceholder": "Prompt para limpiar nombres de ingredientes...",
+      "ingredientSpellingCheck": "Prompt de revisión de traducciones",
+      "ingredientSpellingCheckDescription": "Se envía al modelo de lenguaje al limpiar el catálogo completo, por cada ingrediente del catálogo con traducciones que añadieron personas, importaciones o fusiones, con el ingrediente, esas traducciones y una línea de receta de cada una añadidos después. Indica cuáles nombran el ingrediente, ningún alimento u otro alimento.",
+      "ingredientSpellingCheckPlaceholder": "Prompt para revisar traducciones de ingredientes...",
+      "ingredientNutrition": "Prompt de nutrición de ingredientes",
+      "ingredientNutritionDescription": "Se envía al modelo de lenguaje para un ingrediente sin nutrición, densidad o peso por unidad propios, cuando la IA puede completarlos, con el ingrediente y de qué es un tipo añadidos después. Estima solo lo que le falta al ingrediente.",
+      "ingredientNutritionPlaceholder": "Prompt para estimar la nutrición de un ingrediente..."
     },
     "unsavedChanges": "Cambios sin guardar",
     "jsonEditor": {
       "placeholder": "Introduce la configuración JSON...",
-      "invalidJson": "Formato JSON inválido",
-      "failedToSave": "No se pudo guardar",
-      "failedToRestore": "No se pudo restaurar los valores predeterminados"
+      "invalidJson": "Formato JSON inválido"
     },
     "jobQueue": {
-      "title": "Job Queues",
-      "description": "Monitor background jobs across all queues: status, current step, duration, and failures.",
-      "empty": "No jobs found",
+      "title": "Colas de trabajos",
+      "description": "Supervisa los trabajos en segundo plano de todas las colas: estado, paso actual, duración y errores.",
+      "empty": "No se han encontrado trabajos",
       "filters": {
-        "queue": "Queue",
-        "allQueues": "All queues"
+        "queue": "Cola",
+        "allQueues": "Todas las colas"
       },
       "status": {
-        "waiting": "Waiting",
-        "active": "Active",
-        "delayed": "Delayed",
-        "completed": "Completed",
-        "failed": "Failed",
-        "paused": "Paused",
-        "prioritized": "Prioritized",
-        "unknown": "Unknown",
-        "hanging": "Hanging"
+        "waiting": "En espera",
+        "active": "Activo",
+        "delayed": "Diferido",
+        "completed": "Completado",
+        "failed": "Fallido",
+        "cancelled": "Cancelado",
+        "prioritized": "Priorizado",
+        "unknown": "Desconocido",
+        "hanging": "Atascado"
       },
       "stepStatus": {
-        "done": "Done",
-        "failed": "Failed",
-        "running": "Running",
-        "skipped": "Skipped",
-        "pending": "Pending"
+        "done": "Hecho",
+        "failed": "Fallido",
+        "running": "En curso",
+        "skipped": "Omitido",
+        "pending": "Pendiente"
       },
       "steps": {
-        "dedupe-check": "Check existing",
-        "fetch-allergies": "Fetch allergies",
-        "parsing": "Parse recipe",
-        "saving": "Save recipe",
-        "post-processing": "Post processing",
-        "preparing-images": "Prepare images",
-        "ai-extraction": "AI extraction",
-        "parsing-text": "Parse pasted text",
-        "creating-recipes": "Create recipes",
-        "ai-request": "AI request",
-        "syncing-event": "Sync calendar event",
-        "deleting-event": "Delete calendar event",
-        "running": "Run task"
+        "dedupe-check": "Comprobar si ya existe",
+        "fetch-allergies": "Obtener las alergias",
+        "parsing": "Analizar la receta",
+        "saving": "Guardar la receta",
+        "post-processing": "Posprocesar",
+        "preparing-images": "Preparar las imágenes",
+        "ai-extraction": "Extracción con IA",
+        "parsing-text": "Analizar el texto pegado",
+        "creating-recipes": "Crear las recetas",
+        "ai-request": "Solicitud a la IA",
+        "syncing-event": "Sincronizar el evento del calendario",
+        "deleting-event": "Eliminar el evento del calendario",
+        "running": "Ejecutar la tarea",
+        "searching": "Buscar en la tienda",
+        "reading-product": "Leer la página del producto",
+        "saving-link": "Guardar el enlace",
+        "asking-ai": "Preguntar a la IA por el alimento",
+        "drawing-icon": "Dibujar el icono del alimento",
+        "filling-gaps": "Completar los huecos del alimento",
+        "naming": "Limpiar el nombre del alimento"
       },
       "queues": {
-        "recipe-import": "Recipe import",
-        "image-recipe-import": "Image import",
-        "paste-recipe-import": "Paste import",
-        "nutrition-estimation": "Nutrition estimation",
-        "auto-tagging": "Auto-tagging",
-        "auto-categorization": "Auto-categorization",
-        "allergy-detection": "Allergy detection",
+        "recipe-import": "Importación de recetas",
+        "image-recipe-import": "Importación desde imagen",
+        "paste-recipe-import": "Importación desde texto pegado",
+        "nutrition-estimation": "Estimación nutricional",
+        "auto-tagging": "Etiquetado automático",
+        "auto-categorization": "Categorización automática",
+        "allergy-detection": "Detección de alergias",
         "recipe-provenance": "Procedencia de la receta",
         "ingredient-linking": "Vinculación de ingredientes",
-        "caldav-sync": "CalDAV sync",
-        "scheduled-tasks": "Scheduled tasks"
+        "caldav-sync": "Sincronización CalDAV",
+        "scheduled-tasks": "Tareas programadas",
+        "image-generation": "Generación de imágenes",
+        "store-lookup": "Consulta de tienda",
+        "ingredient-review": "Preguntar a la IA sobre ingredientes",
+        "ingredient-icons": "Dibujar iconos de ingredientes",
+        "ingredient-fill": "Completar huecos de ingredientes",
+        "enrich-all-recipes": "Enriquecimiento masivo"
       },
       "summary": {
-        "failed": "{count} failed"
+        "failed": "Fallidos: {count}"
       },
       "table": {
-        "job": "Job",
-        "status": "Status",
-        "step": "Step",
-        "duration": "Duration",
-        "created": "Created",
-        "runsAt": "Runs {time}"
+        "job": "Trabajo",
+        "status": "Estado",
+        "step": "Paso",
+        "duration": "Duración",
+        "created": "Creado",
+        "runsAt": "Se ejecuta {time}"
       },
       "detail": {
-        "title": "Job Details",
-        "notFound": "Job not found. It may have been cleaned up.",
+        "title": "Detalles del trabajo",
+        "notFound": "No se ha encontrado el trabajo. Puede que ya se haya eliminado.",
+        "cancelledNote": "Un administrador ha cancelado este trabajo.",
         "sections": {
           "error": "Error",
-          "pipelineSteps": "Pipeline Steps",
-          "input": "Input",
-          "logs": "Logs",
-          "errors": "Errors"
+          "pipelineSteps": "Pasos del proceso",
+          "input": "Entrada",
+          "logs": "Registros",
+          "errors": "Errores"
         },
         "fields": {
-          "queue": "Queue",
-          "jobId": "Job ID",
-          "description": "Description",
-          "recipe": "Recipe",
-          "created": "Created",
-          "started": "Started",
-          "finished": "Finished",
-          "duration": "Duration",
-          "attempts": "Attempts",
-          "runsAt": "Runs at",
-          "nextRun": "Next run"
+          "queue": "Cola",
+          "jobId": "ID del trabajo",
+          "description": "Descripción",
+          "recipe": "Receta",
+          "created": "Creado",
+          "started": "Iniciado",
+          "finished": "Finalizado",
+          "duration": "Duración",
+          "attempts": "Intentos",
+          "models": "Modelos",
+          "tokens": "Tokens",
+          "runsAt": "Ejecución programada",
+          "nextRun": "Próxima ejecución"
         },
-        "attempt": "Attempt {number}",
-        "stackTrace": "Stack trace"
+        "modelTokens": "{tokens} tokens",
+        "attempt": "Intento {number}",
+        "stackTrace": "Traza de la pila"
       },
       "actions": {
-        "retry": "Retry",
-        "remove": "Remove"
+        "retry": "Reintentar",
+        "cancel": "Detener",
+        "cancelling": "Deteniendo…",
+        "remove": "Eliminar"
       },
       "removeModal": {
-        "message": "Permanently remove this job?",
-        "confirm": "Remove job"
+        "message": "¿Eliminar este trabajo definitivamente?"
       },
       "retention": {
-        "title": "Job Retention",
-        "keepCompleted": "Keep completed jobs",
-        "keepFailed": "Keep failed jobs",
-        "maxAgeDays": "Max age (days)",
-        "description": "How many finished jobs to keep per queue for monitoring. Changes require a server restart."
+        "title": "Conservación de trabajos",
+        "keepCompleted": "Conservar trabajos completados",
+        "keepFailed": "Conservar trabajos fallidos",
+        "maxAgeDays": "Antigüedad máxima (días)",
+        "description": "Cuántos trabajos terminados se conservan por cola."
       },
-      "pagination": "Page {current} of {total}"
+      "pagination": "Página {current} de {total}"
     },
-    "cuisineVocabulary": {
-      "description": "Las cocinas son un vocabulario curado que tú controlas. Los nombres se muestran tal como se escriben aquí, en todos los idiomas.",
-      "namePlaceholder": "Nombre de la cocina",
-      "addLabel": "Añadir cocina",
-      "renameLabel": "Renombrar {name}",
-      "deleteLabel": "Eliminar {name}",
-      "deleteConfirm": "¿Eliminar «{name}»? Las recetas que la usan la perderán.",
-      "empty": "Aún no hay cocinas.",
-      "duplicate": "Ya existe una cocina con ese nombre.",
-      "saveFailed": "No se pudo guardar esa cocina."
+    "toasts": {
+      "localesSaved": "Ajustes de idioma guardados",
+      "localesError": "No se pudieron guardar los ajustes de idioma",
+      "userDeleted": "{name} fue eliminado",
+      "pageRenderersSaved": "Renderizadores de páginas guardados",
+      "pageRenderersError": "No se pudieron guardar los renderizadores de páginas"
+    }
+  },
+  "archiveExport": {
+    "progress": "Exportando… {size}",
+    "errors": {
+      "failedTitle": "La exportación falló",
+      "failedDescription": "No se pudo descargar el archivo de recetas. Inténtalo de nuevo.",
+      "signedOut": "Tu sesión ha caducado. Inicia sesión de nuevo para exportar."
+    }
+  },
+  "mobile": {
+    "connections": "Conexiones",
+    "app": "App",
+    "server": "Servidor",
+    "support": "Soporte",
+    "changeServer": {
+      "title": "¿Cambiar servidor?",
+      "description": "Se cerrará tu sesión en este servidor.",
+      "action": "Cambiar servidor"
+    },
+    "versionServer": "Servidor {server}",
+    "offlineReason": "Sin conexión · cambios en pausa",
+    "avatarHint": "Toca tu foto para cambiarla",
+    "changePhoto": "Cambiar foto",
+    "accountGroup": "Tu cuenta",
+    "phonesGroup": "En teléfonos"
+  },
+  "content": {
+    "ariaLabel": "Contenido",
+    "listPicker": "Lista",
+    "lists": {
+      "tags": "Etiquetas",
+      "cuisines": "Cocinas",
+      "categories": "Categorías",
+      "ingredients": "Ingredientes"
+    },
+    "search": {
+      "tags": "Buscar etiquetas",
+      "cuisines": "Buscar cocinas",
+      "categories": "Buscar categorías"
+    },
+    "show": "Mostrar",
+    "all": "Todas",
+    "unused": "Sin usar",
+    "recipes": "{count, plural, =0 {Sin usar} one {# receta} other {# recetas}}",
+    "sections": {
+      "ownCuisines": "Tus cocinas",
+      "ownCategories": "Tus categorías",
+      "builtIn": "Integradas"
+    },
+    "help": {
+      "server": "El administrador de tu servidor las mantiene para todos los hogares",
+      "serverAdmin": "A todos los hogares de este servidor se les ofrecen estas. Como administrador, las mantienes tú.",
+      "builtIn": "Las categorías integradas son iguales en todos los servidores y no se pueden cambiar"
+    },
+    "readOnly": "Solo lectura",
+    "empty": {
+      "tags": "Aún no hay etiquetas",
+      "cuisines": "Aún no hay cocinas",
+      "categories": "Aún no hay categorías"
+    },
+    "nothingUnused": "Nada sin usar",
+    "noMatch": "Nada coincide",
+    "loadFailed": "No se pudo cargar esta lista",
+    "listOffline": "Esta lista necesita conexión",
+    "offline": "Puedes cambiar esta lista cuando estés en línea.",
+    "panel": {
+      "addTitle": {
+        "tag": "Añadir etiqueta",
+        "cuisine": "Añadir cocina",
+        "category": "Añadir categoría",
+        "ingredient": "Añadir ingrediente"
+      },
+      "editTitle": {
+        "tag": "Editar etiqueta",
+        "cuisine": "Editar cocina",
+        "category": "Editar categoría"
+      },
+      "server": "Servidor",
+      "name": "Nombre",
+      "usedBy": "Usada en",
+      "usedByOwn": "{count, plural, =0 {No se usa en tus recetas} one {# de tus recetas} other {# de tus recetas}}",
+      "already": {
+        "tag": "Ya es una etiqueta",
+        "cuisine": "Ya es una cocina",
+        "category": "Ya es una categoría",
+        "ingredient": "Ya es un ingrediente"
+      },
+      "addTo": "Añadir a",
+      "toHousehold": "Tu hogar",
+      "toServer": "Todos los hogares de este servidor",
+      "serverReadOnly": "El administrador de tu servidor mantiene esta cocina para todos los hogares.",
+      "serverEditable": "A todos los hogares de este servidor se les ofrece esta cocina.",
+      "merge": "«{target}» ya existe. Al fusionar {count, plural, =0 {se elimina {name}} one {se mueve # receta de {name} a ella} other {se mueven # recetas de {name} a ella}}.",
+      "mergeAction": "Fusionar",
+      "tooLong": "Los nombres pueden tener como máximo {max} caracteres.",
+      "failed": "No se pudo guardar. Inténtalo de nuevo.",
+      "stale": "No guardado: se cambió antes en otro lugar"
+    },
+    "delete": {
+      "title": "¿Eliminar «{name}»?",
+      "body": "{count, plural, =0 {Ninguna receta la usa.} one {Se quita de # receta. La receta se queda.} other {Se quita de # recetas. Las recetas se quedan.}}",
+      "bodyServer": "{count, plural, =0 {Ninguna receta la usa.} one {Se quita de # receta de todos los hogares de este servidor. La receta se queda.} other {Se quita de # recetas de todos los hogares de este servidor. Las recetas se quedan.}}",
+      "countFailed": "No se pudieron contar las recetas que lo usan. Inténtalo de nuevo.",
+      "failed": "No se pudo eliminar. Inténtalo de nuevo.",
+      "action": {
+        "tag": "Eliminar etiqueta",
+        "cuisine": "Eliminar cocina",
+        "category": "Eliminar categoría"
+      }
+    },
+    "countCell": "{count, plural, =0 {Sin usar} other {#}}",
+    "count": {
+      "tag": "{count, plural, one {# etiqueta} other {# etiquetas}}",
+      "ingredient": "{count, plural, one {# ingrediente} other {# ingredientes}}"
+    },
+    "countUnused": {
+      "tag": "{count, plural, one {# etiqueta sin usar} other {# etiquetas sin usar}}"
+    },
+    "menu": {
+      "rename": "Renombrar",
+      "showRecipes": "Mostrar recetas"
     }
   }
 }

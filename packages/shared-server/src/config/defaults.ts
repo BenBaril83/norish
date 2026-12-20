@@ -1,9 +1,10 @@
 import type { ServerConfigKey } from "@norish/db/zodSchemas/server-config";
-import defaultContentIndicators from "@norish/config/content-indicators.default.json";
+import defaultContentIndicators from "@norish/config/content-indicators.default.json" with { type: "json" };
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
-import defaultRecurrenceConfig from "@norish/config/recurrence-config.default.json";
-import defaultTimerKeywords from "@norish/config/timer-keywords.default.json";
-import defaultUnits from "@norish/config/units.default.json";
+import defaultIngredientWords from "@norish/config/ingredient-words.default.json" with { type: "json" };
+import defaultRecurrenceConfig from "@norish/config/recurrence-config.default.json" with { type: "json" };
+import defaultTimerKeywords from "@norish/config/timer-keywords.default.json" with { type: "json" };
+import defaultUnits from "@norish/config/units.default.json" with { type: "json" };
 import {
   DEFAULT_JOB_RETENTION,
   DEFAULT_RECIPE_PERMISSION_POLICY,
@@ -20,7 +21,7 @@ export function getDefaultConfigValue(key: ServerConfigKey): unknown {
     case ServerConfigKeys.CONTENT_INDICATORS:
       return defaultContentIndicators;
     case ServerConfigKeys.RECURRENCE_CONFIG:
-      return defaultRecurrenceConfig;
+      return { ...defaultRecurrenceConfig, isOverridden: false };
     case ServerConfigKeys.SCHEDULER_CLEANUP_MONTHS:
       return 3;
     case ServerConfigKeys.JOB_RETENTION:
@@ -29,7 +30,7 @@ export function getDefaultConfigValue(key: ServerConfigKey): unknown {
       return {
         enabled: false,
         provider: "openai",
-        model: "gpt-5-mini",
+        model: "gpt-6-luna",
         temperature: 1.0,
         maxTokens: 10000,
       };
@@ -51,6 +52,8 @@ export function getDefaultConfigValue(key: ServerConfigKey): unknown {
       return DEFAULT_LOCALE_CONFIG;
     case ServerConfigKeys.TIMER_KEYWORDS:
       return { ...defaultTimerKeywords, isOverridden: false };
+    case ServerConfigKeys.INGREDIENT_WORDS:
+      return { words: defaultIngredientWords, isOverridden: false };
     default:
       return null;
   }

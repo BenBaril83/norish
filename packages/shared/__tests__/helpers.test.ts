@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { UnitsMap } from "@norish/config/zod/server-config";
 import {
   addWeeks,
+  avatarFilenameFromImagePath,
   buildAvatarFilename,
   formatMinutesHM,
   getWeekDays,
@@ -11,9 +11,10 @@ import {
   hasRecipeName,
   hasRecipeNameIngredientsAndSteps,
   isAvatarFilenameForUser,
-  parseIngredientWithDefaults,
+  normalizeUrl,
   parseIsoDuration,
   stripHtmlTags,
+  tagsBesideCategories,
 } from "@norish/shared/lib/helpers";
 
 describe("parseIsoDuration", () => {
@@ -96,67 +97,6 @@ describe("recipe name helpers", () => {
   });
 });
 
-describe("parseIngredientWithDefaults", () => {
-  it("parses simple ingredient", () => {
-    const result = parseIngredientWithDefaults("2 cups flour");
-
-    expect(result).toHaveLength(1);
-    expect(result[0].quantity).toBe(2);
-    expect(result[0].unitOfMeasure).toBe("cups");
-    expect(result[0].description).toBe("flour");
-  });
-
-  it("parses ingredient without unit", () => {
-    const result = parseIngredientWithDefaults("3 eggs");
-
-    expect(result).toHaveLength(1);
-    expect(result[0].quantity).toBe(3);
-    expect(result[0].description).toContain("egg");
-  });
-
-  it("parses array of ingredients", () => {
-    const result = parseIngredientWithDefaults(["1 cup sugar", "2 tbsp butter"]);
-
-    expect(result).toHaveLength(2);
-  });
-
-  it("handles empty input", () => {
-    const result = parseIngredientWithDefaults("");
-
-    expect(result).toHaveLength(0);
-  });
-
-  it("handles European comma decimals", () => {
-    const result = parseIngredientWithDefaults("1,5 cups flour");
-
-    expect(result[0].quantity).toBe(1.5);
-  });
-
-  it("parses and returns canonical unit IDs", () => {
-    const result = parseIngredientWithDefaults("500 grams flour");
-
-    // Returns canonical unit ID from parse-ingredient library
-    expect(result[0].unitOfMeasureID).toBe("gram");
-    expect(result[0].quantity).toBe(500);
-  });
-
-  it("parses custom units with locale-aware schema", () => {
-    const customUnits: UnitsMap = {
-      piece: {
-        short: [{ locale: "en", name: "pc" }],
-        plural: [{ locale: "en", name: "pcs" }],
-        alternates: ["piece", "pieces", "pc", "pcs"],
-      },
-    };
-
-    const result = parseIngredientWithDefaults("2 pieces apple", customUnits);
-
-    // Parser returns canonical ID - display formatting happens at UI layer
-    expect(result[0].unitOfMeasureID).toBe("piece");
-    expect(result[0].quantity).toBe(2);
-  });
-});
-
 describe("stripHtmlTags", () => {
   it("removes simple HTML tags", () => {
     expect(stripHtmlTags("<p>Hello</p>")).toBe("Hello");
@@ -164,6 +104,10 @@ describe("stripHtmlTags", () => {
 
   it("removes multiple tags", () => {
     expect(stripHtmlTags("<b>Bold</b> and <i>italic</i>")).toBe("Bold and italic");
+  });
+
+  it("keeps a lone < that opens no tag", () => {
+    expect(stripHtmlTags("if a < b <b>bold</b>")).toBe("if a < b bold");
   });
 
   it("removes nested tags", () => {
@@ -228,10 +172,26 @@ describe("stripHtmlTags", () => {
     );
   });
 
+  it("removes the space before closing punctuation at the end", () => {
+    expect(stripHtmlTags("<p>&ldquo;Quoted &rdquo;</p>")).toBe("\u201CQuoted\u201D");
+    expect(stripHtmlTags("Serve with rice (or bread )")).toBe("Serve with rice (or bread)");
+    expect(stripHtmlTags("Keep the ( space ) inside")).toBe("Keep the ( space ) inside");
+  });
+
   it("handles mixed entities and HTML tags", () => {
     expect(stripHtmlTags("<p>&ldquo;Hello&nbsp;<b>World</b>&rdquo;</p>")).toBe(
       "\u201CHello World\u201D"
     );
+  });
+});
+
+describe("normalizeUrl", () => {
+  it("drops trailing slashes and tracking parameters, in lower case", () => {
+    expect(normalizeUrl("https://Example.com/Recipes/Soup///?utm_source=x&id=2")).toBe(
+      "https://example.com/recipes/soup?id=2"
+    );
+    expect(normalizeUrl("https://example.com/a/b/")).toBe("https://example.com/a/b");
+    expect(normalizeUrl("https://example.com/a//b")).toBe("https://example.com/a//b");
   });
 });
 
@@ -321,5 +281,43 @@ describe("avatar filename helpers", () => {
   it("does not match filenames for different users", () => {
     expect(isAvatarFilenameForUser("user-10-1735689600000.png", "user-1")).toBe(false);
     expect(isAvatarFilenameForUser("other-user.png", "user-1")).toBe(false);
+  });
+
+  it("extracts the filename from an /avatars/ image path", () => {
+    expect(avatarFilenameFromImagePath("/avatars/user-1-1735689600000.png")).toBe(
+      "user-1-1735689600000.png"
+    );
+    expect(avatarFilenameFromImagePath("/avatars/user-1.webp")).toBe("user-1.webp");
+  });
+
+  it("returns null for external or missing image paths", () => {
+    expect(avatarFilenameFromImagePath("https://example.com/photo.jpg")).toBeNull();
+    expect(avatarFilenameFromImagePath(null)).toBeNull();
+    expect(avatarFilenameFromImagePath(undefined)).toBeNull();
+    expect(avatarFilenameFromImagePath("")).toBeNull();
+  });
+
+  it("rejects avatar paths with nested segments", () => {
+    expect(avatarFilenameFromImagePath("/avatars/nested/file.png")).toBeNull();
+  });
+});
+
+describe("tagsBesideCategories", () => {
+  it("drops a tag naming one of the recipe's Categories, in any case", () => {
+    expect(tagsBesideCategories(["dinner", "rice", "LUNCH"], ["Lunch", "Dinner"])).toEqual([
+      "rice",
+    ]);
+  });
+
+  it("compares the stored Category names, not their labels in the reader's language", () => {
+    // In Dutch the header shows "Avondeten" for the Category Dinner: a tag "Dinner" still repeats it.
+    const nl: Record<string, string> = { Dinner: "Avondeten" };
+    const categories = ["Dinner"];
+    const line = [
+      ...categories.map((name) => nl[name] ?? name),
+      ...tagsBesideCategories(["Dinner", "pasta"], categories),
+    ];
+
+    expect(line).toEqual(["Avondeten", "pasta"]);
   });
 });

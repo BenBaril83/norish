@@ -1,0 +1,5 @@
+# Shoppers override the purchase amount
+
+A grocery's requirement and the amount bought are different facts: 800 g may require two products, while the shopper chooses to buy three. Store the optional Purchase Amount on the grocery, leaving its amount and unit intact. It is local to this shopping trip, including for recurring groceries; it never changes a Store Product or another grocery linked to it. Clearing it restores calculation. Groups add explicitly chosen purchases to the combined automatic requirements, and creates with an override stay separate from automatic lines rather than silently merging away that choice.
+
+The grocery panel sets the Purchase Amount, and a row shows its total as purchase amount times Shelf Price ("€4.38 (2 × €2.19)"). Pack Size is the product's fact, not a choice for one trip: it converts a requirement into products (ADR-0029). A missing Pack Size does not prevent a bare count or container count from multiplying the known Shelf Price. A Purchase Amount changes neither Sale detection nor deal arithmetic; promotion details sit apart from the product name.

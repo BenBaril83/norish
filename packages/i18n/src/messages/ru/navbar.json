@@ -13,6 +13,7 @@
       "description": "Управление аккаунтом"
     },
     "logout": "Выйти",
+    "signOutOffline": "Нет подключения к сети. Выйдите, когда подключение восстановится.",
     "signOutConfirm": {
       "title": "Отменить несинхронизированные изменения?",
       "description": "{count, plural, one {# изменение, сделанное офлайн, ещё не достигло сервера.} few {# изменения, сделанные офлайн, ещё не достигли сервера.} many {# изменений, сделанных офлайн, ещё не достигли сервера.} other {# изменения, сделанного офлайн, ещё не достигло сервера.}} При выходе эти ожидающие изменения будут безвозвратно удалены, а офлайн-данные аккаунта — стёрты с этого устройства."
@@ -20,6 +21,10 @@
     "version": {
       "updateAvailable": "Доступна версия v{version}"
     }
+  },
+  "accountMenu": {
+    "allSettings": "Все настройки",
+    "offlineLabel": "{name}, не в сети"
   },
   "theme": {
     "title": "Тема",
@@ -33,22 +38,28 @@
     "calendar": "Календарь",
     "groceries": "Список покупок"
   },
-  "mobile": {
-    "searchPlaceholder": "Поиск рецептов...",
-    "toggleSearch": "Показать/скрыть поиск",
-    "goBack": "Назад"
-  },
   "archiveImporter": {
     "uploading": "Загрузка…",
     "uploadFile": "Загрузить файл",
     "dragDrop": "или перетащите файл",
-    "formats": ".melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor)",
+    "formats": ".norishrecipes (Norish), .melarecipes (Mela), .paprikarecipes (Paprika), .zip (Mealie/Tandoor/Recipe Keeper)",
+    "dropzoneLabel": "Загрузить файл архива рецептов",
     "uploadingFile": "Загрузка файла…",
     "processing": "Обработка: {details}",
     "complete": "Завершено: {details}",
     "imported": "{count} импортировано",
-    "skipped": "{count} пропущено",
-    "errors": "{count} ошибок",
-    "ofTotal": "{current} из {total}"
+    "errors": "{count, plural, one {# ошибка} few {# ошибки} many {# ошибок} other {# ошибки}}",
+    "ofTotal": "{current} из {total}",
+    "progressLabel": "Ход импорта",
+    "showNotes": "Показать {count, plural, one {# заметку импорта} few {# заметки импорта} many {# заметок импорта} other {# заметки импорта}}",
+    "hideNotes": "Скрыть {count, plural, one {# заметку импорта} few {# заметки импорта} many {# заметок импорта} other {# заметки импорта}}",
+    "toasts": {
+      "startTitle": "Импорт рецептов начат",
+      "startDescription": "{count, plural, one {Импорт # рецепта…} few {Импорт # рецептов…} many {Импорт # рецептов…} other {Импорт # рецепта…}}",
+      "tooLargeTitle": "Архив слишком большой",
+      "tooLargeDescription": "В этом архиве слишком много файлов, или он слишком большой для импорта.",
+      "completeTitle": "Импорт рецептов завершён",
+      "completeDescription": "{imported, plural, one {Импортирован # рецепт} few {Импортировано # рецепта} many {Импортировано # рецептов} other {Импортировано # рецепта}}{notes, plural, =0 {} one {, # с заметкой} few {, # с заметками} many {, # с заметками} other {, # с заметками}}{errors, plural, =0 {} one {, # ошибка} few {, # ошибки} many {, # ошибок} other {, # ошибки}}"
+    }
   }
 }

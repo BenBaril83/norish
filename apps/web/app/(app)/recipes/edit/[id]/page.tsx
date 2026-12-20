@@ -1,13 +1,10 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { RecipeEditorScreen } from "@/features/recipes/recipe-editor-screen";
+import { serverPackage } from "@/lib/server-package";
 
-import { appRouter, createHttpContextFromHeaders } from "@norish/trpc/server";
-
-import RecipeForm from "../components/recipe-form";
-
-interface EditRecipePageProps {
-  params: Promise<{ id: string }>;
-}
+const { appRouter, createHttpContextFromHeaders } =
+  await serverPackage<typeof import("@norish/trpc/server")>("@norish/trpc/server");
 
 function shouldRenderNotFound(error: unknown): boolean {
   if (!error || typeof error !== "object" || !("code" in error)) {
@@ -24,7 +21,7 @@ async function getEditableRecipe(id: string) {
   return caller.recipes.getEditable({ id });
 }
 
-export default async function EditRecipePage({ params }: EditRecipePageProps) {
+export default async function EditRecipePage({ params }: PageProps<"/recipes/edit/[id]">) {
   const { id } = await params;
   let recipe: Awaited<ReturnType<typeof getEditableRecipe>>;
 
@@ -38,5 +35,5 @@ export default async function EditRecipePage({ params }: EditRecipePageProps) {
     throw error;
   }
 
-  return <RecipeForm initialData={recipe} mode="edit" />;
+  return <RecipeEditorScreen initialData={recipe} mode="edit" />;
 }

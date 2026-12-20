@@ -4,12 +4,17 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { RecipeExtractionOutput } from "@norish/api/parser/extraction.schema";
+import type { UnitsMap } from "@norish/config/zod/server-config";
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import {
   getExtractionLogContext,
   normalizeExtractionOutput,
   validateExtractionOutput,
 } from "@norish/api/parser/extraction-normalizer";
+import defaultUnits from "@norish/config/units.default.json";
+import { getUnits } from "@norish/shared-server/config/server-config-loader";
+import { GOLDEN_LINES } from "@norish/shared/__tests__/lib/golden-lines";
+import { BUILT_IN_CATEGORIES } from "@norish/shared/lib/categories";
 
 // Mock the normalizeExtractionOutput dependencies for isolation
 vi.mock("@norish/api/parser/normalize", () => ({
@@ -49,6 +54,7 @@ describe("validateExtractionOutput", () => {
 
     it("returns invalid when metric ingredients are missing", () => {
       const output = createPartialOutput({
+        sourceSystem: "metric",
         recipeIngredient: { metric: [], us: ["1 cup flour"] },
       });
       const result = validateExtractionOutput(output);
@@ -60,6 +66,7 @@ describe("validateExtractionOutput", () => {
 
     it("returns invalid when US ingredients are missing", () => {
       const output = createPartialOutput({
+        sourceSystem: "metric",
         recipeIngredient: { metric: ["100g flour"], us: [] },
       });
       const result = validateExtractionOutput(output);
@@ -68,26 +75,17 @@ describe("validateExtractionOutput", () => {
       expect(result.details?.metricIngredients).toBe(1);
       expect(result.details?.usIngredients).toBe(0);
     });
+  });
 
-    it("returns invalid when metric steps are missing", () => {
+  describe("when the source states no steps", () => {
+    it("returns valid, because some recipes have none (#646)", () => {
       const output = createPartialOutput({
-        recipeInstructions: { metric: [], us: ["Mix well"] },
+        recipeInstructions: { metric: [], us: [] },
       });
       const result = validateExtractionOutput(output);
 
-      expect(result.valid).toBe(false);
+      expect(result.valid).toBe(true);
       expect(result.details?.metricSteps).toBe(0);
-      expect(result.details?.usSteps).toBe(1);
-    });
-
-    it("returns invalid when US steps are missing", () => {
-      const output = createPartialOutput({
-        recipeInstructions: { metric: ["Mix well"], us: [] },
-      });
-      const result = validateExtractionOutput(output);
-
-      expect(result.valid).toBe(false);
-      expect(result.details?.metricSteps).toBe(1);
       expect(result.details?.usSteps).toBe(0);
     });
   });
@@ -110,6 +108,7 @@ describe("validateExtractionOutput", () => {
 
     it("includes correct details for single-item arrays", () => {
       const output = createPartialOutput({
+        sourceSystem: "metric",
         recipeIngredient: { metric: ["100g flour"], us: ["1 cup flour"] },
         recipeInstructions: { metric: ["Mix well"], us: ["Mix well"] },
       });
@@ -238,6 +237,7 @@ function createValidOutput(): RecipeExtractionOutput {
   return {
     name: "Chocolate Cake",
     description: "A delicious chocolate cake",
+    sourceSystem: "metric",
     recipeIngredient: {
       metric: ["100g flour", "50g sugar"],
       us: ["1 cup flour", "1/2 cup sugar"],
@@ -252,6 +252,7 @@ function createValidOutput(): RecipeExtractionOutput {
     totalTime: "PT45M",
     keywords: [],
     allergyIndications: [],
+    videoUrl: null,
     categories: null,
     nutrition: {
       calories: 350,
@@ -274,6 +275,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
     const output = {
       ...createValidOutput(),
       allergyIndications: [" Peanut ", "Milk", "peanut"],
+      videoUrl: null,
     } as RecipeExtractionOutput;
     const { normalizeRecipeFromJson } = await import("@norish/api/parser/normalize");
 
@@ -298,9 +300,120 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       categories: [],
     } as FullRecipeInsertDTO);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     expect(result?.tags).toEqual([{ name: "Dessert" }, { name: "Peanut" }, { name: "Milk" }]);
+  });
+
+  it("passes on only the videos it is given, never the model's own list", async () => {
+    const video = { "@type": "VideoObject", contentUrl: "https://cdn.test/v.mp4" };
+    const output = { ...createValidOutput(), videoUrl: "http://169.254.169.254/" };
+    const { normalizeRecipeFromJson } = await import("@norish/api/parser/normalize");
+    const normalize = vi.mocked(normalizeRecipeFromJson);
+
+    normalize.mockClear();
+    normalize.mockResolvedValue({
+      recipeIngredients: [],
+      steps: [],
+    } as unknown as FullRecipeInsertDTO);
+
+    await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      videos: [video],
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
+    await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
+
+    expect(normalize.mock.calls[0]?.[0]).toMatchObject({ video: [video] });
+    expect(normalize.mock.calls[1]?.[0]).toMatchObject({ video: undefined });
+  });
+
+  it("reads a heading in the US copy as the metric copy reads it", async () => {
+    const output = {
+      ...createValidOutput(),
+      recipeIngredient: {
+        metric: ["# For the sauce", "240 ml milk"],
+        us: ["For the sauce:", "1 cup milk"],
+      },
+    } as RecipeExtractionOutput;
+    const { normalizeRecipeFromJson } = await import("@norish/api/parser/normalize");
+
+    vi.mocked(normalizeRecipeFromJson).mockResolvedValue({
+      name: "Chocolate Cake",
+      recipeIngredients: [],
+      steps: [],
+      systemUsed: "metric",
+      tags: [],
+      images: [],
+      categories: [],
+    } as unknown as FullRecipeInsertDTO);
+
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
+
+    expect(
+      result?.recipeIngredients?.filter((i) => i.systemUsed === "us").map((i) => i.ingredientName)
+    ).toEqual(["# For the sauce", "milk"]);
+  });
+
+  it("stores the US copy as the shared parse reads it", async () => {
+    const { normalizeRecipeFromJson } = await import("@norish/api/parser/normalize");
+
+    vi.mocked(getUnits).mockResolvedValueOnce(defaultUnits as UnitsMap);
+    vi.mocked(normalizeRecipeFromJson).mockResolvedValue({
+      name: "Golden",
+      recipeIngredients: [],
+      steps: [],
+      systemUsed: "metric",
+      tags: [],
+      images: [],
+      categories: [],
+    } as unknown as FullRecipeInsertDTO);
+
+    const result = await normalizeExtractionOutput(
+      createPartialOutput({
+        recipeIngredient: { metric: ["1 egg"], us: GOLDEN_LINES.map(({ text }) => text) },
+      }),
+      { recipeId: "recipe-123", householdCategories: BUILT_IN_CATEGORIES }
+    );
+
+    expect(
+      result?.recipeIngredients
+        ?.filter((i) => i.systemUsed === "us")
+        .map(({ amount, unit, ingredientName }) => ({ amount, unit, name: ingredientName }))
+    ).toEqual(GOLDEN_LINES.map(({ line: { amountMax: _, ...line } }) => line));
+  });
+
+  it("stores the metric copy as the shared parse reads it", async () => {
+    const { normalizeRecipeFromJson } = await import("@norish/api/parser/normalize");
+    const actual = await vi.importActual<typeof import("@norish/api/parser/normalize")>(
+      "@norish/api/parser/normalize"
+    );
+
+    vi.mocked(getUnits).mockResolvedValue(defaultUnits as UnitsMap);
+    vi.mocked(normalizeRecipeFromJson).mockImplementationOnce(actual.normalizeRecipeFromJson);
+
+    const result = await normalizeExtractionOutput(
+      createPartialOutput({
+        recipeIngredient: { metric: GOLDEN_LINES.map(({ text }) => text), us: ["1 egg"] },
+      }),
+      { recipeId: "recipe-123", householdCategories: BUILT_IN_CATEGORIES }
+    );
+
+    vi.mocked(getUnits).mockResolvedValue([] as unknown as UnitsMap);
+    expect(
+      result?.recipeIngredients
+        ?.filter((i) => i.systemUsed === "metric")
+        .map(({ amount, unit, ingredientName }) => ({ amount, unit, name: ingredientName }))
+    ).toEqual(GOLDEN_LINES.map(({ line: { amountMax: _, ...line } }) => line));
   });
 
   it("keeps metric and US systems separated even when base normalizer infers US", async () => {
@@ -308,6 +421,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       name: "Mapo Tofu Udon",
       description: "Test",
       notes: null,
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["300g beef mince"],
         us: ["10.6 oz beef mince"],
@@ -357,7 +471,10 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       categories: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     const metricIngredients = result?.recipeIngredients?.filter(
       (ing) => ing.systemUsed === "metric"
@@ -372,11 +489,36 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
     expect(usSteps).toHaveLength(1);
   });
 
-  it("normalizes categories with matcher", async () => {
+  it.each(["us", "metric"] as const)(
+    "opens in the system the source is written in: %s (#693)",
+    async (sourceSystem) => {
+      const { normalizeRecipeFromJson } = await import("@norish/api/parser/normalize");
+
+      vi.mocked(normalizeRecipeFromJson).mockResolvedValue({
+        name: "Chocolate Cake",
+        recipeIngredients: [],
+        steps: [],
+        systemUsed: "metric",
+        tags: [],
+        images: [],
+        categories: [],
+      } as unknown as FullRecipeInsertDTO);
+
+      const result = await normalizeExtractionOutput(
+        { ...createValidOutput(), sourceSystem },
+        { recipeId: "recipe-123", householdCategories: BUILT_IN_CATEGORIES }
+      );
+
+      expect(result?.systemUsed).toBe(sourceSystem);
+    }
+  );
+
+  it("sorts categories through the import rule", async () => {
     const output: RecipeExtractionOutput = {
       name: "Test Recipe",
       notes: null,
       description: "Test",
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["100g flour"],
         us: ["1 cup flour"],
@@ -390,7 +532,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       prepTime: null,
       totalTime: null,
       keywords: [],
-      categories: ["Brunch", "gibberish", "dinner", "Breakfast"],
+      categories: ["Brunch", "gibberish", "dinner", "Breakfast", "drinks"],
       nutrition: { calories: 0, fat: 0, carbs: 0, protein: 0 },
     };
 
@@ -417,9 +559,14 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       categories: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: ["Breakfast", "Lunch", "Dinner", "Snack", "Drinks"],
+    });
 
-    expect(result?.categories).toEqual(["Breakfast", "Dinner"]);
+    // Never a new Category: what matches nothing is kept as a Tag.
+    expect(result?.categories).toEqual(["Breakfast", "Dinner", "Drinks"]);
+    expect(result?.tags).toEqual([{ name: "gibberish" }]);
   });
 
   it("decodes HTML entities in US ingredients and keeps comments", async () => {
@@ -427,6 +574,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       name: "Test Recipe",
       description: "Test",
       notes: null,
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["100g flour"],
         us: ["1 cup flour &#8211; all-purpose", "2 eggs &#8211; beaten"],
@@ -476,7 +624,10 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       images: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     expect(result).toBeTruthy();
     // Check US ingredients were decoded (with &#8211;)
@@ -494,6 +645,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
     const output: RecipeExtractionOutput = {
       name: "Test Recipe",
       description: "Test",
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["100g flour"],
         us: ["1 cup flour"],
@@ -537,7 +689,10 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       images: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     const usSteps = result?.steps?.filter((s) => s.systemUsed === "us");
 
@@ -556,6 +711,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
     const output: RecipeExtractionOutput = {
       name: "Test Recipe",
       description: "Test",
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["100g flour"],
         us: ["1 cup &#8220;baker&#39;s&#8221; flour &#8211; premium grade"],
@@ -596,7 +752,10 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       images: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     const usIngredient = result?.recipeIngredients?.find((ing) => ing.systemUsed === "us");
 
@@ -618,6 +777,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
     const output: RecipeExtractionOutput = {
       name: "Test Recipe",
       description: "Test",
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["100g flour"],
         us: ["1 cup flour", "2 eggs"],
@@ -658,7 +818,10 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       images: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     const usIngredients = result?.recipeIngredients?.filter((ing) => ing.systemUsed === "us");
 
@@ -673,6 +836,7 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       name: "Test Recipe",
       description: "Test",
       notes: "Let it rest for 10 minutes &#8211; don&#39;t skip this step.",
+      sourceSystem: "metric",
       recipeIngredient: {
         metric: ["100g flour"],
         us: ["1 cup flour"],
@@ -712,7 +876,10 @@ describe("normalizeExtractionOutput - HTML Entity Decoding", () => {
       images: [],
     } as any);
 
-    const result = await normalizeExtractionOutput(output, { recipeId: "recipe-123" });
+    const result = await normalizeExtractionOutput(output, {
+      recipeId: "recipe-123",
+      householdCategories: BUILT_IN_CATEGORIES,
+    });
 
     expect(result?.notes).toBe("Let it rest for 10 minutes – don't skip this step.");
   });

@@ -2,8 +2,8 @@ import { FullRecipeInsertSchema } from "@norish/db";
 import { getUnits } from "@norish/shared-server/config/server-config-loader";
 import { saveImageBytes } from "@norish/shared-server/media/storage";
 import { FullRecipeInsertDTO } from "@norish/shared/contracts";
-import { inferSystemUsedFromParsed } from "@norish/shared/lib/determine-recipe-system";
-import { parseIngredientWithDefaults } from "@norish/shared/lib/helpers";
+import { inferSystemUsed } from "@norish/shared/lib/determine-recipe-system";
+import { parseIngredientLines, recipeIngredientOf } from "@norish/shared/lib/ingredient-line";
 
 /**
  * Parse human-readable duration strings like "30 min", "1 hr 15 min", "1h30m", "1 hour", "1:30", "1:00h"
@@ -26,11 +26,13 @@ export function parseHumanDurationToMinutes(s?: string | null): number | undefin
     return Number.isFinite(total) && total > 0 ? total : undefined;
   }
 
+  // A number starts where a digit run starts (?<!\d): otherwise a long run of
+  // digits is rescanned from every position, quadratic in an archive's field.
   // Match patterns like "1 hr 30 min", "1h30m", "90 minutes", "1 hour", "2 hours"
   // For hours: allow 'h' to be followed by digits (for compact "1h30m" format)
-  const hourMatch = lower.match(/(\d+)\s*(?:hrs?|hours?|h)(?:\s|\d|$)/i);
+  const hourMatch = lower.match(/(?<!\d)(\d+)\s*(?:hrs?|hours?|h)(?:\s|\d|$)/i);
   // For minutes: require 'm' not to be followed by word characters (to avoid matching words like "medium")
-  const minMatch = lower.match(/(\d+)\s*(?:mins?|minutes?|m)(?!\w)/i);
+  const minMatch = lower.match(/(?<!\d)(\d+)\s*(?:mins?|minutes?|m)(?!\w)/i);
 
   const hours = hourMatch ? parseInt(hourMatch[1]!, 10) : 0;
   const minutes = minMatch ? parseInt(minMatch[1]!, 10) : 0;
@@ -38,6 +40,45 @@ export function parseHumanDurationToMinutes(s?: string | null): number | undefin
   const total = hours * 60 + minutes;
 
   return Number.isFinite(total) && total > 0 ? total : undefined;
+}
+
+/** An archive recipe's one picture as its gallery, or an empty gallery. */
+export function galleryOf(image: string | null | undefined) {
+  return image ? [{ image, order: 0 }] : [];
+}
+
+/** Minutes added up, or undefined when none of them is known. */
+export function sumMinutes(...minutes: Array<number | undefined>): number | undefined {
+  const known = minutes.filter((value): value is number => value !== undefined);
+
+  return known.length > 0 ? known.reduce((total, value) => total + value, 0) : undefined;
+}
+
+/**
+ * Hand each line the food it resolves from, past the insert schema, which
+ * knows nothing of it: the resolver reads it (`foodTexts` in
+ * `withResolvedIngredients`) and it is never stored.
+ */
+export function withLineFoodTexts(
+  dto: FullRecipeInsertDTO,
+  foodTexts: ReadonlyArray<string | undefined>
+): FullRecipeInsertDTO {
+  return {
+    ...dto,
+    recipeIngredients: dto.recipeIngredients?.map((line, i) => {
+      const text = foodTexts[i];
+
+      return text ? { ...line, foodTexts: [text] } : line;
+    }),
+  };
+}
+
+/** The DTO without each list its source does not carry, so an overwrite keeps the recipe's own;
+ * no foreign format carries Cuisines. */
+export function carriedLists(dto: FullRecipeInsertDTO, carries: boolean): FullRecipeInsertDTO {
+  const { tags, categories, cuisines: _cuisines, ...rest } = dto;
+
+  return carries ? { ...rest, tags, categories } : rest;
 }
 
 /**
@@ -145,6 +186,24 @@ export type RecipeParseInput = {
 };
 
 /**
+ * The longest step paragraph read as a Heading when it ends in a colon.
+ * ponytail: a naive length cut-off, so a long sentence ending in ":" ("Mix
+ * the following together:") stays a step; a sentence shorter than this does
+ * not, and a source's own heading markup is the upgrade path.
+ */
+const MAX_HEADING_STEP_LENGTH = 40;
+
+/** The Heading a step marks itself as ("# Per la base"), or null: a step already one, or ending
+ * in a colon; capitals alone never make one ("SAVOIARDI"). */
+function headingOf(line: string): string | null {
+  if (line.startsWith("#")) return line;
+
+  const title = line.endsWith(":") ? line.slice(0, -1).trim() : "";
+
+  return title ? `# ${title}` : null;
+}
+
+/**
  * Build a FullRecipeInsertDTO from common recipe data
  * Handles ingredient parsing, step splitting, tag creation, and schema validation
  */
@@ -157,18 +216,15 @@ export async function buildRecipeDTO(input: RecipeParseInput): Promise<FullRecip
 
   // Parse ingredients - split by newlines first, then parse each line
   const units = await getUnits();
-  const ingredientLines = splitNonEmptyLines(input.ingredientsText);
-  const ingredientArray = parseIngredientWithDefaults(ingredientLines, units);
-  const systemUsed = inferSystemUsedFromParsed(ingredientArray);
-  const normalizedIngredients = ingredientArray
-    .map((line) => ({
-      ...line,
-      description: (line.description || "").trim(),
-    }))
-    .filter((line) => line.description.length > 0);
+  const lines = parseIngredientLines(splitNonEmptyLines(input.ingredientsText), units)
+    .map((line) => ({ ...line, name: line.name.trim() }))
+    .filter((line) => line.name.length > 0);
+  const systemUsed = inferSystemUsed(lines);
 
-  // Parse steps
-  const stepLines = splitNonEmptyLines(input.instructionsText);
+  // Parse steps; a separator line ("-", "•") says nothing and is no step.
+  const stepLines = splitNonEmptyLines(input.instructionsText)
+    .filter((step) => /[\p{L}\p{N}]/u.test(step))
+    .map((step) => (step.length <= MAX_HEADING_STEP_LENGTH && headingOf(step)) || step);
 
   // Parse tags from categories
   const tags = (input.categories || [])
@@ -179,28 +235,21 @@ export async function buildRecipeDTO(input: RecipeParseInput): Promise<FullRecip
   const dto: FullRecipeInsertDTO = {
     name: name.trim(),
     url: url || undefined,
-    image: image || undefined,
+    images: galleryOf(image),
     description: description || undefined,
     servings: servings,
     systemUsed: systemUsed,
     prepMinutes: prepMinutes,
     cookMinutes: cookMinutes,
     totalMinutes: totalMinutes,
-    recipeIngredients: normalizedIngredients.map((line, i) => ({
-      ingredientId: null,
-      ingredientName: line.description,
-      amount: line.quantity != null ? line.quantity : null,
-      unit: line.unitOfMeasureID,
-      systemUsed: systemUsed,
-      order: i,
-    })),
+    recipeIngredients: lines.map((line, i) => recipeIngredientOf(line, systemUsed, i)),
     steps: stepLines.map((s, i) => ({
       step: s,
       order: i,
       systemUsed: systemUsed,
     })),
     tags: tags,
-  } as FullRecipeInsertDTO;
+  };
 
   // Validate against schema
   const parsed = FullRecipeInsertSchema.safeParse(dto);
@@ -211,3 +260,6 @@ export async function buildRecipeDTO(input: RecipeParseInput): Promise<FullRecip
 
   return parsed.data;
 }
+
+/** An archive entry that could not be read; the import counts it and goes on. */
+export type ArchiveEntryError = { fileName: string; parseError: string };

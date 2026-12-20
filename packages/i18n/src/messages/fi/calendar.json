@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "Kalenteri"
+  },
+  "mobile": {
+    "today": "Tänään",
+    "scrollToToday": "Siirry tähän päivään",
+    "planRecipe": "Suunnittele resepti"
+  },
+  "today": {
+    "openRecipe": "Avaa resepti",
+    "move": "Siirrä…",
+    "removeMessage": "{name} poistetaan kohdasta {slot}, {day}.",
+    "moveTitle": "Siirrä"
+  },
+  "editNote": {
+    "title": "Muokkaa huomautusta",
+    "noteLabel": "Huomautus",
+    "notePlaceholder": "Kirjoita huomautus..."
+  },
+  "weekdays": {
+    "mon": "Ma",
+    "tue": "Ti",
+    "wed": "Ke",
+    "thu": "To",
+    "fri": "Pe",
+    "sat": "La",
+    "sun": "Su"
+  },
+  "timeline": {
+    "noItems": "Ei suunniteltuja aterioita",
+    "goToRecipe": "Siirry reseptiin",
+    "addItem": "Lisää merkintä",
+    "untitled": "Nimetön",
+    "serving": "annos",
+    "servings": "annosta",
+    "noImage": "Ei kuvaa",
+    "recipe": "Resepti",
+    "note": "Huomautus"
+  },
+  "editPlannedRecipe": {
+    "title": "Muokkaa suunniteltua reseptiä",
+    "date": "Päivämäärä",
+    "slot": "Ateria"
+  },
+  "panel": {
+    "addToCalendar": "Lisää kalenteriin",
+    "addRecipe": "Lisää resepti",
+    "noDaysAvailable": "Ei päiviä käytettävissä.",
+    "searchPlaceholder": "Hae reseptejä tai lisää huomautuksia...",
+    "addNote": "Lisää huomautus: {input}",
+    "randomRecipe": "Satunnainen resepti",
+    "noRecipesFound": "Reseptejä ei löytynyt.",
+    "failedToLoadRecipes": "Reseptien lataaminen epäonnistui.",
+    "searchOrAddNote": "Hae reseptejä tai lisää muistiinpano",
+    "random": "Satunnainen resepti",
+    "planThisRecipe": "Suunnittele tämä resepti",
+    "planOnDay": "Suunnittele {name} päivälle {day}",
+    "addToDay": "Lisää päivälle {day}"
+  },
+  "caldav": {
+    "syncStarted": "CalDAV-synkronointi aloitettu",
+    "syncStartedDescription": "Synkronoitavat kohteet: {queued}",
+    "syncStartedWithFailures": "Synkronoitavat kohteet: {queued}. Jonoon lisääminen epäonnistui: {failed}",
+    "configSaved": "Määritys tallennettu",
+    "configSavedDescription": "CalDAV-asetuksesi on tallennettu.",
+    "configDeleted": "Määritys poistettu",
+    "configDeletedDescription": "CalDAV-asetuksesi on poistettu.",
+    "retryStarted": "Synkronointi aloitettu",
+    "retryStartedDescription": "Yritetään uudelleen odottavia ja epäonnistuneita kohteita…"
+  },
+  "widgets": {
+    "nothingPlanned": "Ei mitään suunniteltu",
+    "signIn": "Avaa Norish kirjautuaksesi",
+    "open": "Avaa Norish",
+    "more": "+{count} lisää"
+  },
+  "plans": {
+    "label": "Suunnitelma",
+    "both": "Molemmat suunnitelmat",
+    "all": "Kaikki suunnitelmat",
+    "withHousehold": "Sinä ja {name}"
+  }
+}

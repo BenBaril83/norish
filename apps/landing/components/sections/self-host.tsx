@@ -1,76 +1,106 @@
+import type { CSSProperties, ReactNode } from "react";
 import { links } from "@/lib/css-tokens";
-import { ArrowTopRightOnSquareIcon, ScaleIcon, ServerStackIcon } from "@heroicons/react/24/outline";
+import {
+  CommandLineIcon,
+  GlobeAltIcon,
+  LockClosedIcon,
+  SignalSlashIcon,
+} from "@heroicons/react/24/outline";
 
-import { CTAButton } from "../cta-button";
-import { DockerIcon, GitHubIcon } from "../icons";
-import { Reveal } from "../motion/reveal";
-import { SelfHostCompose } from "./self-host-compose";
+import { BrandLogo } from "../brand-logo";
+import { button } from "../button";
+import { GitHubIcon } from "../icons";
+import { SelfHostCompose } from "../self-host-compose";
 
-const badges = [
-  { icon: ScaleIcon, label: "AGPL-3.0 licensed" },
-  { icon: ServerStackIcon, label: "Self-hosted" },
-  { icon: DockerIcon, label: "One-command Docker" },
+const facts: { icon: ReactNode; title: string; detail: string }[] = [
+  { icon: <SignalSlashIcon />, title: "Works offline", detail: "Changes sync when you reconnect" },
+  { icon: <LockClosedIcon />, title: "Sign in your way", detail: "OIDC, GitHub, Google, email" },
+  { icon: <GlobeAltIcon />, title: "18 languages", detail: "From Arabic to Ukrainian" },
 ];
 
+const footerLinks = [
+  { label: "Docs", href: links.docs },
+  { label: "GitHub", href: links.github },
+  { label: "Docker Hub", href: links.dockerHub },
+  { label: "Buy me a coffee", href: links.coffee },
+];
+
+/** The green band the page ends on: the compose file, what you get, and the footer. */
 export function SelfHost() {
   return (
-    <section className="scroll-mt-24 px-4 py-20 sm:py-28" id="self-host">
-      <div className="mx-auto max-w-6xl">
-        <div className="border-border bg-surface relative overflow-hidden rounded-3xl border p-6 sm:p-10 lg:p-14">
-          {/* soft accent glow */}
-          <div
-            aria-hidden
-            className="bg-accent/10 pointer-events-none absolute -top-24 -right-24 size-72 rounded-full blur-[120px]"
-          />
+    <section className="bg-accent text-accent-foreground scroll-mt-24" id="self-host">
+      <svg
+        aria-hidden
+        className="fill-background -mt-px block h-24 w-full"
+        preserveAspectRatio="none"
+        viewBox="0 0 1440 120"
+      >
+        <path d="M0 0H1440V40C1180 110 920 10 660 50C420 88 200 120 0 70Z" />
+      </svg>
 
-          <div className="grid items-start gap-12 lg:grid-cols-2">
-            <Reveal className="min-w-0">
-              <p className="text-accent text-sm font-semibold tracking-wide uppercase">
-                Open source &amp; self-hosted
-              </p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-                Your recipes. Your server. Your rules.
-              </h2>
-              <p className="text-muted mt-4 text-pretty">
-                Norish is free and fully open source under the AGPL-3.0 license. Run it on your own
-                hardware with Docker, with no subscriptions and no lock-in. Bring your own auth with
-                OIDC, GitHub or Google, or keep it simple with email and password.
-              </p>
-
-              <div className="mt-6 flex flex-wrap gap-2">
-                {badges.map(({ icon: Icon, label }) => (
-                  <span
-                    key={label}
-                    className="border-border bg-surface-secondary/40 text-muted inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs"
-                  >
-                    <Icon className="text-accent size-3.5" />
-                    {label}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <CTAButton external className="w-full sm:w-auto" href={links.github} size="lg">
-                  <GitHubIcon className="size-4.5" />
-                  View on GitHub
-                </CTAButton>
-                <CTAButton
-                  external
-                  className="w-full sm:w-auto"
-                  href={links.selfHost}
-                  size="lg"
-                  variant="secondary"
-                >
-                  Read the docs
-                  <ArrowTopRightOnSquareIcon className="size-4" />
-                </CTAButton>
-              </div>
-            </Reveal>
-
-            <SelfHostCompose />
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-12 px-4 pt-12 pb-16 sm:px-10">
+        <div className="reveal flex min-w-0 flex-1 basis-[22rem] flex-col gap-5">
+          <h2 className="text-[clamp(2.5rem,5vw,4rem)] leading-[1.02] font-semibold tracking-[-0.022em]">
+            Free and open source.
+          </h2>
+          <p className="max-w-[36ch] text-lg text-pretty opacity-85">
+            Your kitchen on your server. Run it with one compose file.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <a className={button.onAccent} href={links.selfHost}>
+              <CommandLineIcon />
+              Quick start
+            </a>
+            <a className={button.onAccentQuiet} href={links.github}>
+              <GitHubIcon />
+              Source code
+            </a>
           </div>
         </div>
+        <SelfHostCompose />
       </div>
+
+      <ul className="mx-auto grid max-w-6xl grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4 px-4 pb-20 sm:px-10">
+        {facts.map((fact, index) => (
+          <li
+            key={fact.title}
+            className="reveal reveal-pop bg-accent-deep flex items-center gap-4 rounded-3xl px-6 py-5"
+            style={{ "--delay": `${index * 110}ms` } as CSSProperties}
+          >
+            <span className="bg-paper text-accent grid size-11 shrink-0 place-items-center rounded-full [&>svg]:size-5.5">
+              {fact.icon}
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <strong className="text-[1.0625rem] font-semibold">{fact.title}</strong>
+              <span className="text-[0.9375rem] opacity-85">{fact.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <footer className="border-accent-deep mx-auto flex max-w-6xl flex-col gap-6 border-t px-4 pt-10 pb-14 sm:px-10">
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <BrandLogo cream height={40} width={149} />
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-3 text-[0.9375rem]">
+            {footerLinks.map((link) => (
+              <a key={link.label} className="hover:underline" href={link.href}>
+                {link.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <p className="text-sm opacity-80">
+          Hosting sponsored by{" "}
+          <a
+            className="underline decoration-current/50 underline-offset-2 hover:decoration-current"
+            href={links.simafri}
+            rel="sponsored"
+          >
+            Simafri
+          </a>{" "}
+          (managed VPS)
+        </p>
+      </footer>
     </section>
   );
 }

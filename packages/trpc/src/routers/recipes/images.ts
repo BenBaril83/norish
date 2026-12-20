@@ -5,35 +5,48 @@ import {
   addRecipeImages,
   countRecipeImages,
   deleteRecipeImageById,
+  getRecipeHouseholdIds,
   getRecipeImageById,
-  getRecipeOwnerId,
 } from "@norish/db/repositories/recipes";
 import { trpcLogger as log } from "@norish/shared-server/logger";
+import { refreshDishColorForRecipe } from "@norish/shared-server/media/dish-color";
 import {
   deleteImageByUrl,
   deleteStepImageByUrl,
+  deleteUnreferencedRecipeFile,
   saveImageBytes,
   saveStepImageBytes,
 } from "@norish/shared-server/media/storage";
 import { ALLOWED_IMAGE_MIME_SET } from "@norish/shared/contracts";
 import { DeleteRecipeImageInputSchema, MAX_RECIPE_IMAGES } from "@norish/shared/contracts/zod";
+import { mediaId } from "@norish/shared/lib/recipe-media";
 
 import type { FormDataInput, UploadedFile } from "../../form-data";
+import { afterCommit } from "../../after-commit";
 import { formDataInputSchema, getUploadedFile } from "../../form-data";
 import { authedProcedure } from "../../middleware";
 import { router } from "../../trpc";
+import {
+  announceRecipeUpdated,
+  assertRecipeAccess,
+  assertRecipeMediaAccess,
+  createSettled,
+  recipeIdOfMediaUrl,
+  releaseRecipeMediaClaim,
+} from "./helpers";
 
 // --- Shared Helpers ---
 
 type ImageValidationResult =
-  | { success: true; file: UploadedFile; bytes: Buffer }
-  | { success: false; error: string };
+  { success: true; file: UploadedFile; bytes: Buffer } | { success: false; error: string };
 
 /**
  * Extract and validate image file from FormData.
  * Consolidates all the repetitive validation logic.
  */
-async function extractAndValidateImage(formData: FormDataInput): Promise<ImageValidationResult> {
+export async function extractAndValidateImage(
+  formData: FormDataInput
+): Promise<ImageValidationResult> {
   const file = getUploadedFile(formData, "image");
 
   if (!file) {
@@ -63,7 +76,7 @@ async function extractAndValidateImage(formData: FormDataInput): Promise<ImageVa
  * Requires recipeId to save to: uploads/recipes/{recipeId}/{hash}.jpg
  */
 const uploadImage = authedProcedure.input(formDataInputSchema).mutation(async ({ ctx, input }) => {
-  const recipeId = input.get("recipeId") as string | null;
+  const recipeId = mediaId(input.get("recipeId"));
 
   log.debug({ userId: ctx.user.id, recipeId }, "Uploading recipe image");
 
@@ -77,6 +90,8 @@ const uploadImage = authedProcedure.input(formDataInputSchema).mutation(async ({
     return validation;
   }
 
+  await assertRecipeMediaAccess(ctx, recipeId, "upload");
+
   try {
     const url = await saveImageBytes(validation.bytes, recipeId);
 
@@ -87,6 +102,7 @@ const uploadImage = authedProcedure.input(formDataInputSchema).mutation(async ({
     const message = error instanceof Error ? error.message : "Failed to upload image";
 
     log.error({ userId: ctx.user.id, recipeId, error }, "Failed to upload recipe image");
+    await releaseRecipeMediaClaim(ctx, recipeId);
 
     return { success: false, error: message };
   }
@@ -101,13 +117,17 @@ const deleteImage = authedProcedure
   .mutation(async ({ ctx, input }) => {
     log.debug({ userId: ctx.user.id, url: input.url }, "Deleting recipe image");
 
-    // Ensure we're only deleting recipe images (not avatars or other files)
-    if (!input.url.startsWith("/recipes/")) {
+    // Only recipe images (not avatars or other files), of a recipe the caller may edit.
+    const recipeId = recipeIdOfMediaUrl(input.url);
+
+    if (!recipeId) {
       return { success: false, error: "Invalid image URL format" };
     }
 
+    await assertRecipeMediaAccess(ctx, recipeId, "delete");
+
     try {
-      await deleteImageByUrl(input.url);
+      await deleteImageByUrl(input.url, recipeId);
 
       log.info({ userId: ctx.user.id, url: input.url }, "Recipe image deleted");
 
@@ -128,7 +148,7 @@ const deleteImage = authedProcedure
 const uploadStepImage = authedProcedure
   .input(formDataInputSchema)
   .mutation(async ({ ctx, input }) => {
-    const recipeId = input.get("recipeId") as string | null;
+    const recipeId = mediaId(input.get("recipeId"));
 
     log.debug({ userId: ctx.user.id, recipeId }, "Uploading step image");
 
@@ -142,6 +162,8 @@ const uploadStepImage = authedProcedure
       return validation;
     }
 
+    await assertRecipeMediaAccess(ctx, recipeId, "upload");
+
     try {
       const url = await saveStepImageBytes(validation.bytes, recipeId);
 
@@ -152,6 +174,7 @@ const uploadStepImage = authedProcedure
       const message = error instanceof Error ? error.message : "Failed to upload step image";
 
       log.error({ userId: ctx.user.id, recipeId, error }, "Failed to upload step image");
+      await releaseRecipeMediaClaim(ctx, recipeId);
 
       return { success: false, error: message };
     }
@@ -162,8 +185,16 @@ const deleteStepImage = authedProcedure
   .mutation(async ({ ctx, input }) => {
     log.debug({ userId: ctx.user.id, url: input.url }, "Deleting step image");
 
+    const recipeId = recipeIdOfMediaUrl(input.url);
+
+    if (!recipeId) {
+      return { success: false, error: "Invalid image URL format" };
+    }
+
+    await assertRecipeMediaAccess(ctx, recipeId, "delete");
+
     try {
-      await deleteStepImageByUrl(input.url);
+      await deleteStepImageByUrl(input.url, recipeId);
 
       log.info({ userId: ctx.user.id, url: input.url }, "Step image deleted");
 
@@ -187,7 +218,7 @@ const deleteStepImage = authedProcedure
 const uploadGalleryImage = authedProcedure
   .input(formDataInputSchema)
   .mutation(async ({ ctx, input }) => {
-    const recipeId = input.get("recipeId") as string | null;
+    const recipeId = mediaId(input.get("recipeId"));
     const orderStr = input.get("order") as string | null;
 
     log.debug({ userId: ctx.user.id, recipeId }, "Uploading gallery image");
@@ -195,6 +226,16 @@ const uploadGalleryImage = authedProcedure
     if (!recipeId) {
       return { success: false, error: "Recipe ID is required" };
     }
+
+    // A create of this id still running links the file once it is stored.
+    const validation = await extractAndValidateImage(input);
+
+    if (!validation.success) {
+      return validation;
+    }
+
+    await createSettled(recipeId);
+    await assertRecipeMediaAccess(ctx, recipeId, "upload");
 
     // Check max images limit
     const currentCount = await countRecipeImages(recipeId);
@@ -204,12 +245,6 @@ const uploadGalleryImage = authedProcedure
         success: false,
         error: `Maximum ${MAX_RECIPE_IMAGES} images allowed per recipe`,
       };
-    }
-
-    const validation = await extractAndValidateImage(input);
-
-    if (!validation.success) {
-      return validation;
     }
 
     try {
@@ -222,17 +257,26 @@ const uploadGalleryImage = authedProcedure
       // Check if recipe exists in database before inserting into recipe_images
       // For new recipes (created via form), the recipe doesn't exist yet - images will be
       // linked when the recipe is saved via createRecipeWithRefs
-      const recipeOwner = await getRecipeOwnerId(recipeId);
-
-      if (recipeOwner !== null) {
+      if ((await getRecipeHouseholdIds([recipeId])).has(recipeId)) {
         // Recipe exists, add to database
-        const [imageRecord] = await addRecipeImages(recipeId, [{ image: url, order }]);
+        const [imageRecord] = await addRecipeImages(recipeId, [{ image: url, order }]).catch(
+          async (error: unknown) => {
+            // A file with no row (the recipe erased meanwhile, say) would recreate a swept folder.
+            await deleteUnreferencedRecipeFile(url, recipeId);
+            throw error;
+          }
+        );
 
         if (!imageRecord) {
           return { success: false, error: "Failed to create image record" };
         }
 
         const versionedImageRecord = imageRecord as typeof imageRecord & { version: number };
+
+        // A gallery upload on a stored recipe can change what the page leads
+        // with; the Dish Colour follows the new hero (ADR-0023).
+        await refreshDishColorForRecipe(recipeId);
+        await afterCommit(ctx, "announcing the recipe", () => announceRecipeUpdated(ctx, recipeId));
 
         log.info(
           { userId: ctx.user.id, recipeId, url, imageId: imageRecord.id },
@@ -260,6 +304,7 @@ const uploadGalleryImage = authedProcedure
       const message = error instanceof Error ? error.message : "Failed to upload gallery image";
 
       log.error({ userId: ctx.user.id, recipeId, error }, "Failed to upload gallery image");
+      await releaseRecipeMediaClaim(ctx, recipeId);
 
       return { success: false, error: message };
     }
@@ -274,26 +319,15 @@ const deleteGalleryImage = authedProcedure
   .mutation(async ({ ctx, input }) => {
     log.debug({ userId: ctx.user.id, imageId: input.imageId }, "Deleting gallery image");
 
+    const imageRecord = await getRecipeImageById(input.imageId);
+
+    if (!imageRecord) {
+      return { success: false, error: "Image not found" };
+    }
+
+    await assertRecipeAccess(ctx, imageRecord.recipeId, "edit");
+
     try {
-      // Get image record to get the URL
-      const imageRecord = await getRecipeImageById(input.imageId);
-
-      if (!imageRecord) {
-        return { success: false, error: "Image not found" };
-      }
-
-      // Delete from filesystem
-      try {
-        await deleteImageByUrl(imageRecord.image);
-      } catch (fsError) {
-        // Log but don't fail - file might already be deleted
-        log.warn(
-          { userId: ctx.user.id, imageId: input.imageId, error: fsError },
-          "Could not delete gallery image file"
-        );
-      }
-
-      // Delete from database
       const result = await deleteRecipeImageById(input.imageId, input.version);
 
       if (result.stale) {
@@ -304,6 +338,24 @@ const deleteGalleryImage = authedProcedure
 
         return { success: true, stale: true };
       }
+
+      // The row goes first: a stale delete removes nothing, the file included.
+      try {
+        await deleteImageByUrl(imageRecord.image, imageRecord.recipeId);
+      } catch (fsError) {
+        // Log but don't fail - file might already be deleted
+        log.warn(
+          { userId: ctx.user.id, imageId: input.imageId, error: fsError },
+          "Could not delete gallery image file"
+        );
+      }
+
+      // Deleting the hero image changes what the page leads with; the Dish
+      // Colour follows what is left (ADR-0023).
+      await refreshDishColorForRecipe(imageRecord.recipeId);
+      await afterCommit(ctx, "announcing the recipe", () =>
+        announceRecipeUpdated(ctx, imageRecord.recipeId)
+      );
 
       log.info(
         { userId: ctx.user.id, imageId: input.imageId, url: imageRecord.image },

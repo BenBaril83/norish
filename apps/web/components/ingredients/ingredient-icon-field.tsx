@@ -1,0 +1,133 @@
+"use client";
+
+import { useRef } from "react";
+import { PanelPortal } from "@/components/Panel/Panel";
+import { cssAIIconColor } from "@/config/css-tokens";
+import { ArrowUpTrayIcon, SparklesIcon, TrashIcon } from "@heroicons/react/16/solid";
+import { Dropdown, Label, Spinner } from "@heroui/react";
+import { useTranslations } from "next-intl";
+
+import type { IconDraft, IngredientItem } from "@norish/shared-react/ingredients";
+import { useIngredientIconMutations } from "@norish/shared-react/ingredients";
+import { useHiddenItemVisibility, usePermissions } from "@norish/shared-react/reader";
+import { ICON_PICTURE_MIME_TYPES } from "@norish/shared/contracts";
+
+import { IngredientIcon } from "./ingredient-icon";
+
+/**
+ * The food's Ingredient Icon at the head of its panel. One the viewer may
+ * edit is a button: Upload a picture (cut out on the server), Generate one
+ * with the instance's image provider (offered only where it can draw), or
+ * Remove the food's own icon, so the shipped one or its parent's comes
+ * back. Each is part of the draft and lands with Save, so Cancel leaves the
+ * food as it was. A reader who hid Ingredient Icons is shown none here either.
+ */
+export function IngredientIconField({
+  item,
+  icons: view,
+  onDraftChange,
+}: {
+  item: IngredientItem;
+  /** What the icon shows and may do, from the food's draft. */
+  icons: { shown: string | null; hasOwn: boolean; remove: () => void };
+  onDraftChange: (draft: IconDraft) => void;
+}) {
+  const t = useTranslations("settings.ingredients.icon");
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const icons = useIngredientIconMutations(item.id);
+  const canDrawImages = usePermissions((p) => p.canDrawImages);
+  const { showIngredientIcons } = useHiddenItemVisibility();
+
+  if (!showIngredientIcons) return null;
+
+  const { shown, hasOwn } = view;
+  const pending = icons.isPending;
+  const icon = (
+    <span className="relative block">
+      <IngredientIcon placeholder size="panel" src={shown} />
+      {pending ? (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <Spinner size="sm" />
+        </span>
+      ) : null}
+    </span>
+  );
+
+  if (!item.canEdit) return <span data-testid="ingredient-panel-icon">{icon}</span>;
+
+  const uploadPicture = async (file: File) => {
+    const stored = await icons.upload(file);
+
+    if (stored) onDraftChange(stored);
+  };
+
+  const generateIcon = async () => {
+    const drawn = await icons.generate();
+
+    if (drawn) onDraftChange(drawn);
+  };
+
+  return (
+    <>
+      <input
+        ref={pickerRef}
+        accept={ICON_PICTURE_MIME_TYPES.join(",")}
+        className="hidden"
+        data-testid="ingredient-icon-file"
+        type="file"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+
+          event.target.value = "";
+          if (file) void uploadPicture(file);
+        }}
+      />
+      <Dropdown>
+        <Dropdown.Trigger
+          aria-label={t("change")}
+          className="hover:bg-default/40 focus-visible:ring-focus shrink-0 cursor-[var(--cursor-interactive)] rounded-xl p-1 focus-visible:ring-2 focus-visible:outline-none"
+          data-testid="ingredient-panel-icon"
+          isDisabled={pending}
+        >
+          {icon}
+        </Dropdown.Trigger>
+        <PanelPortal>
+          <Dropdown.Popover className="bg-overlay">
+            <Dropdown.Menu aria-label={t("change")}>
+              <Dropdown.Item
+                id="upload"
+                textValue={t("upload")}
+                onAction={() => pickerRef.current?.click()}
+              >
+                <ArrowUpTrayIcon className="size-4" />
+                <Label>{t("upload")}</Label>
+              </Dropdown.Item>
+              {canDrawImages ? (
+                <Dropdown.Item
+                  id="generate"
+                  textValue={t("generate")}
+                  onAction={() => void generateIcon()}
+                >
+                  <SparklesIcon className={`size-4 ${cssAIIconColor}`} />
+                  <Label>{t("generate")}</Label>
+                </Dropdown.Item>
+              ) : null}
+              {hasOwn ? (
+                <Dropdown.Item
+                  className="text-danger"
+                  id="remove"
+                  textValue={t("remove")}
+                  variant="danger"
+                  onAction={view.remove}
+                >
+                  <TrashIcon className="size-4" />
+                  <Label>{t("remove")}</Label>
+                </Dropdown.Item>
+              ) : null}
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </PanelPortal>
+      </Dropdown>
+    </>
+  );
+}

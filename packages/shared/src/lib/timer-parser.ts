@@ -12,6 +12,13 @@ export type TimerKeywords = {
   seconds?: string[];
 };
 
+const DECIMAL_NUMBER = "\\d+(?:[.,]\\d+)?";
+
+/** The Arabic comma, semicolon and question mark, which end a word as their Latin forms do. */
+const ARABIC_PUNCTUATION = "،؛؟";
+
+const parseDecimal = (value: string): number => parseFloat(value.replace(",", "."));
+
 /**
  * Parse timer durations from text using configurable keywords
  *
@@ -89,7 +96,7 @@ export function parseTimerDurations(text: string, keywords?: TimerKeywords): Tim
 
     // Look ahead for time unit keyword after the colon pattern
     const afterText = text.substring(colonEnd, colonEnd + 20);
-    const unitMatch = afterText.match(/^\s*([a-z]+)/i);
+    const unitMatch = afterText.match(/^\s*(\p{L}+)/iu);
     const unitAfter = unitMatch?.[1]?.toLowerCase() ?? null;
 
     let durationSeconds: number;
@@ -145,8 +152,9 @@ export function parseTimerDurations(text: string, keywords?: TimerKeywords): Tim
 
   // Pattern to match "number + unit" (e.g., "15 minuten", "20 minutes")
   // Keywords should include all forms (singular, plural, abbreviations) directly
+  // The decimal separator may be "." or "," ("1,5 uur"); a comma followed by a space stays a list separator
   const TIME_PATTERN = new RegExp(
-    `(\\d+(?:\\.\\d+)?)\\s*(${timeUnits})(?=$|\\s|[.,!?;:()\\[\\]{}\"'])`,
+    `(${DECIMAL_NUMBER})\\s*(${timeUnits})(?=$|\\s|[.,!?;:()\\[\\]{}\"'${ARABIC_PUNCTUATION}])`,
     "gi"
   );
 
@@ -161,7 +169,7 @@ export function parseTimerDurations(text: string, keywords?: TimerKeywords): Tim
       continue;
     }
 
-    const primaryNumber = parseFloat(primaryNumberRaw);
+    const primaryNumber = parseDecimal(primaryNumberRaw);
     const unit = unitRaw.toLowerCase();
     const matchStart = match.index;
     const matchEnd = match.index + match[0].length;
@@ -173,8 +181,8 @@ export function parseTimerDurations(text: string, keywords?: TimerKeywords): Tim
 
       // Pattern to find a number before this match (looks for last number in the preceding text)
       // This handles: "12 tot 15", "12-15", "12 to 15", "12 or 15", etc.
-      // Exclude commas from range detection to avoid treating "10 mins, 5 hrs" as a range
-      const priorNumberPattern = /(\d+(?:\.\d+)?)\s*[^\s,]*\s*$/;
+      // Exclude commas (Latin and Arabic) from range detection to avoid treating "10 mins, 5 hrs" as a range
+      const priorNumberPattern = new RegExp(`(${DECIMAL_NUMBER})\\s*[^\\s,،]*\\s*$`);
       const priorMatch = beforeText.match(priorNumberPattern);
 
       let rangeStart: number | null = null;
@@ -185,7 +193,7 @@ export function parseTimerDurations(text: string, keywords?: TimerKeywords): Tim
         const priorIndex = priorMatch.index;
 
         if (priorValue && priorIndex !== undefined) {
-          rangeStart = parseFloat(priorValue);
+          rangeStart = parseDecimal(priorValue);
           // Adjust the full match start to include the range start
           fullMatchStart = matchStart - (beforeText.length - priorIndex);
         }
@@ -216,5 +224,29 @@ export function parseTimerDurations(text: string, keywords?: TimerKeywords): Tim
     match = TIME_PATTERN.exec(text);
   }
 
-  return matches;
+  // Reading order: a timer link's index is its place in this list.
+  return matches.sort((a, b) => a.startIndex - b.startIndex);
+}
+
+/** The link scheme a step's text marks its durations with, `norish-timer:<match index>`. */
+export const TIMER_HREF_PREFIX = "norish-timer:";
+
+const MARKDOWN_LABEL_ESCAPE = /[\\[\]]/g;
+
+/** Each duration, in parseTimerDurations' order, as a `norish-timer:<index>` link; overlaps keep the first. */
+export function markTimers(text: string, timerMatches: TimerMatch[]): string {
+  if (timerMatches.length === 0) return text;
+
+  let result = "";
+  let currentIndex = 0;
+
+  timerMatches.forEach((match, index) => {
+    if (match.startIndex < currentIndex) return;
+
+    result += text.slice(currentIndex, match.startIndex);
+    result += `[${match.originalText.replace(MARKDOWN_LABEL_ESCAPE, "\\$&")}](${TIMER_HREF_PREFIX}${index})`;
+    currentIndex = match.endIndex;
+  });
+
+  return result + text.slice(currentIndex);
 }

@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "التقويم"
+  },
+  "mobile": {
+    "today": "اليوم",
+    "scrollToToday": "الانتقال إلى اليوم",
+    "planRecipe": "خطط لوصفة"
+  },
+  "today": {
+    "openRecipe": "فتح الوصفة",
+    "move": "نقل…",
+    "removeMessage": "ستتم إزالة {name} من {slot} يوم {day}.",
+    "moveTitle": "نقل"
+  },
+  "editNote": {
+    "title": "تعديل الملاحظة",
+    "noteLabel": "ملاحظة",
+    "notePlaceholder": "اكتب ملاحظة..."
+  },
+  "weekdays": {
+    "mon": "اثنين",
+    "tue": "ثلاثاء",
+    "wed": "أربعاء",
+    "thu": "خميس",
+    "fri": "جمعة",
+    "sat": "سبت",
+    "sun": "أحد"
+  },
+  "timeline": {
+    "noItems": "لا يوجد شيء مخطط",
+    "goToRecipe": "الانتقال إلى الوصفة",
+    "addItem": "إضافة",
+    "untitled": "بلا عنوان",
+    "serving": "حصة",
+    "servings": "حصص",
+    "noImage": "لا توجد صورة",
+    "recipe": "وصفة",
+    "note": "ملاحظة"
+  },
+  "editPlannedRecipe": {
+    "title": "تعديل الوصفة المخططة",
+    "date": "التاريخ",
+    "slot": "الوجبة"
+  },
+  "panel": {
+    "addToCalendar": "إضافة إلى التقويم",
+    "addRecipe": "إضافة وصفة",
+    "noDaysAvailable": "لا توجد أيام متاحة.",
+    "searchPlaceholder": "ابحث عن وصفات أو أضف ملاحظات...",
+    "addNote": "إضافة ملاحظة: {input}",
+    "randomRecipe": "وصفة عشوائية",
+    "noRecipesFound": "لم يُعثر على وصفات.",
+    "failedToLoadRecipes": "تعذّر تحميل الوصفات.",
+    "searchOrAddNote": "ابحث عن وصفات أو أضف ملاحظة",
+    "random": "وصفة عشوائية",
+    "planThisRecipe": "تخطيط هذه الوصفة",
+    "planOnDay": "تخطيط {name} ليوم {day}",
+    "addToDay": "إضافة إلى {day}"
+  },
+  "caldav": {
+    "syncStarted": "بدأت مزامنة CalDAV",
+    "syncStartedDescription": "العناصر المراد مزامنتها: {queued}",
+    "syncStartedWithFailures": "العناصر المراد مزامنتها: {queued}. تعذّر وضعها في قائمة الانتظار: {failed}",
+    "configSaved": "تم حفظ الإعدادات",
+    "configSavedDescription": "تم حفظ إعدادات CalDAV الخاصة بك.",
+    "configDeleted": "تم حذف الإعدادات",
+    "configDeletedDescription": "تمت إزالة إعدادات CalDAV الخاصة بك.",
+    "retryStarted": "بدأت المزامنة",
+    "retryStartedDescription": "جارٍ إعادة محاولة العناصر المعلقة والفاشلة…"
+  },
+  "widgets": {
+    "nothingPlanned": "لا شيء مخطط",
+    "signIn": "افتح Norish لتسجيل الدخول",
+    "open": "افتح Norish",
+    "more": "+{count} أخرى"
+  },
+  "plans": {
+    "label": "الخطة",
+    "both": "كلتا الخطتين",
+    "all": "كل الخطط",
+    "withHousehold": "أنت و{name}"
+  }
+}

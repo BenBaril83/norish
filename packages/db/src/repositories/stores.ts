@@ -1,17 +1,21 @@
 import type { IFuseOptions } from "fuse.js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Fuse from "fuse.js";
 import z from "zod";
 
+import type { Db } from "@norish/db/drizzle";
+import type { GroceryDto } from "@norish/shared/contracts/dto/groceries";
 import type {
+  AisleDto,
   IngredientStorePreferenceDto,
   StoreDto,
   StoreInsertDto,
   StoreUpdateDto,
 } from "@norish/shared/contracts/dto/stores";
 import { db } from "@norish/db/drizzle";
-import { groceries, ingredientStorePreferences, stores } from "@norish/db/schema";
+import { groceries, ingredients, ingredientStorePreferences, stores } from "@norish/db/schema";
 import {
+  GrocerySelectBaseSchema,
   IngredientStorePreferenceInsertSchema,
   IngredientStorePreferenceSelectSchema,
   StoreInsertBaseSchema,
@@ -19,13 +23,18 @@ import {
   StoreUpdateBaseSchema,
 } from "@norish/shared/contracts/zod";
 
+import { listAislesByStoreIds, saveStoreAisles } from "./aisles";
+import { deleteGroceriesAt } from "./archived-groceries";
+import { lockGroceryList } from "./groceries";
+import { assertOwnReferences, householdRow, ownRowIds } from "./household-rows";
+
 // Fuse.js configuration for ingredient name fuzzy matching
 // threshold: 0 = exact match, 1 = match anything
 // 0.4 is a good balance for ingredient names like "milk" matching "whole milk"
 const FUZZY_THRESHOLD = 0.4;
 
-const FUSE_OPTIONS: IFuseOptions<IngredientStorePreferenceDto> = {
-  keys: ["normalizedName"],
+const FUSE_OPTIONS: IFuseOptions<IngredientStorePreferenceDto & { ingredientName: string }> = {
+  keys: ["ingredientName"],
   threshold: FUZZY_THRESHOLD,
   minMatchCharLength: 2,
   ignoreLocation: true,
@@ -34,45 +43,63 @@ const FUSE_OPTIONS: IFuseOptions<IngredientStorePreferenceDto> = {
   shouldSort: true,
 };
 
-export async function getStoreById(id: string): Promise<StoreDto | null> {
-  const [row] = await db.select().from(stores).where(eq(stores.id, id)).limit(1);
+/**
+ * A Store travels with its aisles (ADR-0031): every row read here is handed
+ * back with the Store's ordered aisle list attached, in one query for however
+ * many Stores, before it is parsed as a Store.
+ */
+async function withAisles(rows: (typeof stores.$inferSelect)[], tx: Db = db): Promise<StoreDto[]> {
+  const aisles = await listAislesByStoreIds(
+    rows.map((row) => row.id),
+    tx
+  );
+  const byStore = new Map<string, AisleDto[]>();
 
-  if (!row) return null;
-
-  const parsed = StoreSelectBaseSchema.safeParse(row);
-
-  if (!parsed.success) throw new Error("Failed to parse store by id");
-
-  return parsed.data;
-}
-
-export async function listStoresByUserIds(userIds: string[]): Promise<StoreDto[]> {
-  if (!userIds.length) return [];
-
-  const rows = await db
-    .select()
-    .from(stores)
-    .where(inArray(stores.userId, userIds))
-    .orderBy(stores.sortOrder);
-
-  const parsed = z.array(StoreSelectBaseSchema).safeParse(rows);
+  for (const aisle of aisles) {
+    byStore.set(aisle.storeId, [...(byStore.get(aisle.storeId) ?? []), aisle]);
+  }
+  const parsed = z
+    .array(StoreSelectBaseSchema)
+    .safeParse(rows.map((row) => ({ ...row, aisles: byStore.get(row.id) ?? [] })));
 
   if (!parsed.success) throw new Error("Failed to parse stores");
 
   return parsed.data;
 }
 
+export async function getStoreById(id: string, householdId: string): Promise<StoreDto | null> {
+  const [row] = await db
+    .select()
+    .from(stores)
+    .where(householdRow(stores, householdId, id))
+    .limit(1);
+
+  if (!row) return null;
+  const [store] = await withAisles([row]);
+
+  return store ?? null;
+}
+
+export async function listStoresByHousehold(householdId: string): Promise<StoreDto[]> {
+  const rows = await db
+    .select()
+    .from(stores)
+    .where(eq(stores.householdId, householdId))
+    // Stores made before ordering existed share a position; keep them in a fixed order.
+    .orderBy(stores.sortOrder, stores.createdAt, stores.id);
+
+  return withAisles(rows);
+}
+
 export async function checkStoreNameExistsInHousehold(
   name: string,
-  userIds: string[],
+  householdId: string,
   excludeStoreId?: string
 ): Promise<boolean> {
-  if (!userIds.length) return false;
-
   const normalizedName = name.toLowerCase().trim();
 
   const conditions = [
-    inArray(stores.userId, userIds),
+    eq(stores.householdId, householdId),
     sql`LOWER(TRIM(${stores.name})) = ${normalizedName}`,
   ];
 
@@ -81,7 +108,7 @@ export async function checkStoreNameExistsInHousehold(
   }
 
   const [row] = await db
-    .select({ count: sql<number>`count(*)` })
+    .select({ count: sql<number>`count(*)::int` })
     .from(stores)
     .where(and(...conditions));
 
@@ -92,58 +119,66 @@ export async function createStore(id: string, input: StoreInsertDto): Promise<St
   const parsed = StoreInsertBaseSchema.safeParse(input);
 
   if (!parsed.success) throw new Error("Invalid StoreInsertDto");
+  const { aisles, ...columns } = parsed.data;
 
-  // Get max sort order for user's stores
-  const [maxOrder] = await db
-    .select({ max: sql<number>`COALESCE(MAX(${stores.sortOrder}), -1)` })
-    .from(stores)
-    .where(eq(stores.userId, input.userId));
+  return await db.transaction(async (trx) => {
+    const [maxOrder] = await trx
+      .select({ max: sql<number>`COALESCE(MAX(${stores.sortOrder}), -1)` })
+      .from(stores)
+      .where(eq(stores.householdId, input.householdId));
 
-  const sortOrder = (maxOrder?.max ?? -1) + 1;
+    const sortOrder = (maxOrder?.max ?? -1) + 1;
 
-  const [row] = await db
-    .insert(stores)
-    .values({ id, ...parsed.data, sortOrder })
-    .returning();
+    const [row] = await trx
+      .insert(stores)
+      .values({ id, ...columns, sortOrder })
+      .returning();
 
-  const validated = StoreSelectBaseSchema.safeParse(row);
+    if (!row) throw new Error("Failed to create store");
+    // A new Store can be made with its aisles in one go.
+    if (aisles) await saveStoreAisles(row.id, aisles, trx);
+    const [store] = await withAisles([row], trx);
 
-  if (!validated.success) throw new Error("Failed to parse created store");
+    if (!store) throw new Error("Failed to parse created store");
 
-  return validated.data;
+    return store;
+  });
 }
 
-export async function updateStore(input: StoreUpdateDto): Promise<StoreDto | null> {
+export async function updateStore(
+  input: StoreUpdateDto,
+  householdId: string
+): Promise<StoreDto | null> {
   const parsed = StoreUpdateBaseSchema.safeParse(input);
 
   if (!parsed.success) throw new Error("Invalid StoreUpdateDto");
+  const { aisles, ...columns } = parsed.data;
 
-  const whereConditions = [eq(stores.id, input.id)];
+  return await db.transaction(async (trx) => {
+    const [row] = await trx
+      .update(stores)
+      .set({ ...columns, updatedAt: new Date(), version: sql`${stores.version} + 1` })
+      .where(householdRow(stores, householdId, input.id, columns.version))
+      .returning();
 
-  if (parsed.data.version) {
-    whereConditions.push(eq(stores.version, parsed.data.version));
-  }
+    if (!row) return null;
+    // The aisles are saved with the Store, in the same write, so a stale
+    // update that is ignored leaves them exactly as they were too.
+    if (aisles !== undefined) await saveStoreAisles(row.id, aisles, trx);
+    const [store] = await withAisles([row], trx);
 
-  const [row] = await db
-    .update(stores)
-    .set({ ...parsed.data, updatedAt: new Date(), version: sql`${stores.version} + 1` })
-    .where(and(...whereConditions))
-    .returning();
+    if (!store) throw new Error("Failed to parse updated store");
 
-  if (!row) return null;
-
-  const validated = StoreSelectBaseSchema.safeParse(row);
-
-  if (!validated.success) throw new Error("Failed to parse updated store");
-
-  return validated.data;
+    return store;
+  });
 }
 
 export async function reorderStores(
-  storeUpdates: { id: string; version: number }[]
+  storeUpdates: { id: string; version: number }[],
+  householdId: string
 ): Promise<StoreDto[]> {
   return await db.transaction(async (trx) => {
-    const updatedStores: StoreDto[] = [];
+    const updatedRows: (typeof stores.$inferSelect)[] = [];
 
     for (let i = 0; i < storeUpdates.length; i++) {
       const storeUpdate = storeUpdates[i];
@@ -152,80 +187,74 @@ export async function reorderStores(
 
       const [row] = await trx
         .update(stores)
-        .set({ sortOrder: i, updatedAt: new Date(), version: sql`${stores.version} + 1` })
-        .where(and(eq(stores.id, storeUpdate.id), eq(stores.version, storeUpdate.version)))
+        // Renumbering is not an edit: the version stays, so a write queued on it still lands.
+        .set({ sortOrder: i, updatedAt: new Date() })
+        .where(householdRow(stores, householdId, storeUpdate.id, storeUpdate.version))
         .returning();
 
-      if (row) {
-        const validated = StoreSelectBaseSchema.safeParse(row);
-
-        if (!validated.success)
-          throw new Error(`Failed to parse reordered store (id=${storeUpdate.id})`);
-        updatedStores.push(validated.data);
-      }
+      if (row) updatedRows.push(row);
     }
 
-    return updatedStores;
+    return withAisles(updatedRows, trx);
   });
 }
 
 export async function deleteStore(
+  householdId: string,
   storeId: string,
   version: number,
   deleteGroceries: boolean,
   grocerySnapshot?: Array<{ id: string; version: number }>
-): Promise<{ deletedGroceryIds: string[]; storeDeleted: boolean; stale: boolean }> {
+): Promise<{
+  deletedGroceryIds: string[];
+  movedGroceries: GroceryDto[];
+  storeDeleted: boolean;
+  stale: boolean;
+}> {
   return await db.transaction(async (trx) => {
-    let deletedGroceryIds: string[] = [];
+    // It removes or moves several of the list's lines, so it waits for an add planning its merges.
+    await lockGroceryList(trx, householdId);
 
-    const [storeRow] = await trx
-      .select({ id: stores.id })
-      .from(stores)
-      .where(and(eq(stores.id, storeId), eq(stores.version, version)))
-      .limit(1);
+    let deletedGroceryIds: string[] = [];
+    const movedGroceries: GroceryDto[] = [];
+    const keepMoved = (rows: unknown[]) => {
+      for (const row of rows) movedGroceries.push(GrocerySelectBaseSchema.parse(row));
+    };
+
+    const theStore = householdRow(stores, householdId, storeId, version);
+    // The household's lines filed under the Store; another household's never are.
+    const filed = and(eq(groceries.storeId, storeId), eq(groceries.householdId, householdId));
+    const [storeRow] = await trx.select({ id: stores.id }).from(stores).where(theStore).limit(1);
 
     if (!storeRow) {
-      return { deletedGroceryIds, storeDeleted: false, stale: true };
+      return { deletedGroceryIds, movedGroceries, storeDeleted: false, stale: true };
     }
 
     if (grocerySnapshot && grocerySnapshot.length > 0) {
       if (deleteGroceries) {
-        for (const grocery of grocerySnapshot) {
-          const deleted = await trx
-            .delete(groceries)
-            .where(
-              and(
-                eq(groceries.id, grocery.id),
-                eq(groceries.version, grocery.version),
-                eq(groceries.storeId, storeId)
-              )
-            )
-            .returning({ id: groceries.id });
-
-          if (deleted.length > 0) {
-            deletedGroceryIds.push(grocery.id);
-          }
-        }
+        ({ deletedIds: deletedGroceryIds } = await deleteGroceriesAt(
+          trx,
+          householdId,
+          grocerySnapshot,
+          { condition: filed, remember: true }
+        ));
       } else {
         for (const grocery of grocerySnapshot) {
-          await trx
+          const moved = await trx
             .update(groceries)
             .set({ storeId: null, updatedAt: new Date(), version: sql`${groceries.version} + 1` })
-            .where(
-              and(
-                eq(groceries.id, grocery.id),
-                eq(groceries.version, grocery.version),
-                eq(groceries.storeId, storeId)
-              )
-            );
+            .where(and(householdRow(groceries, householdId, grocery.id, grocery.version), filed))
+            .returning();
+
+          keepMoved(moved);
         }
       }
 
       // Only delete store if it is empty after processing the snapshot
       const [remainingCount] = await trx
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)::int` })
         .from(groceries)
-        .where(eq(groceries.storeId, storeId));
+        .where(filed);
 
       const isEmpty = (remainingCount?.count ?? 0) === 0;
 
@@ -236,37 +265,36 @@ export async function deleteStore(
           .where(eq(ingredientStorePreferences.storeId, storeId));
 
         // Delete the store
-        const deletedStore = await trx
-          .delete(stores)
-          .where(and(eq(stores.id, storeId), eq(stores.version, version)))
-          .returning({ id: stores.id });
+        const deletedStore = await trx.delete(stores).where(theStore).returning({ id: stores.id });
 
         if (deletedStore.length === 0) {
-          return { deletedGroceryIds, storeDeleted: false, stale: true };
+          return { deletedGroceryIds, movedGroceries, storeDeleted: false, stale: true };
         }
       }
 
-      return { deletedGroceryIds, storeDeleted: isEmpty, stale: false };
+      return { deletedGroceryIds, movedGroceries, storeDeleted: isEmpty, stale: false };
     }
 
     // Legacy path (no snapshot): process all current groceries
     if (deleteGroceries) {
-      // Get grocery IDs before deleting
-      const groceryRows = await trx
-        .select({ id: groceries.id })
+      const current = await trx
+        .select({ id: groceries.id, version: groceries.version })
         .from(groceries)
-        .where(eq(groceries.storeId, storeId));
+        .where(filed);
 
-      deletedGroceryIds = groceryRows.map((g) => g.id);
-
-      // Delete groceries
-      await trx.delete(groceries).where(eq(groceries.storeId, storeId));
+      ({ deletedIds: deletedGroceryIds } = await deleteGroceriesAt(trx, householdId, current, {
+        condition: filed,
+        remember: true,
+      }));
     } else {
       // Set storeId to null for groceries in this store
-      await trx
-        .update(groceries)
-        .set({ storeId: null, updatedAt: new Date(), version: sql`${groceries.version} + 1` })
-        .where(eq(groceries.storeId, storeId));
+      keepMoved(
+        await trx
+          .update(groceries)
+          .set({ storeId: null, updatedAt: new Date(), version: sql`${groceries.version} + 1` })
+          .where(filed)
+          .returning()
+      );
     }
 
     // Delete ingredient preferences for this store
@@ -275,49 +303,52 @@ export async function deleteStore(
       .where(eq(ingredientStorePreferences.storeId, storeId));
 
     // Delete the store
-    const deletedStore = await trx
-      .delete(stores)
-      .where(and(eq(stores.id, storeId), eq(stores.version, version)))
-      .returning({ id: stores.id });
+    const deletedStore = await trx.delete(stores).where(theStore).returning({ id: stores.id });
 
     if (deletedStore.length === 0) {
-      return { deletedGroceryIds, storeDeleted: false, stale: true };
+      return { deletedGroceryIds, movedGroceries, storeDeleted: false, stale: true };
     }
 
-    return { deletedGroceryIds, storeDeleted: true, stale: false };
+    return { deletedGroceryIds, movedGroceries, storeDeleted: true, stale: false };
   });
 }
 
-export async function getStoreOwnerId(storeId: string): Promise<string | null> {
+/** The household a Store belongs to, for the household guard. */
+export async function getStoreHouseholdId(storeId: string): Promise<string | null> {
   const [row] = await db
-    .select({ userId: stores.userId })
+    .select({ householdId: stores.householdId })
     .from(stores)
     .where(eq(stores.id, storeId))
     .limit(1);
 
-  return row?.userId ?? null;
+  return row?.householdId ?? null;
 }
 
-export async function countGroceriesInStore(storeId: string): Promise<number> {
+/** Whether the household's Store exists; another household's is refused. */
+export async function ownStoreExists(householdId: string, storeId: string): Promise<boolean> {
+  return (await ownRowIds(stores, householdId, [storeId])).size > 0;
+}
+
+export async function countGroceriesInStore(storeId: string, householdId: string): Promise<number> {
   const [row] = await db
-    .select({ count: sql<number>`count(*)` })
+    .select({ count: sql<number>`count(*)::int` })
     .from(groceries)
-    .where(eq(groceries.storeId, storeId));
+    .where(and(eq(groceries.storeId, storeId), eq(groceries.householdId, householdId)));
 
   return row?.count ?? 0;
 }
 
 export async function getIngredientStorePreference(
-  userId: string,
-  normalizedName: string
+  householdId: string,
+  ingredientId: string
 ): Promise<IngredientStorePreferenceDto | null> {
   const [row] = await db
     .select()
     .from(ingredientStorePreferences)
     .where(
       and(
-        eq(ingredientStorePreferences.userId, userId),
-        eq(ingredientStorePreferences.normalizedName, normalizedName)
+        eq(ingredientStorePreferences.householdId, householdId),
+        eq(ingredientStorePreferences.ingredientId, ingredientId)
       )
     )
     .limit(1);
@@ -331,58 +362,53 @@ export async function getIngredientStorePreference(
   return parsed.data;
 }
 
-export async function listIngredientStorePreferences(
-  userId: string
-): Promise<IngredientStorePreferenceDto[]> {
-  const rows = await db
-    .select()
-    .from(ingredientStorePreferences)
-    .where(eq(ingredientStorePreferences.userId, userId));
+/** A store preference with the name of the Ingredient it is for. */
+type NamedPreference = IngredientStorePreferenceDto & { ingredientName: string };
 
-  const parsed = z.array(IngredientStorePreferenceSelectSchema).safeParse(rows);
+/** The household's store preferences, each with its Ingredient's name. */
+async function listNamedPreferences(householdId: string, tx: Db = db): Promise<NamedPreference[]> {
+  const rows = await tx
+    .select({ preference: ingredientStorePreferences, ingredientName: ingredients.name })
+    .from(ingredientStorePreferences)
+    .innerJoin(ingredients, eq(ingredients.id, ingredientStorePreferences.ingredientId))
+    .where(eq(ingredientStorePreferences.householdId, householdId));
+
+  const parsed = z
+    .array(IngredientStorePreferenceSelectSchema)
+    .safeParse(rows.map((row) => row.preference));
 
   if (!parsed.success) throw new Error("Failed to parse ingredient store preferences");
 
-  return parsed.data;
+  return parsed.data.map((preference, index) => ({
+    ...preference,
+    ingredientName: rows[index]!.ingredientName,
+  }));
 }
 
 /**
- * Get all ingredient store preferences for multiple users (household-level)
+ * Remember the Store a household sends an Ingredient to, one per household and
+ * Ingredient, so a preference for "milk" holds for "melk" (ADR-0037).
  */
-export async function listIngredientStorePreferencesForUsers(
-  userIds: string[]
-): Promise<IngredientStorePreferenceDto[]> {
-  if (!userIds.length) return [];
-
-  const rows = await db
-    .select()
-    .from(ingredientStorePreferences)
-    .where(inArray(ingredientStorePreferences.userId, userIds));
-
-  const parsed = z.array(IngredientStorePreferenceSelectSchema).safeParse(rows);
-
-  if (!parsed.success) throw new Error("Failed to parse ingredient store preferences");
-
-  return parsed.data;
-}
-
 export async function upsertIngredientStorePreference(
+  householdId: string,
   userId: string,
-  normalizedName: string,
+  ingredientId: string,
   storeId: string
 ): Promise<IngredientStorePreferenceDto> {
-  const input = { userId, normalizedName, storeId };
+  const input = { householdId, userId, ingredientId, storeId };
   const parsed = IngredientStorePreferenceInsertSchema.safeParse(input);
 
   if (!parsed.success) throw new Error("Invalid IngredientStorePreferenceInsertDto");
+  await assertOwnReferences(householdId, { storeIds: [storeId] });
 
   const [row] = await db
     .insert(ingredientStorePreferences)
     .values(parsed.data)
     .onConflictDoUpdate({
-      target: [ingredientStorePreferences.userId, ingredientStorePreferences.normalizedName],
+      target: [ingredientStorePreferences.householdId, ingredientStorePreferences.ingredientId],
       set: {
         storeId,
+        userId,
         updatedAt: new Date(),
         version: sql`${ingredientStorePreferences.version} + 1`,
       },
@@ -396,129 +422,42 @@ export async function upsertIngredientStorePreference(
   return validated.data;
 }
 
-export async function deleteIngredientStorePreference(
-  userId: string,
-  normalizedName: string
-): Promise<void> {
-  await db
-    .delete(ingredientStorePreferences)
-    .where(
-      and(
-        eq(ingredientStorePreferences.userId, userId),
-        eq(ingredientStorePreferences.normalizedName, normalizedName)
-      )
-    );
-}
-
-/**
- * Normalize an ingredient name for store preference matching
- */
-export function normalizeIngredientName(name: string): string {
-  return name.toLowerCase().trim().replace(/\s+/g, " ");
-}
-
-/**
- * Result type for fuzzy preference matching
- */
+/** Result type for fuzzy preference matching */
 export interface FuzzyPreferenceMatch {
   preference: IngredientStorePreferenceDto;
   score: number; // 0 = perfect match, higher = worse match
   isExactMatch: boolean;
-  isCurrentUser: boolean;
 }
 
 /**
- * Find the best matching store preference using fuzzy matching across household.
- *
- * Priority order:
- * 1. Current user exact match
- * 2. Other household member exact match
- * 3. Current user fuzzy match (best score)
- * 4. Other household member fuzzy match (best score)
- *
- * @param currentUserId - The ID of the user making the request
- * @param userIds - All household member IDs (including current user)
- * @param searchName - The ingredient name to search for (will be normalized)
- * @returns The best matching preference or null if no match above threshold
+ * Find the Store the household sends an Ingredient to: its preference for the
+ * Ingredient, else the best fuzzy match on the preferred Ingredients' names.
  */
 export async function findBestIngredientStorePreference(
-  currentUserId: string,
-  userIds: string[],
-  searchName: string
+  householdId: string,
+  ingredient: { id: string; name: string },
+  tx: Db = db
 ): Promise<FuzzyPreferenceMatch | null> {
-  if (!userIds.length || !searchName.trim()) return null;
+  if (!ingredient.name.trim()) return null;
 
-  const normalizedSearch = normalizeIngredientName(searchName);
-
-  // Get all preferences for household members
-  const allPreferences = await listIngredientStorePreferencesForUsers(userIds);
+  const allPreferences = await listNamedPreferences(householdId, tx);
 
   if (allPreferences.length === 0) return null;
 
-  // Step 1: Check for exact matches first (prioritize current user)
-  const currentUserExact = allPreferences.find(
-    (p) => p.userId === currentUserId && p.normalizedName === normalizedSearch
+  const strip = ({ ingredientName: _name, ...preference }: NamedPreference) => preference;
+  const exact = allPreferences.find((p) => p.ingredientId === ingredient.id);
+
+  if (exact) return { preference: strip(exact), score: 0, isExactMatch: true };
+
+  const [best] = new Fuse(allPreferences, FUSE_OPTIONS).search(
+    normalizePreferenceSearch(ingredient.name)
   );
 
-  if (currentUserExact) {
-    return {
-      preference: currentUserExact,
-      score: 0,
-      isExactMatch: true,
-      isCurrentUser: true,
-    };
-  }
+  if (!best) return null;
 
-  const otherUserExact = allPreferences.find(
-    (p) => p.userId !== currentUserId && p.normalizedName === normalizedSearch
-  );
+  return { preference: strip(best.item), score: best.score ?? 1, isExactMatch: false };
+}
 
-  if (otherUserExact) {
-    return {
-      preference: otherUserExact,
-      score: 0,
-      isExactMatch: true,
-      isCurrentUser: false,
-    };
-  }
-
-  // Step 2: No exact match, use fuzzy matching
-  const fuse = new Fuse(allPreferences, FUSE_OPTIONS);
-  const results = fuse.search(normalizedSearch);
-
-  if (results.length === 0) return null;
-
-  // Separate results by current user vs others
-  const currentUserMatches = results.filter((r) => r.item.userId === currentUserId);
-  const otherUserMatches = results.filter((r) => r.item.userId !== currentUserId);
-
-  // Prioritize current user's fuzzy match
-  if (currentUserMatches.length > 0) {
-    const best = currentUserMatches[0];
-
-    if (!best) return null;
-
-    return {
-      preference: best.item,
-      score: best.score ?? 1,
-      isExactMatch: false,
-      isCurrentUser: true,
-    };
-  }
-
-  // Fall back to best household member match
-  if (otherUserMatches.length > 0) {
-    const best = otherUserMatches[0];
-
-    if (!best) return null;
-
-    return {
-      preference: best.item,
-      score: best.score ?? 1,
-      isExactMatch: false,
-      isCurrentUser: false,
-    };
-  }
-
-  return null;
+function normalizePreferenceSearch(name: string): string {
+  return name.toLowerCase().trim().replace(/\s+/g, " ");
 }

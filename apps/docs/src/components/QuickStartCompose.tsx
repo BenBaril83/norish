@@ -1,25 +1,19 @@
 import React, { useEffect, useState } from "react";
 import CodeBlock from "@theme/CodeBlock";
 
-// Server-rendered placeholder. The real key is generated in the browser on
-// mount (and again on demand), so every page visit gets a unique MASTER_KEY
-// without ever sending one over the network.
-const PLACEHOLDER = "REPLACE_WITH_A_RANDOM_KEY";
+// Server-rendered placeholder. The real token is generated in the browser on
+// mount, so every page visit gets a unique Obscura token without ever sending
+// one over the network.
+const TOKEN_PLACEHOLDER = "REPLACE_WITH_A_RANDOM_TOKEN";
 
-function randomKey(): string {
-  if (typeof crypto === "undefined" || !crypto.getRandomValues) {
-    return PLACEHOLDER;
-  }
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
+/** Matches `openssl rand -hex 32`. */
+function randomToken(): string {
+  if (typeof crypto === "undefined" || !crypto.getRandomValues) return TOKEN_PLACEHOLDER;
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function composeFile(masterKey: string): string {
+function composeFile(obscuraToken: string): string {
   return `services:
   norish:
     image: norishapp/norish:latest
@@ -33,13 +27,13 @@ function composeFile(masterKey: string): string {
     environment:
       AUTH_URL: http://localhost:3000
       DATABASE_URL: postgres://postgres:norish@db:5432/norish
-      MASTER_KEY: ${masterKey}
-      CHROME_WS_ENDPOINT: ws://chrome-headless:3000
-      REDIS_URL: redis://redis:6379
+      OBSCURA_ENDPOINT: ws://obscura:9222
+      OBSCURA_CDP_TOKEN: ${obscuraToken}
+      VALKEY_URL: valkey://valkey:6379
       UPLOADS_DIR: /app/uploads
     depends_on:
       - db
-      - redis
+      - valkey
 
   db:
     image: postgres:17-alpine
@@ -52,43 +46,39 @@ function composeFile(masterKey: string): string {
     volumes:
       - db_data:/var/lib/postgresql/data
 
-  chrome-headless:
-    image: zenika/alpine-chrome:latest
-    container_name: chrome-headless
+  # Renders recipe pages for URL imports
+  obscura:
+    image: norishapp/obscura:0.2.7-norish.1
+    container_name: norish-obscura
     restart: unless-stopped
-    command:
-      - "--no-sandbox"
-      - "--disable-gpu"
-      - "--disable-dev-shm-usage"
-      - "--remote-debugging-address=0.0.0.0"
-      - "--remote-debugging-port=3000"
-      - "--headless"
+    environment:
+      OBSCURA_CDP_TOKEN: ${obscuraToken}
 
-  redis:
-    image: redis:8.4.0
-    container_name: norish-redis
+  valkey:
+    image: valkey/valkey:9
+    container_name: norish-valkey
     restart: unless-stopped
     volumes:
-      - redis_data:/data
+      - valkey_data:/data
 
 volumes:
   db_data:
   norish_data:
-  redis_data:`;
+  valkey_data:`;
 }
 
 export default function QuickStartCompose() {
   // Start from the placeholder so server and first client render match, then
-  // swap in a freshly generated key after mount.
-  const [masterKey, setMasterKey] = useState(PLACEHOLDER);
+  // swap in a freshly generated token after mount.
+  const [obscuraToken, setObscuraToken] = useState(TOKEN_PLACEHOLDER);
 
   useEffect(() => {
-    setMasterKey(randomKey());
+    setObscuraToken(randomToken());
   }, []);
 
   return (
     <CodeBlock language="yaml" title="docker-compose.yml">
-      {composeFile(masterKey)}
+      {composeFile(obscuraToken)}
     </CodeBlock>
   );
 }

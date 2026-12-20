@@ -1,25 +1,24 @@
-import Image from "next/image";
+import { asset } from "@/lib/assets";
 
 type BrandLogoProps = {
   className?: string;
   width?: number;
   height?: number;
-  priority?: boolean;
+  /** The paper-coloured wordmark, for the green band. */
+  cream?: boolean;
 };
 
 /**
  * Norish wordmark. Uses the same logo.svg shipped with the product (forest-green
- * #336640), which reads correctly on both light and dark surfaces. next/image
- * handles basePath prefixing automatically.
+ * #336640), which reads correctly on both light and dark surfaces.
  */
-export function BrandLogo({ className, width = 116, height = 31, priority }: BrandLogoProps) {
+export function BrandLogo({ className, width = 97, height = 26, cream = false }: BrandLogoProps) {
   return (
-    <Image
+    <img
       alt="Norish"
       className={className}
       height={height}
-      priority={priority}
-      src="/logo.svg"
+      src={asset(cream ? "/logo-cream.svg" : "/logo.svg")}
       width={width}
     />
   );

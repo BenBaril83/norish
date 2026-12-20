@@ -23,6 +23,7 @@ import type { VideoMetadata } from "@norish/api/video/types";
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import { MediaUnavailableError } from "@norish/api/video/errors";
 import { InstagramProcessor } from "@norish/api/video/processors/instagram";
+import { AIProviderError, AIResponseError } from "@norish/shared-server/ai/runtime/errors";
 
 /** Every boundary the processor reaches through, and nothing else. */
 const boundary = vi.hoisted(() => ({
@@ -36,7 +37,8 @@ const boundary = vi.hoisted(() => ({
   transcribe: vi.fn(),
   extractRecipeFromVideo: vi.fn(),
   extractRecipeWithAI: vi.fn(),
-  fetchViaPlaywright: vi.fn(),
+  fetchRenderedPage: vi.fn(),
+  judgeRecipe: vi.fn(),
 }));
 
 vi.mock("@norish/api/video/yt-dlp", () => ({
@@ -62,7 +64,8 @@ vi.mock("@norish/api/video/normalizer", () => ({
 vi.mock("@norish/api/parser/recipe-extraction", () => ({
   extractRecipeWithAI: boundary.extractRecipeWithAI,
 }));
-vi.mock("@norish/api/parser/fetch", () => ({ fetchViaPlaywright: boundary.fetchViaPlaywright }));
+vi.mock("@norish/api/parser/fetch", () => ({ fetchRenderedPage: boundary.fetchRenderedPage }));
+vi.mock("@norish/api/parser/import-triage", () => ({ judgeRecipe: boundary.judgeRecipe }));
 vi.mock("@norish/api/video/cleanup", () => ({ cleanupFile: vi.fn() }));
 vi.mock("@norish/shared-server/logger", () => ({
   videoLogger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -70,6 +73,7 @@ vi.mock("@norish/shared-server/logger", () => ({
 
 const URL_UNDER_TEST = "https://www.instagram.com/reel/ABC123/";
 const RECIPE_ID = "recipe-1";
+const HOUSEHOLD = ["Breakfast", "Lunch", "Dinner", "Snack", "Drinks"];
 
 /** A caption long enough to clear the image-post floor but not the video one. */
 const SHORT_CAPTION = "A quick pasta with garlic, chilli and a lot of good olive oil.";
@@ -90,11 +94,23 @@ function metadata(over: Partial<VideoMetadata>): VideoMetadata {
 
 /** A fresh recipe per call - the processor writes images onto what it gets. */
 function recipe(): FullRecipeInsertDTO {
-  return { name: "Pasta" } as FullRecipeInsertDTO;
+  return {
+    name: "Pasta",
+    steps: [{ step: "Boil the pasta.", systemUsed: "metric", order: 0 }],
+  } as FullRecipeInsertDTO;
+}
+
+/** What a caption that lists only the ingredients extracts to. */
+function steplessRecipe(): FullRecipeInsertDTO {
+  return { name: "Caption pasta", steps: [] } as FullRecipeInsertDTO;
 }
 
 function process() {
-  return new InstagramProcessor().process({ url: URL_UNDER_TEST, recipeId: RECIPE_ID });
+  return new InstagramProcessor().process({
+    url: URL_UNDER_TEST,
+    recipeId: RECIPE_ID,
+    householdCategories: HOUSEHOLD,
+  });
 }
 
 /** The media downloads and converts cleanly. */
@@ -110,9 +126,10 @@ function mediaIsAvailable() {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
   mediaIsAvailable();
   boundary.downloadImage.mockResolvedValue("recipes/recipe-1/thumb.jpg");
+  // No Decision Model: import triage has no opinion and the length rules stand.
+  boundary.judgeRecipe.mockResolvedValue(null);
 });
 
 describe("a post yt-dlp reports a video stream for", () => {
@@ -154,6 +171,32 @@ describe("a post yt-dlp reports no video stream for", () => {
     expect(boundary.validateVideoLength).not.toHaveBeenCalled();
     expect(boundary.downloadVideo).not.toHaveBeenCalled();
   });
+
+  it("asks yt-dlp to answer for a post with no video formats (#762)", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "absent", description: SHORT_CAPTION })
+    );
+    boundary.extractRecipeWithAI.mockResolvedValue(recipe());
+
+    await process();
+
+    expect(boundary.getVideoMetadata).toHaveBeenCalledWith(expect.any(String), undefined, {
+      photoPosts: true,
+    });
+  });
+
+  it("checks a carousel video's length with the same probe, so its photo slide cannot fail it", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: LONG_CAPTION })
+    );
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    await process();
+
+    expect(boundary.validateVideoLength).toHaveBeenCalledWith(expect.any(String), undefined, {
+      photoPosts: true,
+    });
+  });
 });
 
 describe("an Unclassified Post", () => {
@@ -173,7 +216,7 @@ describe("an Unclassified Post", () => {
     boundary.getVideoMetadata.mockResolvedValue(metadata({ videoStream: "unknown" }));
     boundary.downloadVideo.mockRejectedValue(new MediaUnavailableError("Video unavailable"));
     boundary.downloadVideoAudio.mockRejectedValue(new MediaUnavailableError("Video unavailable"));
-    boundary.fetchViaPlaywright.mockResolvedValue(
+    boundary.fetchRenderedPage.mockResolvedValue(
       `<meta property="og:description" content="${SHORT_CAPTION}" />`
     );
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
@@ -189,7 +232,7 @@ describe("an Unclassified Post", () => {
     boundary.validateVideoLength.mockRejectedValue(
       new MediaUnavailableError("Video exceeds maximum length of 2:00 (actual: 9:13)")
     );
-    boundary.fetchViaPlaywright.mockResolvedValue(
+    boundary.fetchRenderedPage.mockResolvedValue(
       `<meta property="og:description" content="${SHORT_CAPTION}" />`
     );
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
@@ -214,5 +257,210 @@ describe("an Unclassified Post", () => {
 
     await expect(process()).rejects.toThrow("AI provider returned an error");
     expect(boundary.extractRecipeWithAI).not.toHaveBeenCalled();
+  });
+});
+
+describe("a caption extraction that fails (#645)", () => {
+  beforeEach(() => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: LONG_CAPTION })
+    );
+    boundary.downloadVideoAudio.mockResolvedValue("/tmp/a.mp3");
+    boundary.transcribe.mockResolvedValue("first, boil the water");
+  });
+
+  it("fails the import without transcribing when the AI provider refused", async () => {
+    const rateLimited = new AIProviderError("The AI provider rate-limited the request.", {
+      retryable: true,
+    });
+
+    boundary.extractRecipeFromVideo.mockRejectedValue(rateLimited);
+
+    await expect(process()).rejects.toBe(rateLimited);
+    expect(boundary.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("falls back to transcription when the caption held no usable recipe", async () => {
+    boundary.extractRecipeFromVideo
+      .mockRejectedValueOnce(new AIResponseError("missing required fields"))
+      .mockResolvedValueOnce(recipe());
+
+    await expect(process()).resolves.toMatchObject({ name: "Pasta" });
+    expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
+  });
+});
+
+describe("a caption recipe without steps", () => {
+  beforeEach(() => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: LONG_CAPTION })
+    );
+    boundary.downloadVideoAudio.mockResolvedValue("/tmp/a.mp3");
+    boundary.transcribe.mockResolvedValue("first, boil the water");
+  });
+
+  it("transcribes the video for its method", async () => {
+    boundary.extractRecipeFromVideo
+      .mockResolvedValueOnce(steplessRecipe())
+      .mockResolvedValueOnce(recipe());
+
+    await expect(process()).resolves.toMatchObject({
+      name: "Pasta",
+      videos: [{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }],
+    });
+    expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
+  });
+
+  it("keeps the caption recipe when the transcript has no steps either", async () => {
+    boundary.extractRecipeFromVideo
+      .mockResolvedValueOnce(steplessRecipe())
+      .mockResolvedValueOnce({ name: "Spoken pasta", steps: [] } as FullRecipeInsertDTO);
+
+    await expect(process()).resolves.toMatchObject({ name: "Caption pasta" });
+  });
+
+  it("keeps the caption recipe when transcription fails", async () => {
+    boundary.extractRecipeFromVideo.mockResolvedValueOnce(steplessRecipe());
+    boundary.transcribe.mockRejectedValue(new Error("Transcription provider unreachable"));
+
+    await expect(process()).resolves.toMatchObject({
+      name: "Caption pasta",
+      videos: [{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }],
+    });
+  });
+});
+
+describe("import triage with a Decision Model", () => {
+  it("refuses a photo post whose caption the Decision Model is sure holds no recipe, with the existing message", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "absent", description: LONG_CAPTION })
+    );
+    boundary.fetchRenderedPage.mockResolvedValue("");
+    boundary.judgeRecipe.mockResolvedValue("no");
+
+    await expect(process()).rejects.toThrow(
+      "Instagram image posts are only supported if the caption contains a recipe"
+    );
+    expect(boundary.judgeRecipe).toHaveBeenCalledWith(LONG_CAPTION.trim());
+    expect(boundary.extractRecipeWithAI).not.toHaveBeenCalled();
+  });
+
+  it("imports a photo post from a short caption the Decision Model says holds a recipe", async () => {
+    const terse = "Toast. Butter. Jam.";
+
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "absent", description: terse })
+    );
+    boundary.judgeRecipe.mockResolvedValue("yes");
+    boundary.extractRecipeWithAI.mockResolvedValue(recipe());
+
+    const result = await process();
+
+    expect(result.name).toBe("Pasta");
+    // Long enough by the Decision's word: the post is not rendered for more.
+    expect(boundary.fetchRenderedPage).not.toHaveBeenCalled();
+    expect(boundary.extractRecipeWithAI).toHaveBeenCalledWith(terse, RECIPE_ID, {
+      url: URL_UNDER_TEST,
+      householdCategories: HOUSEHOLD,
+    });
+  });
+
+  it("extracts a video post from a short caption the Decision Model says holds a recipe, before any transcription", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: SHORT_CAPTION })
+    );
+    boundary.judgeRecipe.mockResolvedValue("yes");
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    const result = await process();
+
+    expect(result.videos).toEqual([{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }]);
+    expect(boundary.extractRecipeFromVideo).toHaveBeenCalledWith(
+      SHORT_CAPTION,
+      expect.anything(),
+      RECIPE_ID,
+      URL_UNDER_TEST,
+      HOUSEHOLD
+    );
+    expect(boundary.downloadVideoAudio).not.toHaveBeenCalled();
+    expect(boundary.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("transcribes a video post whose long caption the Decision Model is sure holds no recipe", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: LONG_CAPTION })
+    );
+    boundary.judgeRecipe.mockResolvedValue("no");
+    boundary.downloadVideoAudio.mockResolvedValue("/tmp/a.mp3");
+    boundary.transcribe.mockResolvedValue("first, boil the water");
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    await process();
+
+    expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
+    expect(boundary.extractRecipeFromVideo).toHaveBeenCalledTimes(1);
+    expect(boundary.extractRecipeFromVideo.mock.calls[0]?.[0]).toContain("first, boil the water");
+  });
+
+  it("transcribes a video post whose short caption triage found unclear: only a clear yes skips the audio", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: SHORT_CAPTION })
+    );
+    boundary.judgeRecipe.mockResolvedValue("unclear");
+    boundary.downloadVideoAudio.mockResolvedValue("/tmp/a.mp3");
+    boundary.transcribe.mockResolvedValue("first, boil the water");
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    await process();
+
+    // Unclear leaves the length rule in charge, and a short caption never
+    // paid for an extraction before the audio under that rule.
+    expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
+    expect(boundary.extractRecipeFromVideo).toHaveBeenCalledTimes(1);
+  });
+
+  it("extracts from a long caption triage found unclear, as the length rule always did", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: LONG_CAPTION })
+    );
+    boundary.judgeRecipe.mockResolvedValue("unclear");
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    await process();
+
+    expect(boundary.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("asks triage about a video's caption once, and reads the audio-failure fallback off the same verdict", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: SHORT_CAPTION })
+    );
+    boundary.judgeRecipe.mockResolvedValue("unclear");
+    boundary.downloadVideoAudio.mockRejectedValue(new Error("no audio stream"));
+    boundary.extractRecipeWithAI.mockResolvedValue(recipe());
+
+    const result = await process();
+
+    expect(result.name).toBe("Pasta");
+    expect(boundary.judgeRecipe).toHaveBeenCalledTimes(1);
+    expect(boundary.extractRecipeWithAI).toHaveBeenCalledWith(SHORT_CAPTION, RECIPE_ID, {
+      url: URL_UNDER_TEST,
+      householdCategories: HOUSEHOLD,
+    });
+  });
+
+  it("keeps the length rules when triage has no opinion", async () => {
+    boundary.getVideoMetadata.mockResolvedValue(
+      metadata({ videoStream: "present", duration: 47, description: SHORT_CAPTION })
+    );
+    boundary.judgeRecipe.mockResolvedValue(null);
+    boundary.downloadVideoAudio.mockResolvedValue("/tmp/a.mp3");
+    boundary.transcribe.mockResolvedValue("first, boil the water");
+    boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
+
+    await process();
+
+    // A short caption is not tried first without a Decision, as before.
+    expect(boundary.transcribe).toHaveBeenCalled();
   });
 });

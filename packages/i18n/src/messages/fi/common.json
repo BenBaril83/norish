@@ -1,0 +1,381 @@
+{
+  "actions": {
+    "save": "Tallenna",
+    "cancel": "Peruuta",
+    "delete": "Poista",
+    "duplicate": "Monista",
+    "edit": "Muokkaa",
+    "create": "Luo",
+    "add": "Lisää",
+    "remove": "Poista",
+    "close": "Sulje",
+    "apply": "Käytä",
+    "reset": "Nollaa",
+    "clear": "Tyhjennä",
+    "selectAll": "Valitse kaikki",
+    "deselectAll": "Poista kaikki valinnat",
+    "confirm": "Vahvista",
+    "back": "Takaisin",
+    "next": "Seuraava",
+    "done": "Valmis",
+    "retry": "Yritä uudelleen",
+    "submit": "Lähetä",
+    "search": "Hae",
+    "filter": "Suodata",
+    "sort": "Järjestä",
+    "import": "Tuo",
+    "aiImport": "Tekoälytuonti",
+    "importWithAI": "Tuo tekoälyllä",
+    "goHome": "Etusivulle",
+    "test": "Testaa",
+    "format": "Muotoile",
+    "saveChanges": "Tallenna muutokset"
+  },
+  "secret": {
+    "reveal": "Näytä salaisuus",
+    "hide": "Piilota salaisuus",
+    "clear": "Poista tallennettu arvo",
+    "keepsCurrent": "Jätä tyhjäksi, niin tallennettu arvo säilyy."
+  },
+  "status": {
+    "loading": "Ladataan...",
+    "saving": "Tallennetaan...",
+    "error": "Virhe",
+    "success": "Onnistui",
+    "noResults": "Tuloksia ei löytynyt",
+    "changing": "Vaihdetaan…",
+    "copied": "Kopioitu"
+  },
+  "filters": {
+    "title": "Suodattimet",
+    "search": "Haku",
+    "searchIn": "Hae kohteista",
+    "sort": "Järjestys",
+    "mode": "Tila",
+    "modeAll": "Kaikki",
+    "modeAny": "Mikä tahansa",
+    "tags": "Tunnisteet",
+    "searchTags": "Hae tunnisteita",
+    "favoritesAndRating": "Suosikit ja arvosana",
+    "favorites": "Suosikit",
+    "pantry": "Ruokakomero",
+    "pantryOnly": "Ainekset kotona",
+    "cookingTime": "Valmistusaika",
+    "cookingTimeUnder15": "<15 min",
+    "cookingTimeUnder30": "<30 min",
+    "cookingTimeUnder60": "<60 min",
+    "cookingTimeUnder120": "<120 min",
+    "from": "Keneltä",
+    "categories": "Kategoriat",
+    "sortByTitle": "Nimi",
+    "sortByDate": "Päivämäärä",
+    "clearFilters": "Tyhjennä suodattimet",
+    "minRating": "Vähimmäisarvosana",
+    "minRatingStars": "Vähintään {count}/5"
+  },
+  "time": {
+    "minutes": "min",
+    "hours": "t"
+  },
+  "validation": {
+    "required": "Tämä kenttä on pakollinen",
+    "invalidUrl": "Anna kelvollinen verkko-osoite",
+    "invalidEmail": "Anna kelvollinen sähköpostiosoite"
+  },
+  "errors": {
+    "operationFailed": "Toiminto epäonnistui",
+    "nameCannotBeEmpty": "Nimi ei voi olla tyhjä",
+    "technicalDetails": "Jokin meni pieleen. Tekniset tiedot löytyvät selaimen konsolista.",
+    "noAnswer": "Palvelin ei vastannut. Yritä uudelleen.",
+    "notInDemo": "Ei käytettävissä demossa.",
+    "demoRateLimited": "Liian monta muutosta, yritä myöhemmin uudelleen."
+  },
+  "slots": {
+    "breakfast": "Aamiainen",
+    "lunch": "Lounas",
+    "dinner": "Päivällinen",
+    "snack": "Välipala",
+    "chooseSlot": "Valitse ateria"
+  },
+  "connection": {
+    "connecting": "Yhdistetään Norishiin...",
+    "live": "Yhteydessä",
+    "offline": "Offline-tilassa",
+    "openDetails": "Yhteyden tiedot"
+  },
+  "language": {
+    "title": "Kieli"
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Nora on ymmällään.",
+    "message": "Hän nuuskii ympäriinsä löytääkseen, minne halusit mennä.",
+    "imageAlt": "Nora näyttää hämmentyneeltä",
+    "shareLink": "Tämä linkki ei enää toimi."
+  },
+  "errorPage": {
+    "title": "Jokin meni pieleen.",
+    "message": "Norish kohtasi virheen tällä sivulla.",
+    "retry": "Yritä uudelleen"
+  },
+  "import": {
+    "url": {
+      "title": "Tuo resepti",
+      "label": "Reseptin osoite",
+      "placeholder": "https://example.com/oma-resepti",
+      "failed": "Reseptin tuonti epäonnistui",
+      "failedWithAI": "Reseptin tuonti tekoälyllä epäonnistui"
+    },
+    "clipboard": {
+      "title": "Tuodaanko resepti kopioimastasi linkistä?"
+    },
+    "paste": {
+      "title": "Tuo liittämällä",
+      "label": "Reseptin teksti tai JSON-LD",
+      "placeholder": "Liitä resepti (vapaa teksti) tai JSON-LD tähän...",
+      "characters": "{count} / {max} merkkiä",
+      "tooLarge": "Liitetty teksti on liian pitkä",
+      "maxCharacters": "Enintään {max} merkkiä reseptiä kohden",
+      "importing": "Tuodaan reseptiä...",
+      "importingWithAI": "Tuodaan reseptiä tekoälyllä...",
+      "inProgress": "Tuonti on kesken, odota hetki...",
+      "failed": "Tuonti epäonnistui"
+    },
+    "image": {
+      "title": "Tuo kuvasta",
+      "dropzone": "Pudota kuvat tähän tai selaa napsauttamalla",
+      "paste": "liittääksesi",
+      "formats": "Tukee JPG-, PNG-, WebP- ja PDF-muotoja. Enintään 10 Mt tiedostoa kohden.",
+      "invalidType": "Virheellinen tiedostotyyppi",
+      "notSupported": "{name} ei ole tuettu kuvamuoto",
+      "tooLarge": "Tiedosto on liian suuri",
+      "exceeds": "{name} ylittää 10 Mt:n rajan",
+      "tooMany": "Liian monta tiedostoa",
+      "maxFiles": "Enintään {max} tiedostoa sallittu",
+      "importing": "Tuodaan reseptiä kuvista...",
+      "analyzing": "Analysoidaan kuviasi, odota hetki...",
+      "failed": "Tuonti epäonnistui",
+      "selectedCount": "{count} kuvaa valittu – ne yhdistetään yhdeksi reseptiksi",
+      "library": "Kirjasto"
+    },
+    "menu": {
+      "description": "Tuo osoitteesta, skannaa kuva tai aloita tyhjästä."
+    }
+  },
+  "formatting": {
+    "title": "Muotoiluvinkit",
+    "heading": "Aloita rivi merkillä <strong>#</strong>, niin siitä tulee otsikko",
+    "bold": "Ympäröi teksti <strong>**kahdella tähdellä**</strong>, niin se lihavoituu",
+    "recipeLink": "Kirjoita <strong>/reseptin nimi</strong> linkittääksesi toiseen reseptiin",
+    "ingredientMention": "Kirjoita <strong>@</strong> liittääksesi ainesosan työvaiheeseen – sana tulee lauseeseesi ja linkki näkyy merkkinä sen alapuolella",
+    "helpAriaLabel": "Muotoiluohje"
+  },
+  "tagInput": {
+    "placeholder": "Kirjoita tunnisteita välilyönnillä eroteltuina..."
+  },
+  "recurrence": {
+    "title": "Toisto",
+    "frequency": "Toistoväli",
+    "interval": "Väli",
+    "onDay": "Päivänä",
+    "daily": "Päivittäin",
+    "weekly": "Viikoittain",
+    "monthly": "Kuukausittain",
+    "yearly": "Vuosittain",
+    "day": "päivä",
+    "days": "päivää",
+    "week": "viikko",
+    "weeks": "viikkoa",
+    "month": "kuukausi",
+    "months": "kuukautta",
+    "year": "vuosi",
+    "years": "vuotta",
+    "next": "Seuraava:",
+    "everyDay": "{interval, plural, =1 {Joka päivä} =2 {Joka toinen päivä} other {# päivän välein}}",
+    "everyWeek": "{interval, plural, =1 {Joka viikko} =2 {Joka toinen viikko} other {# viikon välein}}",
+    "everyMonth": "{interval, plural, =1 {Joka kuukausi} =2 {Joka toinen kuukausi} other {# kuukauden välein}}",
+    "everyYear": "{interval, plural, =1 {Joka vuosi} =2 {Joka toinen vuosi} other {# vuoden välein}}",
+    "onWeekday": "{repeat} {weekday}",
+    "today": "tänään",
+    "tomorrow": "huomenna",
+    "weekdays": {
+      "sun": "Su",
+      "mon": "Ma",
+      "tue": "Ti",
+      "wed": "Ke",
+      "thu": "To",
+      "fri": "Pe",
+      "sat": "La"
+    },
+    "weekdaysFull": {
+      "0": "sunnuntaina",
+      "1": "maanantaina",
+      "2": "tiistaina",
+      "3": "keskiviikkona",
+      "4": "torstaina",
+      "5": "perjantaina",
+      "6": "lauantaina"
+    }
+  },
+  "badges": {
+    "new": "Uusi"
+  },
+  "timer": {
+    "done": "Valmis",
+    "paused": "Tauolla",
+    "done_action": "Valmis",
+    "one": "Ajastin",
+    "other": "Ajastimet",
+    "label_one": "1 ajastin",
+    "label_other": "{count} ajastinta",
+    "notification_body": "Ajastin päättyi",
+    "notifications_disabled": "Ilmoitukset ovat pois käytöstä",
+    "notifications_disabled_hint": "Ota ilmoitukset käyttöön selaimesi asetuksissa, niin saat hälytyksen kun ajastin päättyy taustalla.",
+    "more": "+{count} lisää"
+  },
+  "offlineStatus": {
+    "title": "Yhteys ja offline-tila",
+    "connection": {
+      "heading": "Yhteys",
+      "live": "Yhteydessä",
+      "offline": "Offline-tilassa",
+      "forced": "Offline (pakotettu)",
+      "liveDescription": "Yhteys Norishiin on muodostettu. Muutokset synkronoituvat sitä mukaa kun teet niitä.",
+      "offlineDescription": "Norishia ei tavoiteta. Näytetään välimuistin tiedot; muutokset jonotetaan ja synkronoidaan kun yhteys palaa.",
+      "forcedDescription": "Offline-tila on pakotettu kehitystä varten. Palvelin on tavoitettavissa, mutta jokainen pyyntö estetään.",
+      "devBadge": "dev"
+    },
+    "cache": {
+      "heading": "Offline-välimuisti",
+      "recipes": "Reseptit",
+      "cookbooks": "Keittokirjat",
+      "groceries": "Ostokset",
+      "stores": "Kaupat",
+      "planned": "Tämä viikko",
+      "dataAge": "Tiedot ajalta {when}",
+      "dataAgeUnknown": "Ei vielä haettu",
+      "wipe": "Tyhjennä välimuisti",
+      "wipeConfirmBody": "Poistetaanko reseptiesi, ostostesi, kauppojesi ja suunnitelmasi offline-kopio? Jonossa olevat muutokset säilyvät.",
+      "wipeConfirmOfflineBody": "Olet offline-tilassa – tyhjentäminen ei jätä nyt mitään näytettäväksi ennen kuin yhteys palaa. Jonossa olevat muutokset säilyvät.",
+      "wipeConfirm": "Tyhjennä",
+      "wipeCancel": "Säilytä"
+    },
+    "outbox": {
+      "heading": "Jonossa olevat muutokset",
+      "empty": "Jonossa ei ole mitään – kaikki on synkronoitu.",
+      "pending": "{count, plural, =0 {Ei odottavia muutoksia} one {# muutos odottaa} other {# muutosta odottaa}}",
+      "syncing": "{count, plural, =0 {Synkronoidaan} one {Synkronoidaan # muutos} other {Synkronoidaan # muutosta}}",
+      "syncNow": "Synkronoi nyt",
+      "retryAll": "Yritä kaikkia uudelleen",
+      "otherHousehold": "Jotkin muutokset tehtiin toiselle kotitaloudelle. ”Yritä kaikkia uudelleen” lähettää ne kotitalouteen, jossa olet nyt.",
+      "discardAll": "Hylkää kaikki",
+      "discardConfirmBody": "{count, plural, one {Hylätäänkö # jonossa oleva muutos pysyvästi? Sitä ei lähetetä.} other {Hylätäänkö # jonossa olevaa muutosta pysyvästi? Niitä ei lähetetä.}}",
+      "discardConfirm": "Hylkää",
+      "discardCancel": "Säilytä",
+      "status": {
+        "pending": "Synkronoidaan",
+        "parked": "Vaatii huomiota",
+        "conflicted": "Ristiriita"
+      }
+    },
+    "devToggle": {
+      "heading": "Kehittäjä",
+      "force": "Pakota offline-tila",
+      "description": "Estää palvelinyhteyden offline-toiminnallisuuden testaamiseksi. Vain kehitysversioissa.",
+      "on": "Päällä",
+      "off": "Pois"
+    }
+  },
+  "offlineFallback": {
+    "title": "Norakin on offline-tilassa.",
+    "body": "Tätä sivua ei ole tallennettu offline-käyttöön – äskettäin avaamasi sivut ovat yhä täällä.",
+    "backOnlineTitle": "Nora löysi yhteyden!",
+    "backOnlineBody": "Norish on taas tavoitettavissa – kokeile ladata tämä sivu.",
+    "retry": "Yritä uudelleen",
+    "home": "Avaa Norish"
+  },
+  "queuedOffline": {
+    "title": "Olet offline-tilassa",
+    "description": "Jonossa – Norish viimeistelee tämän automaattisesti, kun yhteys palaa."
+  },
+  "changedElsewhere": {
+    "title": "Ei tallennettu: sitä muutettiin ensin muualla"
+  },
+  "lateAnswer": {
+    "title": "Palvelin vastasi myöhässä: se onnistui sittenkin."
+  },
+  "storageUnavailable": {
+    "title": "Tallennustila ei ole käytettävissä",
+    "description": "Norish ei voinut lukea tämän iPhonen avainnippua.",
+    "badgeLabel": "Tallennustila ei ole käytettävissä. Toista napauttamalla."
+  },
+  "aiKeyRejected": {
+    "title": "Tekoälyavain lakkasi toimimasta",
+    "description": "Palvelu on hylännyt kohteen {blocks} API-avaimen {since} alkaen. Tallenna uusi avain, jotta nämä tekoälytoiminnot toimivat taas.",
+    "openSettings": "Avaa asetukset"
+  },
+  "household": {
+    "adminTransferred": "Ylläpito siirrettiin käyttäjälle {name}",
+    "unknownMember": "Tuntematon",
+    "removedTitle": "Poistettu kotitaloudesta",
+    "removedDescription": "Ylläpitäjä poisti sinut kotitaloudesta.",
+    "renameRefused": "Kotitaloutta ei nimetty uudelleen.",
+    "joinRefused": {
+      "invalidCode": "Liittymiskoodi ei ole kelvollinen.",
+      "expired": "Liittymiskoodi on vanhentunut. Pyydä uusi.",
+      "alreadyMember": "Olet jo tässä kotitaloudessa.",
+      "shared": "Poistu ensin kotitaloudestasi liittyäksesi toiseen.",
+      "busy": "Kotitaloutta muutettiin juuri silloin. Yritä uudelleen.",
+      "tooManyTries": "Liian monta liittymiskoodiyritystä. Yritä myöhemmin uudelleen."
+    },
+    "shares": {
+      "accepted": "Jako hyväksytty",
+      "refused": {
+        "gone": "Tämä kutsu ei enää toimi.",
+        "used": "Tämä kutsu on jo käytetty.",
+        "expired": "Tämä kutsu on vanhentunut.",
+        "own": "Tämä kutsu on tästä kotitaloudesta.",
+        "already": "Tämä kotitalous jakaa jo kanssanne.",
+        "notAdmin": "Vain kotitalouden ylläpitäjä voi hyväksyä."
+      },
+      "failed": {
+        "create": "Jakoa ei luotu.",
+        "invite": "Uutta kutsulinkkiä ei luotu.",
+        "change": "Jakoa ei muutettu.",
+        "extend": "Jakoa ei jatkettu.",
+        "end": "Jakoa ei lopetettu.",
+        "accept": "Jakoa ei hyväksytty."
+      },
+      "what": {
+        "recipes": "Reseptit",
+        "mealPlan": "Ateriasuunnitelma"
+      },
+      "durations": {
+        "1day": "1 päivä",
+        "1week": "1 viikko",
+        "1month": "1 kuukausi",
+        "1year": "1 vuosi",
+        "forever": "Ikuisesti"
+      },
+      "until": "{date, date, medium} asti",
+      "hoursLeft": "{hours} t jäljellä",
+      "expired": "Vanhentunut"
+    }
+  },
+  "photos": {
+    "pickFailedTitle": "Kuvan valinta epäonnistui",
+    "pickFailedMessage": "Yritä uudelleen tai valitse toinen kuva.",
+    "cameraDeniedTitle": "Kameran käyttö on pois päältä",
+    "cameraDeniedMessage": "Salli kameran käyttö Asetuksissa, jotta voit ottaa kuvan.",
+    "openSettings": "Avaa asetukset"
+  },
+  "links": {
+    "openInApp": "Avaa sovelluksessa",
+    "otherServer": "Tämä linkki kuuluu toiselle palvelimelle.",
+    "offline": "Tämä linkki tarvitsee yhteyden"
+  },
+  "completions": {
+    "label": "Täydennykset",
+    "fill": "Täydennä {text}"
+  }
+}

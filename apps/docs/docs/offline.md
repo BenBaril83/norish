@@ -1,63 +1,40 @@
 ---
 sidebar_position: 3
 title: Use Norish offline
-description: What stays available when Norish cannot reach your server, how queued changes sync, and how to inspect offline status.
+description: Using Norish offline.
 ---
 
 # Use Norish offline
 
-The Norish web app keeps an Offline Cache on your device so core functionality
-keeps working when your server is unreachable. It refreshes the set in
-the background while the app is Live.
-
-The offline cache includes:
-
-- your 50 most recent recipes in full, including each recipe's main photo
-- groceries, recurring groceries, and stores
-- the calendar's initial window
-
-Recipes that are not cached, or pages that do not support offline use,
-an explicit unavailable screen is shown.
+In the web app, you can open your 50 most recent recipes, your cookbooks,
+your groceries and stores, and the calendar around today. Other pages you
+opened may stay available until you close the app.
 
 ![The offline unavailable screen](/img/screenshots/offline-unavailable.png)
 
-Slow networks are bounded the same way as lost ones: if your server has not
-answered a page load within five seconds, norish will use the cache until the page is loaded.
+## Seeing what is stored
 
-## Check connection and offline status
-
-Open the user menu and select the **Live** or **Offline** indicator at the
-bottom. The **Connection & offline** view shows whether Norish can reach your
-server, what the Offline Cache contains, and whether any changes are waiting.
+In the user menu, select **Live** or **Offline** to see what this browser saved.
 
 ![Connection and offline status in Norish](/img/screenshots/offline-status-modal.png)
 
-**Clear cached data** removes the local Offline Cache but keeps Queued changes.
-If you clear it while Offline, cached views remain unavailable until Norish is
-Live and refreshes the cache.
+**Clear cached data** frees up space and keeps changes waiting to sync.
 
-## Make changes while Offline
+## Changes made offline
 
-Supported changes are saved durably in the Outbox before Norish reports them as
-**Queued**. Recovery replays them in order when the server becomes reachable;
-you do not need to keep the page open or retry each action yourself.
+Norish queues offline changes and sends them when the server is reachable. You can close the page in the meantime.
 
-The status view distinguishes three Outbox states:
+- **Syncing**. Norish is sending the change or waiting to send it.
+- **Needs attention**. Norish stopped retrying after several failures.
+- **Conflict**. The item changed on the server first. Check it before retrying.
 
-- **Syncing** — waiting to replay or currently replaying;
-- **Needs attention** — retries were exhausted and the change is Parked; and
-- **Conflict** — server state changed first, so review and reapply the change if
-  it is still wanted.
+Use **Sync now** to send queued changes, **Retry all** to retry failures and
+conflicts, or **Discard all** to delete every unsent change.
 
-Use **Sync now** after the connection returns; under normal circumstances the system will do the try for you. **Retry all** retries Parked or conflicted work. **Discard all** permanently removes every queued change.
+When your household changes, the app removes saved data from your former household. A change made offline for that household is not sent automatically to your new household. On web, it appears as not synced. **Retry all** sends it to your current household.
 
 ## Accounts and shared devices
 
-The Offline Cache and Outbox are scoped to the signed-in account on that
-browser. Switching accounts immediately hides the previous account's cached
-data. Its queued changes stay dormant and can replay only after that account
-signs in again.
-
-Signing out with unsynced work asks for confirmation. Cancelling keeps the
-session and local data; confirming discards the queued changes and clears that
-account's Offline Cache from the device.
+Sign out while online. Signing out clears saved data and discards unsent
+changes. If your session expires, sign back in with the same account to sync
+any changes still waiting.

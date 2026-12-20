@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { TimerChip } from "@/components/recipe/timer-chip";
+import { TimerChip } from "@/components/timer-chip";
 import ReactMarkdown from "react-markdown";
 
 import type { TimerKeywords, TimerMatch } from "@norish/shared/lib/timer-parser";
+import { useRecipeLinksOpen } from "@norish/shared-react/recipes";
+import { recipeTimerId } from "@norish/shared-react/recipes/timers";
 import { createClientLogger } from "@norish/shared/lib/logger";
-import { parseTimerDurations } from "@norish/shared/lib/timer-parser";
+import {
+  markTimers,
+  parseTimerDurations,
+  TIMER_HREF_PREFIX,
+} from "@norish/shared/lib/timer-parser";
 
 const logger = createClientLogger("smart-markdown-renderer");
-const TIMER_HREF_PREFIX = "norish-timer:";
-const MARKDOWN_LABEL_ESCAPE = /[\\\[\]]/g;
 
-export type SmartMarkdownLinkMode = "private" | "public" | "disabled";
+type SmartMarkdownLinkMode = "private" | "public" | "disabled";
 
 export type SmartMarkdownTimerConfig = {
   enabled: boolean;
@@ -22,12 +26,13 @@ export type SmartMarkdownTimerConfig = {
   keywords?: TimerKeywords;
 };
 
-export interface SmartMarkdownRendererProps {
+interface SmartMarkdownRendererProps {
   text: string;
   className?: string;
   disableLinks?: boolean;
   linkMode?: SmartMarkdownLinkMode;
   timerConfig?: SmartMarkdownTimerConfig;
+  timerDisplay?: "interactive" | "static";
 }
 
 /**
@@ -46,28 +51,31 @@ export default function SmartMarkdownRenderer({
   disableLinks = false,
   linkMode,
   timerConfig,
+  timerDisplay = "interactive",
 }: SmartMarkdownRendererProps) {
   const resolvedLinkMode: SmartMarkdownLinkMode = disableLinks
     ? "disabled"
     : (linkMode ?? "private");
+  // A recipe link the reader may not open reads as its name.
+  const linksOpen = useRecipeLinksOpen();
+  const recipeLinks = resolvedLinkMode === "private" && linksOpen;
   const timerMatches = parseTimerMatches(text, timerConfig);
   const timerByHrefKey = new Map(
     timerMatches.map((match, index) => [
       String(index),
       {
         durationMs: match.durationSeconds * 1000,
-        id: `${timerConfig?.recipeId ?? "recipe"}-s${timerConfig?.stepIndex ?? 0}-${index}`,
+        id: recipeTimerId(timerConfig?.recipeId ?? "recipe", timerConfig?.stepIndex ?? 0, index),
         label: `Step ${(timerConfig?.stepIndex ?? 0) + 1} Timer`,
         originalText: match.originalText,
       },
     ])
   );
-  const processedText = preprocessText(applyTimerMarkup(text, timerMatches), resolvedLinkMode);
+  const processedText = preprocessText(markTimers(text, timerMatches), recipeLinks);
 
   return (
     <span className={className}>
       <ReactMarkdown
-        urlTransform={transformMarkdownUrl}
         components={{
           // Style headings distinctly (matching card headers)
           h1: ({ children }) => (
@@ -83,6 +91,10 @@ export default function SmartMarkdownRenderer({
           a: ({ href, children }) => {
             if (href?.startsWith(TIMER_HREF_PREFIX)) {
               const timer = timerByHrefKey.get(href.slice(TIMER_HREF_PREFIX.length));
+
+              if (timer && timerDisplay === "static") {
+                return <strong data-timer-duration>{timer.originalText}</strong>;
+              }
 
               if (!timer || resolvedLinkMode === "disabled" || !timerConfig) {
                 return (
@@ -147,6 +159,7 @@ export default function SmartMarkdownRenderer({
 
           p: ({ children }) => <span>{children}</span>,
         }}
+        urlTransform={transformMarkdownUrl}
       >
         {processedText}
       </ReactMarkdown>
@@ -154,7 +167,7 @@ export default function SmartMarkdownRenderer({
   );
 }
 
-function preprocessText(text: string, linkMode: SmartMarkdownLinkMode): string {
+function preprocessText(text: string, recipeLinks: boolean): string {
   if (!text) return "";
 
   let processed = text
@@ -170,16 +183,16 @@ function preprocessText(text: string, linkMode: SmartMarkdownLinkMode): string {
     })
     .join("\n");
 
-  if (linkMode === "private") {
+  if (recipeLinks) {
     processed = processed.replace(
-      /\[([^\]]+)\]\(id:([a-zA-Z0-9-]+)\)/g,
+      /\[([^[\]]+)\]\(id:([a-zA-Z0-9-]+)\)/g,
       (_, recipeName, recipeId) => {
         return `[${recipeName}](/recipes/${recipeId})`;
       }
     );
   } else {
     processed = processed.replace(
-      /\[([^\]]+)\]\(id:[a-zA-Z0-9-]+\)/g,
+      /\[([^[\]]+)\]\(id:[a-zA-Z0-9-]+\)/g,
       (_: string, recipeName: string) => recipeName
     );
   }
@@ -197,32 +210,9 @@ function parseTimerMatches(
     return parseTimerDurations(text, timerConfig.keywords);
   } catch (error) {
     logger.warn({ error }, "Timer parsing failed");
+
     return [];
   }
-}
-
-function applyTimerMarkup(text: string, timerMatches: TimerMatch[]): string {
-  if (timerMatches.length === 0) return text;
-
-  let result = "";
-  let currentIndex = 0;
-
-  timerMatches
-    .slice()
-    .sort((a, b) => a.startIndex - b.startIndex)
-    .forEach((match, index) => {
-      if (match.startIndex < currentIndex) return;
-
-      result += text.slice(currentIndex, match.startIndex);
-      result += `[${escapeMarkdownLabel(match.originalText)}](${TIMER_HREF_PREFIX}${index})`;
-      currentIndex = match.endIndex;
-    });
-
-  return result + text.slice(currentIndex);
-}
-
-function escapeMarkdownLabel(value: string): string {
-  return value.replace(MARKDOWN_LABEL_ESCAPE, "\\$&");
 }
 
 function transformMarkdownUrl(url: string): string {

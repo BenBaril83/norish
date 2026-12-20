@@ -8,9 +8,8 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { createRecipeWithRefs, updateRecipeWithRefs } from "@norish/db/repositories/recipes";
-
 import { getRecipeIngredients } from "../../../helpers/db-test-helpers";
+import { createRecipeWithRefs, updateRecipeWithRefs } from "../../../helpers/recipe-writes";
 import { RepositoryTestBase } from "../../../helpers/repository-test-base";
 
 describe("Unit Normalization - Create/Edit Recipes", () => {
@@ -208,6 +207,19 @@ describe("Unit Normalization - Create/Edit Recipes", () => {
 
       expect(ingredients).toHaveLength(1);
       expect(ingredients[0].unit).toBe("handful"); // Should be normalized
+    });
+
+    it("stores null for a blank unit when updating", async () => {
+      await updateRecipeWithRefs(testRecipeId, testUserId, {
+        systemUsed: "metric",
+        recipeIngredients: [
+          { ingredientName: "salt", amount: null, unit: " ", systemUsed: "metric", order: 0 },
+        ],
+      });
+
+      const ingredients = await getRecipeIngredients(testRecipeId);
+
+      expect(ingredients[0].unit).toBeNull();
     });
 
     it("should normalize when updating with ingredientName instead of ingredientId", async () => {

@@ -6,19 +6,26 @@
  * modules extract and persist, and stop there.
  */
 
+import type { ListKind } from "@norish/db/repositories/list-entries";
 import type { CreateRecipeResult } from "@norish/db/repositories/recipes";
-import type { PolicyEmitContext } from "@norish/shared-server/realtime/policy";
-import type { RecipeBecameUsablePayload } from "@norish/shared-server/realtime/recipe-enrichment";
 import type { FullRecipeDTO } from "@norish/shared/contracts";
-import type { RecipeEnrichmentLifecycleState } from "@norish/shared/lib/recipe-enrichment";
-import { getRecipePermissionPolicy } from "@norish/shared-server/config/server-config-loader";
+import type { RecipeBecameUsablePayload } from "@norish/shared/contracts/realtime/recipe-enrichment";
+import type {
+  RecipeEnrichmentKind,
+  RecipeEnrichmentLifecycleState,
+} from "@norish/shared/lib/recipe-enrichment";
 import { createLogger } from "@norish/shared-server/logger";
-import { emitByPolicy } from "@norish/shared-server/realtime/policy";
-import { publishRecipeBecameUsable } from "@norish/shared-server/realtime/recipe-enrichment";
-import { recipeEmitter } from "@norish/shared-server/realtime/recipes";
+import {
+  accountAudience,
+  recipeAudience,
+  shareAudiences,
+} from "@norish/shared-server/realtime/audience";
+import { announcePlannedRecipesChanged } from "@norish/shared-server/realtime/calendar-items";
+import { announceRecipeListsChanged } from "@norish/shared-server/realtime/list-changes";
+import { recipeEnrichment } from "@norish/shared-server/realtime/recipe-enrichment";
+import { recipes } from "@norish/shared-server/realtime/recipes";
 
 import type { RecipeEnrichmentJobData } from "../contracts/job-types";
-import { enrichmentRunId, enrichmentRunSequence } from "./identity";
 
 const log = createLogger("queue:enrichment-announce");
 
@@ -29,10 +36,11 @@ const log = createLogger("queue:enrichment-announce");
  * resolved to an existing recipe must not be announced, and a creation path
  * that only had the id could silently forget to check.
  *
- * Publish failures are swallowed. Creation and import success are already
- * terminal by the time this runs, so a failed publish must not surface as a
- * creation failure. Losing the event costs that recipe's automatic enrichment,
- * which the manual actions recover.
+ * Creation and import success are already terminal by the time this runs, so
+ * a failed publish must not surface as a creation failure: the domain logs and
+ * drops a Valkey failure, and a payload failing its schema only throws outside
+ * production. Losing the event costs that recipe's automatic enrichment, which
+ * the manual actions recover.
  */
 export async function announceUsableRecipe(
   created: CreateRecipeResult | null,
@@ -42,12 +50,8 @@ export async function announceUsableRecipe(
 
   const payload: RecipeBecameUsablePayload = { recipeId: created.recipeId, ...context };
 
-  try {
-    await publishRecipeBecameUsable(payload);
-    log.debug({ recipeId: payload.recipeId }, "Announced usable recipe");
-  } catch (err) {
-    log.error({ err, recipeId: payload.recipeId }, "Failed to announce usable recipe");
-  }
+  await recipeEnrichment.publish("recipeBecameUsable", payload, undefined);
+  log.debug({ recipeId: payload.recipeId }, "Announced usable recipe");
 }
 
 /** Publish one canonical lifecycle transition through the recipe visibility policy. */
@@ -55,34 +59,64 @@ export async function publishEnrichmentLifecycle(
   data: RecipeEnrichmentJobData,
   state: Exclude<RecipeEnrichmentLifecycleState, "idle">
 ): Promise<void> {
-  emitByPolicy(recipeEmitter, await viewPolicy(), emitContext(data), "enrichment", {
-    recipeId: data.recipeId,
-    runId: enrichmentRunId(data),
-    runSequence: enrichmentRunSequence(data),
-    kind: data.kind,
-    state,
-    origin: data.origin,
-    ...(data.origin === "manual" && state === "failed"
-      ? { requestedByUserId: data.requestedByUserId ?? data.userId }
-      : {}),
-  });
+  // The recipe's household now, whoever asked; the requester's once the recipe is gone.
+  const audience =
+    (await recipeAudience(data.recipeId)) ??
+    (await accountAudience(data.requestedByUserId ?? data.userId));
+
+  if (!audience) return;
+
+  await recipes.publish(
+    "enrichment",
+    {
+      recipeId: data.recipeId,
+      runId: data.runId,
+      runSequence: data.runSequence,
+      kind: data.kind,
+      state,
+      origin: data.origin,
+      ...(data.origin === "manual" && state === "failed"
+        ? { requestedByUserId: data.requestedByUserId ?? data.userId }
+        : {}),
+    },
+    audience
+  );
 }
 
-/** Publish the canonical recipe value after an enrichment write. */
+/** The lists each enrichment writes into: its entries may be new, and count one recipe more. */
+const LISTS_WRITTEN: Partial<Record<RecipeEnrichmentKind, readonly ListKind[]>> = {
+  "auto-tagging": ["tag"],
+  "allergy-detection": ["tag"],
+  "auto-categorization": ["category"],
+  "recipe-provenance": ["cuisine"],
+};
+
+/** Publish the canonical recipe value after an enrichment write, and the lists it wrote into. */
 export async function publishEnrichmentRecipeUpdated(
   data: RecipeEnrichmentJobData,
   recipe: FullRecipeDTO
 ): Promise<void> {
-  emitByPolicy(recipeEmitter, await viewPolicy(), emitContext(data), "updated", {
-    recipe,
-    source: "enrichment",
-  });
-}
+  const written = LISTS_WRITTEN[data.kind];
 
-async function viewPolicy() {
-  return (await getRecipePermissionPolicy()).view;
-}
+  if (written) await announceRecipeListsChanged(recipe.id, written);
 
-function emitContext(data: RecipeEnrichmentJobData): PolicyEmitContext {
-  return { userId: data.userId, householdKey: data.householdKey };
+  const audience = await recipeAudience(recipe.id);
+
+  if (!audience) return;
+
+  await recipes.publish(
+    "updated",
+    {
+      recipe,
+      source: "enrichment",
+      kind: data.kind,
+    },
+    audience
+  );
+  // Which enrichment ran is the household's own: a receiving household hears only the recipe.
+  for (const shared of await shareAudiences(audience.householdId)) {
+    await recipes.publish("updated", { recipe }, shared);
+  }
+  // A new picture shows on the shared plans planning it; no other enrichment changes what they show.
+  if (data.kind === "image-generation") announcePlannedRecipesChanged([recipe.id]);
 }

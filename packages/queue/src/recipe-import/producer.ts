@@ -8,51 +8,52 @@
 import type { Queue } from "bullmq";
 
 import type { AddImportJobResult, RecipeImportJobData } from "@norish/queue/contracts/job-types";
-import { recipeExistsByUrlForPolicy } from "@norish/db";
+import { findRecipeIdByUrlForAccount } from "@norish/db";
 import { getRecipePermissionPolicy } from "@norish/shared-server/config/server-config-loader";
 import { createLogger } from "@norish/shared-server/logger";
 
-import { generateJobId, isJobInQueue } from "../helpers";
+import { recipeImportDeduplicationId } from "../helpers";
 
 const log = createLogger("queue:recipe-import");
 
 /**
  * Add a recipe import job to the queue.
  * First checks if recipe already exists in DB (policy-aware).
- * Returns conflict status if a duplicate job already exists in queue.
+ * Returns conflict status while an import of the same URL is still in flight:
+ * the URL's id is BullMQ's deduplication id, which it frees once that import
+ * finishes, so a finished import kept in the history never blocks a new one.
  */
 export async function addImportJob(
   queue: Queue<RecipeImportJobData>,
   data: RecipeImportJobData
 ): Promise<AddImportJobResult> {
   const policy = await getRecipePermissionPolicy();
-  const jobId = generateJobId(data.url, data.userId, data.householdKey, policy.view);
+  const deduplicationId = recipeImportDeduplicationId(data.url, data.householdId, policy);
 
-  log.debug({ url: data.url, jobId, policy: policy.view }, "Attempting to add import job");
-
-  const existingCheck = await recipeExistsByUrlForPolicy(
-    data.url,
-    data.userId,
-    data.householdUserIds,
-    policy.view
+  log.debug(
+    { url: data.url, deduplicationId, policy: policy.view },
+    "Attempting to add import job"
   );
 
-  if (existingCheck.exists && existingCheck.existingRecipeId) {
-    log.info(
-      { url: data.url, existingRecipeId: existingCheck.existingRecipeId },
-      "Recipe already exists in DB, skipping queue"
-    );
+  const existingRecipeId = await findRecipeIdByUrlForAccount(data.url, data.userId);
 
-    return { status: "exists", existingRecipeId: existingCheck.existingRecipeId };
+  if (existingRecipeId) {
+    log.info({ url: data.url, existingRecipeId }, "Recipe already exists in DB, skipping queue");
+
+    return { status: "exists", existingRecipeId };
   }
 
-  if (await isJobInQueue(queue, jobId)) {
-    log.warn({ url: data.url, jobId }, "Duplicate import job rejected");
+  const job = await queue.add("import", data, {
+    jobId: data.recipeId,
+    deduplication: { id: deduplicationId },
+  });
 
-    return { status: "duplicate", existingJobId: jobId };
+  // BullMQ answers a deduplicated add with the job already holding the id.
+  if (job.id && job.id !== data.recipeId) {
+    log.warn({ url: data.url, existingJobId: job.id }, "Duplicate import job rejected");
+
+    return { status: "duplicate", existingJobId: job.id };
   }
-
-  const job = await queue.add("import", data, { jobId });
 
   log.info(
     { url: data.url, jobId: job.id, recipeId: data.recipeId },
