@@ -1,0 +1,61 @@
+name: iOS prebuild check
+
+# Manual check on a macOS runner: generates the native iOS project and, optionally,
+# compiles it for the simulator. Fork-only; not part of the upstream PR.
+on:
+  workflow_dispatch:
+    inputs:
+      compile:
+        description: "Also compile for the iOS simulator (slow)"
+        type: boolean
+        default: false
+  push:
+    branches: [ci/ios-prebuild-check]
+
+permissions:
+  contents: read
+
+jobs:
+  prebuild:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+
+      - name: Setup toolchain and install dependencies
+        uses: ./tooling/github/setup
+
+      - name: Expo prebuild (iOS)
+        working-directory: apps/mobile
+        env:
+          LANG: en_US.UTF-8
+          CI: "1"
+        run: pnpm exec expo prebuild --platform ios --no-install --clean
+
+      - name: Reminders permission and module are in the native project
+        working-directory: apps/mobile
+        run: |
+          plist=$(find ios -name Info.plist -path "*Norish*" -not -path "*Pods*" | head -1)
+          echo "Checking $plist"
+          /usr/libexec/PlistBuddy -c "Print :NSRemindersUsageDescription" "$plist"
+          if /usr/libexec/PlistBuddy -c "Print :NSCalendarsUsageDescription" "$plist" 2>/dev/null; then
+            echo "calendar permission unexpectedly present"; exit 1
+          fi
+
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        env:
+          LANG: en_US.UTF-8
+        run: pod install
+
+      - name: Compile for simulator
+        if: ${{ github.event_name == 'push' || inputs.compile }}
+        working-directory: apps/mobile/ios
+        run: |
+          workspace=$(ls -d *.xcworkspace | head -1)
+          scheme=$(xcodebuild -list -workspace "$workspace" | awk '/Schemes:/{f=1;next} f&&NF{print $1; exit}')
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -60
