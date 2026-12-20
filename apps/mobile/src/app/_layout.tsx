@@ -3,6 +3,7 @@ import "@/global.css";
 import React from "react";
 import { StyleSheet, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { RemindersSyncRunner } from "@/components/groceries/reminders-sync-runner";
 import {
   AppearancePreferenceProvider,
   useAppearancePreference,
@@ -128,7 +129,10 @@ function AuthenticatedProviders({ children }: { children: React.ReactNode }) {
           <HouseholdProvider>
             <RecipesProvider>
               <StoresProvider>
-                <GroceriesProvider>{children}</GroceriesProvider>
+                <GroceriesProvider>
+                  <RemindersSyncRunner />
+                  {children}
+                </GroceriesProvider>
               </StoresProvider>
             </RecipesProvider>
           </HouseholdProvider>

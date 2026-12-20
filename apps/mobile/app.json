@@ -60,12 +60,16 @@
               "name": "TimerActivity",
               "displayName": "Cooking Timer",
               "description": "Shows your active cooking timer on the Lock Screen and Dynamic Island",
-              "supportedFamilies": [
-                "systemSmall",
-                "systemMedium"
-              ]
+              "supportedFamilies": ["systemSmall", "systemMedium"]
             }
           ]
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": false,
+          "remindersPermission": "Norish syncs your grocery list with the Reminders list you choose."
         }
       ],
       "expo-notifications",

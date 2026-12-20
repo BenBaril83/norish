@@ -34,6 +34,7 @@
     "eslint": "catalog:",
     "expo": "~56.0.12",
     "expo-blur": "~56.0.3",
+    "expo-calendar": "~56.0.10",
     "expo-clipboard": "^56.0.4",
     "expo-constants": "~56.0.18",
     "expo-dev-client": "~56.0.20",
