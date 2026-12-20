@@ -15,10 +15,12 @@ import {
   setRemindersSyncLinks,
   useRemindersSyncState,
 } from "@/lib/reminders/sync-store";
+import { useIntl } from "react-intl";
 
 import { useUnitsQuery } from "@norish/shared-react/config";
 import { useGroceriesMutations, useGroceriesQuery } from "@norish/shared-react/groceries";
 import { parseGroceryLine } from "@norish/shared/lib/ingredient-line";
+import { formatUnit } from "@norish/shared/lib/unit-localization";
 
 /** Coalesce bursts of grocery changes into one sync. */
 const DEBOUNCE_MS = 1_500;
@@ -32,7 +34,7 @@ type Latest = Pick<ReturnType<typeof useGroceriesQuery>, "groceries"> &
     | "updateGrocery"
     | "deleteGroceries"
     | "deleteRecurringGrocery"
-  > & { loaded: boolean; units: ReturnType<typeof useUnitsQuery>["units"] };
+  > & { loaded: boolean; locale: string; units: ReturnType<typeof useUnitsQuery>["units"] };
 
 const state = { running: false, rerun: false };
 
@@ -64,7 +66,9 @@ async function runSync(latestRef: { current: Latest }): Promise<void> {
     const plan = reconcile({
       groceries: current.groceries.map((grocery) => ({
         id: grocery.id,
-        text: groceryToReminderText(grocery),
+        text: groceryToReminderText(grocery, (unit, amount) =>
+          formatUnit(unit, current.locale, current.units, amount, "abbreviated")
+        ),
         isDone: grocery.isDone,
       })),
       reminders,
@@ -161,6 +165,7 @@ export function useRemindersSync() {
     deleteRecurringGrocery,
   } = useGroceriesMutations();
   const { units } = useUnitsQuery();
+  const { locale } = useIntl();
   const { enabled, calendarId } = useRemindersSyncState();
   // An empty list is only known to be empty once a read has landed.
   const loaded = isRead && !isLoading;
@@ -168,6 +173,7 @@ export function useRemindersSync() {
   const latestRef = useRef({
     groceries,
     loaded,
+    locale,
     units,
     createGroceriesFromData,
     toggleGroceries,
@@ -181,6 +187,7 @@ export function useRemindersSync() {
     latestRef.current = {
       groceries,
       loaded,
+      locale,
       units,
       createGroceriesFromData,
       toggleGroceries,
